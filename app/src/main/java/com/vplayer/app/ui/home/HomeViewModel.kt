@@ -26,8 +26,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.vplayer.app.util.AppLog
+import com.vplayer.app.util.ErrorMapper
+import com.vplayer.app.util.FriendlyError
 
-data class HomeFeed(val loading: Boolean = true, val banner: List<Vod> = emptyList(), val error: String? = null)
+data class HomeFeed(val loading: Boolean = true, val banner: List<Vod> = emptyList(), val error: FriendlyError? = null)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(val c: AppContainer) : ViewModel() {
@@ -43,11 +46,14 @@ class HomeViewModel(val c: AppContainer) : ViewModel() {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val feed: StateFlow<HomeFeed> = sourceAndRefresh.flatMapLatest { (s, _) ->
-        if (s == null) flowOf(HomeFeed(loading = false, error = "NO_SOURCE"))
+        if (s == null) flowOf(HomeFeed(loading = false))
         else c.cms.pageFlow(s, 1)
             .map { HomeFeed(loading = false, banner = it.list.filter { v -> v.pic.isNotBlank() }.take(6)) }
             .onStart { emit(HomeFeed(loading = true)) }
-            .catch { emit(HomeFeed(loading = false, error = it.message ?: "加载失败")) }
+            .catch {
+                AppLog.w("home", "首页加载失败「${s.name}」：${ErrorMapper.describe(it)}")
+                emit(HomeFeed(loading = false, error = ErrorMapper.map(it)))
+            }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeFeed())
 
     val continueWatching: StateFlow<List<HistoryEntity>> = c.db.playbackDao().observeHistoryList(20)
@@ -67,6 +73,14 @@ class HomeViewModel(val c: AppContainer) : ViewModel() {
         }
 
     fun selectSource(id: String) = viewModelScope.launch { c.sources.select(id) }
+
+    /** 「换个源」：切到测速排序里当前源的下一个（排在后面的都是更慢 / 失败的，循环一圈） */
+    fun switchToNextSource() {
+        val list = sources.value
+        if (list.size < 2) return
+        val i = list.indexOfFirst { it.source.id == current.value?.id }
+        selectSource(list[(i + 1).mod(list.size)].source.id)
+    }
 
     fun refresh() {
         refresh.value++

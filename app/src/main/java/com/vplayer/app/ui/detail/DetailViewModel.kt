@@ -28,6 +28,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.vplayer.app.util.AppLog
+import com.vplayer.app.util.ErrKind
+import com.vplayer.app.util.ErrorMapper
+import com.vplayer.app.util.FriendlyError
+import com.vplayer.app.util.Watched
 
 class DetailViewModel(private val c: AppContainer, private val sourceId: String, private val vodId: String) : ViewModel() {
     val key = vodKey(sourceId, vodId)
@@ -35,8 +40,8 @@ class DetailViewModel(private val c: AppContainer, private val sourceId: String,
     val source: StateFlow<Source?> = _source
     private val _vod = MutableStateFlow<Vod?>(null)
     val vod: StateFlow<Vod?> = _vod
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error
+    private val _error = MutableStateFlow<FriendlyError?>(null)
+    val error: StateFlow<FriendlyError?> = _error
 
     /** 当前线路（原始下标） */
     private val _line = MutableStateFlow(-1)
@@ -51,18 +56,27 @@ class DetailViewModel(private val c: AppContainer, private val sourceId: String,
 
     val history: StateFlow<HistoryEntity?> = c.db.playbackDao().observeHistory(key)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val watched: StateFlow<Set<Int>> = c.db.playbackDao().observeProgress(key).map { l -> l.map { it.epIndex }.toSet() }
+    /** v1.3：看过 = 进度超过 90% */
+    val watched: StateFlow<Set<Int>> = c.db.playbackDao().observeProgress(key)
+        .map { l -> l.filter { Watched.isWatched(it.position, it.duration) }.map { it.epIndex }.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     val isFav: StateFlow<Boolean> = c.db.favoriteDao().observeIsFav(key)
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val downloaded: StateFlow<Set<Int>> = c.db.downloadDao().observeCompletedFor(key).map { l -> l.map { it.epIndex }.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
-    init {
-        viewModelScope.launch {
+    private var loadJob: kotlinx.coroutines.Job? = null
+
+    init { load() }
+
+    fun reload() { _error.value = null; load() }
+
+    private fun load() {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             val s = c.sources.byId(sourceId)
             _source.value = s
-            if (s == null) { _error.value = "数据源不存在或已被移除"; return@launch }
+            if (s == null) { _error.value = FriendlyError(ErrKind.SOURCE, "数据源不存在或已被移除：$sourceId"); return@launch }
             // 预热这个源会用到的前两个解析接口的连接（详情页加载的同时完成握手）
             launch {
                 if (PlaybackProfiles.of(c.settings.current()).dnsPrefetch)
@@ -70,7 +84,10 @@ class DetailViewModel(private val c: AppContainer, private val sourceId: String,
             }
             c.cms.cachedDetail(s, vodId)?.let { onVod(it) } // 预取命中：瞬间显示
             c.cms.detailFlow(s, vodId)
-                .catch { e -> if (_vod.value == null) _error.value = e.message ?: "加载失败" }
+                .catch { e ->
+                    AppLog.w("detail", "详情加载失败 $sourceId/$vodId：${ErrorMapper.describe(e)}")
+                    if (_vod.value == null) _error.value = ErrorMapper.map(e)
+                }
                 .collect { onVod(it) }
         }
     }

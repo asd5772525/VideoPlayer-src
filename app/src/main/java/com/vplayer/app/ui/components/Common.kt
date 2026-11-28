@@ -23,6 +23,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,19 +63,31 @@ inline fun <reified VM : ViewModel> appViewModel(key: String? = null, crossinlin
     })
 }
 
-/** 缩略尺寸加载封面，带渐变占位 */
+/** 缩略尺寸加载封面：统一的渐变占位；没有封面或加载失败时显示片名首字 + 图标（v1.3） */
 @Composable
 fun Poster(url: String, seed: String, modifier: Modifier = Modifier, widthPx: Int = 270, heightPx: Int = 380) {
     val ctx = LocalContext.current
-    Box(modifier.background(posterBrush(seed))) {
-        if (url.isNotBlank()) {
+    var failed by remember(url) { mutableStateOf(false) }
+    Box(modifier.background(posterBrush(seed)), contentAlignment = Alignment.Center) {
+        if (url.isBlank() || failed) PosterFallback(seed)
+        if (url.isNotBlank() && !failed) {
             AsyncImage(
                 model = ImageRequest.Builder(ctx).data(url).size(widthPx, heightPx).build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onError = { failed = true },
                 modifier = Modifier.fillMaxSize(),
             )
         }
+    }
+}
+
+@Composable
+private fun PosterFallback(seed: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Default.Movie, null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(22.dp))
+        val ch = seed.trim().firstOrNull { it.isLetterOrDigit() }?.toString() ?: ""
+        if (ch.isNotEmpty()) Text(ch, color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 

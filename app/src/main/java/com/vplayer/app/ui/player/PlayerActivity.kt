@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vplayer.app.App
+import com.vplayer.app.player.BgPlayback
 import com.vplayer.app.ui.theme.AppTheme
 
 /**
@@ -36,13 +37,14 @@ class PlayerActivity : ComponentActivity() {
         private const val EXTRA_LOCAL = "local"
         private const val EXTRA_TITLE = "title"
 
+        fun intent(context: Context, sourceId: String, vodId: String, line: Int, ep: Int, localPath: String? = null, title: String? = null): Intent =
+            Intent(context, PlayerActivity::class.java)
+                .putExtra(EXTRA_SOURCE, sourceId).putExtra(EXTRA_VOD, vodId)
+                .putExtra(EXTRA_LINE, line).putExtra(EXTRA_EP, ep)
+                .putExtra(EXTRA_LOCAL, localPath).putExtra(EXTRA_TITLE, title)
+
         fun start(context: Context, sourceId: String, vodId: String, line: Int, ep: Int, localPath: String? = null, title: String? = null) {
-            context.startActivity(
-                Intent(context, PlayerActivity::class.java)
-                    .putExtra(EXTRA_SOURCE, sourceId).putExtra(EXTRA_VOD, vodId)
-                    .putExtra(EXTRA_LINE, line).putExtra(EXTRA_EP, ep)
-                    .putExtra(EXTRA_LOCAL, localPath).putExtra(EXTRA_TITLE, title)
-            )
+            context.startActivity(intent(context, sourceId, vodId, line, ep, localPath, title))
         }
     }
 
@@ -91,9 +93,17 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    private val bgAudio get() = (application as App).container.settings.state.value.bgAudio
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (vm.player.isPlaying) enterPip()
+        // 开了「后台播放（只放声音）」时不进画中画，直接转后台听
+        if (vm.player.isPlaying && !bgAudio) enterPip()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        BgPlayback.stop(this)
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
@@ -110,6 +120,16 @@ class PlayerActivity : ComponentActivity() {
         super.onStop()
         vm.saveProgress()
         val pip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
-        if (!pip) vm.player.pause()
+        if (pip || isFinishing) return
+        if (bgAudio && vm.player.isPlaying) {
+            // v1.3 后台播放：挂媒体通知，ExoPlayer 关掉视频轨只放声音
+            val back = Intent(this, PlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            BgPlayback.start(this, vm.player, back)
+        } else vm.player.pause()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) BgPlayback.stop(this)
+        super.onDestroy()
     }
 }

@@ -53,8 +53,8 @@ private val TABS = listOf(
     Tab("me", "我的", Icons.Default.Person),
 )
 
-fun NavHostController.openDetail(sourceId: String, vodId: String) =
-    navigate("detail/${Uri.encode(sourceId)}/${Uri.encode(vodId)}")
+fun NavHostController.openDetail(sourceId: String, vodId: String, name: String = "") =
+    navigate("detail/${Uri.encode(sourceId)}/${Uri.encode(vodId)}?name=${Uri.encode(name)}")
 
 @Composable
 fun AppNav() {
@@ -92,16 +92,18 @@ fun AppNav() {
             composable("home") {
                 Box(Modifier.fillMaxSize().statusBarsPadding()) {
                     HomeScreen(
-                        onOpen = { s, v -> nav.openDetail(s.id, v.id) },
+                        onOpen = { s, v -> nav.openDetail(s.id, v.id, v.name) },
                         onSearch = { nav.navigate("search") },
                         onPlayHistory = { h -> PlayerActivity.start(ctx, h.sourceId, h.vodId, h.lineIndex, h.epIndex) },
                         onAllHistory = { nav.navigate("history") },
                         onOpenSettings = { nav.navigate("settings") },
+                        onAddSource = { nav.navigate("settings?section=1&add=true") },
+                        onTestSources = { nav.navigate("settings?section=1&test=true") },
                     )
                 }
             }
             composable("category") {
-                Box(Modifier.fillMaxSize().statusBarsPadding()) { CategoryScreen(onOpen = { s, v -> nav.openDetail(s.id, v.id) }) }
+                Box(Modifier.fillMaxSize().statusBarsPadding()) { CategoryScreen(onOpen = { s, v -> nav.openDetail(s.id, v.id, v.name) }) }
             }
             composable("downloads") { Box(Modifier.fillMaxSize().statusBarsPadding()) { DownloadsScreen() } }
             composable("me") {
@@ -115,24 +117,49 @@ fun AppNav() {
             }
             composable("search") {
                 Box(Modifier.fillMaxSize().statusBarsPadding()) {
-                    SearchScreen(onBack = { nav.popBackStack() }, onOpen = { s, v -> nav.openDetail(s.id, v.id) })
+                    SearchScreen(onBack = { nav.popBackStack() }, onOpen = { s, v -> nav.openDetail(s.id, v.id, v.name) })
                 }
             }
             composable(
-                "detail/{sid}/{vid}",
-                arguments = listOf(navArgument("sid") { type = NavType.StringType }, navArgument("vid") { type = NavType.StringType }),
+                "detail/{sid}/{vid}?name={name}",
+                arguments = listOf(
+                    navArgument("sid") { type = NavType.StringType }, navArgument("vid") { type = NavType.StringType },
+                    navArgument("name") { type = NavType.StringType; defaultValue = "" },
+                ),
             ) { e ->
                 DetailScreen(
                     sourceId = e.arguments?.getString("sid") ?: "",
                     vodId = e.arguments?.getString("vid") ?: "",
                     onBack = { nav.popBackStack() },
+                    hintName = e.arguments?.getString("name") ?: "",
+                    // 换源：用新源的详情页替换当前页（返回时不会回到旧源）
+                    onSwitchSource = { sid, vid, name ->
+                        val cur = e.destination.id
+                        nav.navigate("detail/${Uri.encode(sid)}/${Uri.encode(vid)}?name=${Uri.encode(name)}") {
+                            popUpTo(cur) { inclusive = true }
+                        }
+                    },
                 )
             }
             composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
             composable("favorites") {
-                FavoritesScreen(onBack = { nav.popBackStack() }, onOpen = { f -> nav.openDetail(f.sourceId, f.vodId) })
+                FavoritesScreen(onBack = { nav.popBackStack() }, onOpen = { f -> nav.openDetail(f.sourceId, f.vodId, f.name) })
             }
-            composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
+            composable(
+                "settings?section={section}&add={add}&test={test}",
+                arguments = listOf(
+                    navArgument("section") { type = NavType.IntType; defaultValue = 0 },
+                    navArgument("add") { type = NavType.BoolType; defaultValue = false },
+                    navArgument("test") { type = NavType.BoolType; defaultValue = false },
+                ),
+            ) { e ->
+                SettingsScreen(
+                    onBack = { nav.popBackStack() },
+                    initialSection = e.arguments?.getInt("section") ?: 0,
+                    openAdd = e.arguments?.getBoolean("add") ?: false,
+                    runTest = e.arguments?.getBoolean("test") ?: false,
+                )
+            }
         }
     }
 }

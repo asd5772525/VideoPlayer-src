@@ -62,6 +62,14 @@ import com.vplayer.app.ui.components.formatTime
 import com.vplayer.app.ui.player.PlayerActivity
 import com.vplayer.app.ui.theme.Accent
 import com.vplayer.app.util.CrashLog
+import com.vplayer.app.util.ContinueLabel
+import com.vplayer.app.ui.theme.Bad
+import androidx.compose.foundation.background
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
 
 @Composable
@@ -168,6 +176,19 @@ fun BackTitle(title: String, onBack: () -> Unit, action: (@Composable () -> Unit
     }
 }
 
+/** v1.3 编辑栏：全选 / 删除所选（长按单个删除仍然保留） */
+@Composable
+fun EditBar(selected: Int, total: Int, onSelectAll: () -> Unit, onDelete: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onSelectAll) { Text(if (selected == total && total > 0) "取消全选" else "全选", color = Accent) }
+        Text("已选 $selected 项", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        TextButton(onClick = onDelete, enabled = selected > 0) { Text("删除所选", color = if (selected > 0) Bad else MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HistoryScreen(onBack: () -> Unit) {
@@ -176,26 +197,47 @@ fun HistoryScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    val selected = remember { mutableStateListOf<String>() }
+    var confirmDelete by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        BackTitle("观看历史", onBack) { TextButton(onClick = { confirmClear = true }) { Text("清空", color = Accent) } }
+        BackTitle("观看历史", onBack) {
+            if (list.isNotEmpty()) TextButton(onClick = { editing = !editing; selected.clear() }) { Text(if (editing) "完成" else "编辑", color = Accent) }
+            if (!editing) TextButton(onClick = { confirmClear = true }) { Text("清空", color = Accent) }
+        }
+        if (editing) EditBar(selected.size, list.size, onSelectAll = {
+            if (selected.size == list.size) selected.clear() else { selected.clear(); selected.addAll(list.map { it.vodKey }) }
+        }, onDelete = { confirmDelete = true })
         if (list.isEmpty()) EmptyBox("还没有观看记录")
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             items(list, key = { it.vodKey }) { h ->
+                val on = h.vodKey in selected
                 Row(
                     Modifier.fillMaxWidth().combinedClickable(
-                        onClick = { PlayerActivity.start(ctx, h.sourceId, h.vodId, h.lineIndex, h.epIndex) },
-                        onLongClick = { scope.launch { c.db.playbackDao().deleteHistory(h.vodKey) } },
+                        onClick = {
+                            if (editing) { if (on) selected.remove(h.vodKey) else selected.add(h.vodKey) }
+                            else PlayerActivity.start(ctx, h.sourceId, h.vodId, h.lineIndex, h.epIndex)
+                        },
+                        onLongClick = { if (!editing) scope.launch { c.db.playbackDao().deleteHistory(h.vodKey) } },
                     ).padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Poster(h.pic, h.name, Modifier.width(110.dp).height(64.dp).clip(RoundedCornerShape(8.dp)), widthPx = 300, heightPx = 180)
+                    if (editing) Checkbox(on, { if (on) selected.remove(h.vodKey) else selected.add(h.vodKey) },
+                        colors = CheckboxDefaults.colors(checkedColor = Accent))
+                    Box(Modifier.width(110.dp).height(64.dp).clip(RoundedCornerShape(8.dp))) {
+                        Poster(h.pic, h.name, Modifier.fillMaxSize(), widthPx = 300, heightPx = 180)
+                        if (h.duration > 0) LinearProgressIndicator(
+                            progress = { (h.position.toFloat() / h.duration).coerceIn(0f, 1f) }, color = Accent, trackColor = Color(0x552A2D36),
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp),
+                        )
+                    }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(h.name, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            (if (h.epCount > 1) "看到 ${h.epName} · " else "看到 ") + "${formatTime(h.position)} / ${formatTime(h.duration)}",
+                            ContinueLabel.of(h.epIndex, h.epCount, h.position, h.duration) + " · ${formatTime(h.position)} / ${formatTime(h.duration)}",
                             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
                         )
-                        Text("长按删除", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                        if (!editing) Text("长按删除 · 右上角「编辑」可多选", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
                     }
                 }
             }
@@ -206,6 +248,16 @@ fun HistoryScreen(onBack: () -> Unit) {
         title = { Text("清空观看历史？") },
         confirmButton = { TextButton(onClick = { scope.launch { c.db.playbackDao().clearHistory() }; confirmClear = false }) { Text("清空", color = Accent) } },
         dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("取消") } },
+    )
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("删除 ${selected.size} 条观看记录？") },
+        confirmButton = { TextButton(onClick = {
+            val keys = selected.toList()
+            scope.launch { c.db.playbackDao().deleteHistories(keys) }
+            selected.clear(); editing = false; confirmDelete = false
+        }) { Text("删除", color = Bad) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("取消") } },
     )
 }
 
@@ -218,6 +270,9 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (FavoriteEntity) -> Unit) {
     var remove by remember { mutableStateOf<FavoriteEntity?>(null) }
     var newestFirst by remember { mutableStateOf(true) }
     var checking by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    val selected = remember { mutableStateListOf<String>() }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     // 打开收藏页时检查更新：批量请求详情，集数变多则显示“更新”角标
     LaunchedEffect(Unit) {
@@ -239,8 +294,12 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (FavoriteEntity) -> Unit) {
     val sorted = if (newestFirst) list.sortedByDescending { it.createdAt } else list.sortedBy { it.createdAt }
     Column(Modifier.fillMaxSize()) {
         BackTitle("我的收藏" + if (checking) " · 检查更新中" else "", onBack) {
-            TextButton(onClick = { newestFirst = !newestFirst }) { Text(if (newestFirst) "最新收藏 ⇅" else "最早收藏 ⇅", color = Accent, fontSize = 12.sp) }
+            if (!editing) TextButton(onClick = { newestFirst = !newestFirst }) { Text(if (newestFirst) "最新收藏 ⇅" else "最早收藏 ⇅", color = Accent, fontSize = 12.sp) }
+            if (list.isNotEmpty()) TextButton(onClick = { editing = !editing; selected.clear() }) { Text(if (editing) "完成" else "编辑", color = Accent, fontSize = 12.sp) }
         }
+        if (editing) EditBar(selected.size, list.size, onSelectAll = {
+            if (selected.size == list.size) selected.clear() else { selected.clear(); selected.addAll(list.map { it.vodKey }) }
+        }, onDelete = { confirmDelete = true })
         if (list.isEmpty()) EmptyBox("还没有收藏，在详情页点 ♡ 收藏")
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
@@ -249,12 +308,17 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (FavoriteEntity) -> Unit) {
             contentPadding = PaddingValues(16.dp),
         ) {
             items(sorted, key = { it.vodKey }) { f ->
+                val on = f.vodKey in selected
                 Column(Modifier.combinedClickable(onClick = {
+                    if (editing) { if (on) selected.remove(f.vodKey) else selected.add(f.vodKey); return@combinedClickable }
                     if (f.hasUpdate) scope.launch { c.db.favoriteDao().upsert(f.copy(hasUpdate = false, epCount = f.latestEpCount)) }
                     onOpen(f)
-                }, onLongClick = { remove = f })) {
+                }, onLongClick = { if (!editing) remove = f })) {
                     Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(8.dp))) {
                         Poster(f.pic, f.name, Modifier.fillMaxSize())
+                        if (editing) Checkbox(on, { if (on) selected.remove(f.vodKey) else selected.add(f.vodKey) },
+                            colors = CheckboxDefaults.colors(checkedColor = Accent, uncheckedColor = Color.White),
+                            modifier = Modifier.align(Alignment.TopEnd))
                         if (f.hasUpdate) Badge("更新至${f.latestEpCount}", Modifier.align(Alignment.TopStart).padding(5.dp))
                         else if (f.remarks.isNotBlank()) Badge(f.remarks, Modifier.align(Alignment.BottomEnd).padding(5.dp))
                     }
@@ -263,6 +327,16 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (FavoriteEntity) -> Unit) {
             }
         }
     }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("取消收藏 ${selected.size} 部？") },
+        confirmButton = { TextButton(onClick = {
+            val keys = selected.toList()
+            scope.launch { c.db.favoriteDao().deleteMany(keys) }
+            selected.clear(); editing = false; confirmDelete = false
+        }) { Text("移除", color = Bad) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("取消") } },
+    )
     remove?.let { f ->
         AlertDialog(
             onDismissRequest = { remove = null },

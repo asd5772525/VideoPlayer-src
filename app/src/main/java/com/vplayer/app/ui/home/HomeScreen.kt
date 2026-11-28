@@ -71,6 +71,14 @@ import com.vplayer.app.data.db.HistoryEntity
 import com.vplayer.app.data.model.Source
 import com.vplayer.app.data.model.Vod
 import com.vplayer.app.ui.components.EmptyBox
+import com.vplayer.app.ui.components.ErrorPanel
+import com.vplayer.app.ui.components.SkeletonBlock
+import com.vplayer.app.ui.components.SkeletonCard
+import com.vplayer.app.util.ContinueLabel
+import com.vplayer.app.util.ErrorMapper
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import com.vplayer.app.ui.components.LatencyBadge
 import com.vplayer.app.ui.components.LoadingBox
 import com.vplayer.app.ui.components.Poster
@@ -90,6 +98,8 @@ fun HomeScreen(
     onPlayHistory: (HistoryEntity) -> Unit,
     onAllHistory: () -> Unit,
     onOpenSettings: () -> Unit,
+    onAddSource: () -> Unit = onOpenSettings,
+    onTestSources: () -> Unit = onOpenSettings,
 ) {
     val vm = appViewModel { HomeViewModel(it) }
     val source by vm.current.collectAsStateWithLifecycle()
@@ -163,7 +173,7 @@ fun HomeScreen(
 
         val s = source
         if (s == null) {
-            EmptyBox("还没有可用的数据源\n可在 设置 中添加本地源，或由管理员在后台配置后发布新版本", "去设置", onOpenSettings)
+            FirstRunGuide(onAddSource = onAddSource, onTest = onTestSources)
             return@Column
         }
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
@@ -195,8 +205,9 @@ fun HomeScreen(
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         when {
                             feed.banner.isNotEmpty() -> Banner(feed.banner) { onOpen(s, it) }
-                            feed.loading -> LoadingBox()
-                            feed.error != null -> EmptyBox("加载失败：${feed.error}", "重试") { vm.refresh() }
+                            feed.loading -> SkeletonBlock(Modifier.fillMaxWidth().height(170.dp), 16.dp)
+                            feed.error != null -> ErrorPanel(feed.error!!, onRetry = { vm.refresh() },
+                                onSwitch = if (sources.size > 1) ({ vm.switchToNextSource() }) else null, modifier = Modifier.fillMaxWidth())
                             else -> Spacer(Modifier.height(1.dp))
                         }
                     }
@@ -209,7 +220,8 @@ fun HomeScreen(
                         }
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("最新更新") }
-                    pagingItems(latest, onOpen = { onOpen(s, it) }, onVisible = { vm.prefetch(s, it) })
+                    pagingItems(latest, onOpen = { onOpen(s, it) }, onVisible = { vm.prefetch(s, it) },
+                        onSwitch = if (sources.size > 1) ({ vm.switchToNextSource() }) else null)
                 }
             } else {
                 val cat = cats.getOrNull(tab - 1)
@@ -222,7 +234,8 @@ fun HomeScreen(
                         contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        pagingItems(items, onOpen = { onOpen(s, it) }, onVisible = { vm.prefetch(s, it) })
+                        pagingItems(items, onOpen = { onOpen(s, it) }, onVisible = { vm.prefetch(s, it) },
+                            onSwitch = if (sources.size > 1) ({ vm.switchToNextSource() }) else null)
                     }
                 }
             }
@@ -230,23 +243,60 @@ fun HomeScreen(
     }
 }
 
-/** 网格中的分页条目 + 加载状态 */
-fun LazyGridScope.pagingItems(items: LazyPagingItems<Vod>, onOpen: (Vod) -> Unit, onVisible: (Vod) -> Unit) {
+/** 网格中的分页条目 + 加载状态（v1.3：首屏骨架、人话错误 + 重试 / 换个源） */
+fun LazyGridScope.pagingItems(items: LazyPagingItems<Vod>, onOpen: (Vod) -> Unit, onVisible: (Vod) -> Unit, onSwitch: (() -> Unit)? = null) {
     items(items.itemCount) { i ->
         val v = items[i]
         if (v != null) VodCard(v, onClick = { onOpen(v) }, onLongClick = { onVisible(v) }, onVisible = { onVisible(v) })
     }
     when (val st = items.loadState.append) {
-        is LoadState.Loading -> item(span = { GridItemSpan(maxLineSpan) }) { LoadingBox(Modifier.height(60.dp)) }
-        is LoadState.Error -> item(span = { GridItemSpan(maxLineSpan) }) { EmptyBox("加载失败：${st.error.message}", "重试") { items.retry() } }
+        is LoadState.Loading -> items(3) { SkeletonCard() }
+        is LoadState.Error -> item(span = { GridItemSpan(maxLineSpan) }) {
+            ErrorPanel(ErrorMapper.map(st.error), onRetry = { items.retry() }, onSwitch = onSwitch, modifier = Modifier.fillMaxWidth())
+        }
         else -> {}
     }
     when (val st = items.loadState.refresh) {
-        is LoadState.Loading -> if (items.itemCount == 0) item(span = { GridItemSpan(maxLineSpan) }) { LoadingBox() }
+        is LoadState.Loading -> if (items.itemCount == 0) items(9) { SkeletonCard() }
         is LoadState.Error -> if (items.itemCount == 0) item(span = { GridItemSpan(maxLineSpan) }) {
-            EmptyBox("加载失败：${st.error.message}", "重试") { items.retry() }
+            ErrorPanel(ErrorMapper.map(st.error), onRetry = { items.retry() }, onSwitch = onSwitch, modifier = Modifier.fillMaxWidth())
         }
         is LoadState.NotLoading -> if (items.itemCount == 0) item(span = { GridItemSpan(maxLineSpan) }) { EmptyBox("暂无内容") }
+    }
+}
+
+/** v1.3 首次使用引导：还没有任何源时显示 3 步 */
+@Composable
+fun FirstRunGuide(onAddSource: () -> Unit, onTest: () -> Unit) {
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    val steps = listOf(
+        "什么是「源」" to "源就是苹果CMS（v10）的采集接口地址，形如 https://your-api.example/api.php/provide/vod 。App 本身不带任何内容，影片列表、详情和播放地址都来自你添加的源。",
+        "添加一个源" to "两种方式：① 在本机添加（设置 → 源与解析 → 添加数据源），只对这台手机生效；② 管理员在网页后台添加，点「编译发布」后所有人更新 App 即可用。",
+        "测一下速" to "添加后点「一键测速」，能连上的源会显示延迟并按速度排序，连不上的标红。大陆网络下源本身必须能直连，App 只负责播放。",
+    )
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp)) {
+        Text("👋 欢迎使用，3 步开始", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        steps.forEachIndexed { i, (t, d) ->
+            val on = i == step
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp).clickable { step = i }, verticalAlignment = Alignment.Top) {
+                Box(Modifier.size(22.dp).clip(CircleShape).background(if (i <= step) Accent else MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center) { Text("${i + 1}", fontSize = 12.sp, color = Color.White) }
+                Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                    Text(t, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
+                    if (on) Text(d, fontSize = 12.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            when (step) {
+                0 -> Button(onClick = { step = 1 }, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("明白了，下一步") }
+                1 -> {
+                    Button(onClick = { step = 2; onAddSource() }, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("在本机添加源") }
+                    OutlinedButton(onClick = { step = 2 }) { Text("已在后台添加") }
+                }
+                else -> Button(onClick = onTest, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("去测速") }
+            }
+        }
     }
 }
 
@@ -297,7 +347,7 @@ private fun ContinueRow(list: List<HistoryEntity>, onClick: (HistoryEntity) -> U
                 }
                 Text(h.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                 Text(
-                    (if (h.epCount > 1) "看到 ${h.epName} " else "看到 ") + formatTime(h.position),
+                    ContinueLabel.of(h.epIndex, h.epCount, h.position, h.duration),
                     fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 )
             }

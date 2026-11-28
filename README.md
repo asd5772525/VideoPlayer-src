@@ -39,8 +39,18 @@
 - 长按屏幕右半边按设定倍速快进（默认 3 倍），长按左半边连续快退，屏幕上会显示「快进 3x ▶▶」/「◀◀ 快退 3x」，手机会轻震一下；松手恢复
 - 双击左边退 10 秒、双击右边进 10 秒，双击中间暂停
 - 手势：左边滑动调亮度，右边调音量，横滑拖动进度；还有锁屏、横屏全屏、画中画
+- 横屏时右侧抽屉选集 / 换线路 / 换源，不用退出全屏；片尾「5 秒后播放下一集」可以取消
+- 片头片尾按「源 + 影片」记住，没单独设置的用全局默认；睡眠定时（播完本集 / 15 / 30 / 60 分钟）；可选网速 / 缓冲浮层
+- 后台播放（只放声音，可选）：切到后台继续播并显示媒体通知
 - 自动换线：播放出错或卡住超过 8 秒，自动换下一个解析、再换下一条线路，集数和进度都保留，换了会弹个提示
 - 去除插播广告：很多 m3u8 会在正片中间夹几段十几秒的广告，App 会识别出来跳过去，在线播放和下载都生效（可以在设置里关掉；ExoPlayer 和 IJK 内核支持，系统播放器内核不支持）
+
+**找得到、换得快（v1.3）**
+- **聚合搜索**：所有启用的源同时搜（最多 6 个并发，每个源 10 秒超时），先返回的先显示；同名同年的片合并成一条，标出每个源的速度和集数，可以按源筛选
+- **一键换源**：详情页和播放器里点「换源」，列出其它源里的同一部片（按速度排序）；集数一样时保留当前集和进度。彻底播不了时会自动推荐最快的其它源
+- **人话错误**：网络超时 / 无法连接 / 源返回异常 / 地址无法播放 / 解析失败，每个都带「重试」「换个源」，原始信息在「详情」里（也写进日志）
+- 首页、分类、详情页加载时显示骨架屏；没有封面的统一显示占位图
+- 第一次打开、还没有源时，有 3 步引导（什么是源 → 添加 → 测速）
 
 **源自己管**
 - 适配苹果CMS v10 的 JSON 和 XML 接口，支持多源切换
@@ -52,10 +62,12 @@
 - 在后台下载，App 重启后自动继续；可以设置只在 Wi-Fi 下载
 
 **其他**
-- 收藏（有更新时显示角标）、观看历史、继续观看
-- 搜索历史，分类筛选
+- 收藏（有更新时显示角标）、观看历史、继续观看（进度条 +「第 N 集 · 剩 X 分钟」）；历史和收藏都有「编辑」多选删除，长按删除也保留
+- 选集格子标出看过（进度 > 90%）和已下载的集；下载页显示剩余空间；下载完成的通知点一下直接离线播放
+- 搜索历史，分类筛选（源返回了年份 / 地区时，还有年份 / 地区筛选）
+- 设置分成 播放 / 源与解析 / 下载 / 网络 / 通用 / 关于 六组
 - 深色、浅色或跟随系统；可选应用锁
-- 在线更新：启动后在后台检查，不影响打开速度；自动挑适合你手机 CPU 的安装包，下载后先校验 MD5 再安装
+- 在线更新：启动后在后台检查，不影响打开速度；自动挑适合你手机 CPU 的安装包，下载后先校验 MD5 再安装；大陆网络会依次尝试自有加速域名、jsDelivr、GitHub（见「大陆网络使用说明」）
 - 出了问题可以在「我的 → 导出日志」把崩溃记录和播放错误日志分享出来（只存在本机，最多留最近 10 次崩溃）
 
 ---
@@ -154,6 +166,104 @@ base64 -i release.jks | tr -d '\n' > release.jks.b64                            
 
 ---
 
+## 用自己的域名加速（推荐）
+
+如果你有自己的域名，花 10 分钟部署一个 Cloudflare Worker，App 更新、安装包下载、网页后台在大陆都会稳定很多。**它是第一选择**；没有域名也能用，会自动退到下面「大陆网络使用说明」里的免域名镜像。
+
+Worker 的代码在 `cloudflare/worker.js`，只转发白名单里的地址，而且只限你自己的仓库，**不是开放代理**：
+
+| 访问 | 转发到 |
+|---|---|
+| `https://你的域名/update.json` | 仓库 main 分支的 `update.json` |
+| `https://你的域名/releases/download/<版本>/<文件>` | 你仓库的 GitHub Release 文件（Worker 在服务器端跟随跳转到 `objects.githubusercontent.com`，手机只连你的域名） |
+| `https://你的域名/admin/` | 网页后台（以 `text/html` 返回，能直接打开） |
+| `https://你的域名/api/…` | `api.github.com`，只允许 `/repos/你/仓库/…`、`/user`、`/rate_limit`；令牌（Authorization）原样透传、不保存，带 CORS 头给后台用 |
+| `https://你的域名/raw/<分支>/<路径>` | 你仓库的 raw 文件 |
+
+其它地址一律 404。
+
+### 第 1 步：让域名由 Cloudflare 管理
+
+- **域名的 DNS 已经在 Cloudflare：** 直接跳到第 2 步。
+- **还没有：** 注册 Cloudflare（免费）→「添加站点」输入你的域名 → 选 Free 计划 → Cloudflare 会给你两个 nameserver（形如 `xxx.ns.cloudflare.com`）→ 到你买域名的地方（阿里云 / 腾讯云 / Namecheap 等）的「DNS 服务器 / Nameservers」里换成这两个 → 等 Cloudflare 显示「有效」（几分钟到 24 小时）。原来的解析记录 Cloudflare 一般会自动导入，换之前核对一下，别把网站或邮箱弄断。
+
+### 第 2 步：部署 Worker
+
+1. 用一个**子域名**，例如 `gh.example.com`。**不要用 Cloudflare 默认的 `*.workers.dev`：它在大陆基本打不开。**
+2. 电脑上装 Node.js，然后在仓库目录：
+   ```bash
+   cd cloudflare
+   # 编辑 wrangler.toml：把 gh.example.com、OWNER、REPO 改成你自己的
+   npx wrangler login
+   npx wrangler deploy
+   ```
+   `routes` 里的 `custom_domain = true` 会自动创建 DNS 记录并申请证书。
+3. 不想装 Node.js：Cloudflare 控制台 → Workers 和 Pages → 创建 Worker → 把 `worker.js` 的内容粘贴进去部署 →「设置 → 变量」添加 `OWNER`、`REPO`（可选 `BRANCH`）→「设置 → 域和路由」添加自定义域 `gh.example.com`。
+4. 浏览器打开 `https://gh.example.com/update.json`，能看到内容就成功了。
+
+### 第 3 步：告诉 App 和后台
+
+- 网页后台 →「版本与发布」→「大陆网络加速」里填 `https://gh.example.com`，点「测试加速域名」（会分别检查 update.json、后台页面、API 转发），然后「保存并编译发布」。它会写进 `config.json` 的 `mirror` 字段并打包进新版本：App 下载 update.json 和安装包时**最先**走这个域名，然后才是 jsDelivr、GitHub。**每条路线下载的安装包都必须通过 MD5 校验**才会安装。
+- 已经装了旧版本的用户，也可以在 App「设置 → 网络 → 自有加速域名」手动填。
+- 后台本身：直接打开 `https://gh.example.com/admin/`（会自动填好仓库，并把「API 地址」设成 `https://gh.example.com/api`）；或者在「⚙ 连接」里把 API 地址改成 `https://gh.example.com/api`。
+
+说明：
+- 免费版 Worker 每天 **10 万次请求**，个人用足够（App 每天最多检查一次更新；后台一次操作几到十几个请求）。超过后当天会报错，App 会自动退到 jsDelivr / GitHub。
+- 安装包由 Worker 从 GitHub 拉取再转给手机，流量走 Cloudflare。Cloudflare 在大陆没有节点，速度取决于你的运营商到 Cloudflare 的线路，**通常比直连 GitHub 稳，但不保证一定快**。
+- Worker 不保存任何东西，不需要配置密钥。
+
+## 大陆网络使用说明
+
+这一节讲没有自有域名、只用 GitHub 时怎么尽量用得顺。先说清楚**哪些地方需要 GitHub**：
+
+| 环节 | 需要 GitHub 吗 | 大陆网络的办法 |
+|---|---|---|
+| 看片（源 / 解析 / 播放） | **不需要**。请求直接发往你配置的源和解析接口，不经过 GitHub，也不依赖任何 Google 服务 | 源本身必须能从你的网络直连；连不上只能换源 |
+| App 启动 | 不需要。更新检查在后台进行，连不上会自动跳过，不会卡住或闪退 | — |
+| 检查更新（update.json） | 需要能连到下面任意一个 | 自有加速域名 → jsDelivr（fastly / cdn / gcore）→ raw.githubusercontent → GitHub Pages → Release；每个地址连接超时 4 秒，**记住上次成功的地址**下次先试 |
+| 下载安装包 | 同上 | 自有加速域名 → jsDelivr（`dist` 分支）→ GitHub Release → 可选「GitHub 加速前缀」；失败自动换下一条，**每条都校验 MD5** |
+| 网页后台 | 需要连 `api.github.com` | 离线后台 + 设置 API 地址（见下） |
+| 编译发布 | 在 GitHub 服务器上进行，与你的网络无关 | — |
+
+### 安装包镜像（`dist` 分支 + jsDelivr）
+
+每次发布时，Actions 会把**小于 20MB** 的分包（arm64-v8a / armeabi-v7a / x86_64）和一份离线后台推到孤儿分支 `dist`，只保留最新一版、强制推送（提交带 `[skip ci]`），仓库不会越来越大。jsDelivr 单文件上限 20MB，所以 universal 通用包（约 20MB 以上）不放进去，只走 Release / 自有域名。文件名带版本号，CDN 不会给旧文件；发布后会顺手请求 `purge.jsdelivr.net` 刷新缓存（失败不影响发布）。
+
+`update.json` 里每个包多了一个 `mirrors` 列表（旧版 App 会忽略它）：
+
+```json
+"arm64-v8a": { "url": "https://github.com/<用户>/<仓库>/releases/download/v1.3.0/VideoPlayer-v1.3.0-arm64-v8a.apk",
+               "md5": "…", "size": "8.6 MB",
+               "mirrors": [ "https://gh.example.com/releases/download/v1.3.0/VideoPlayer-v1.3.0-arm64-v8a.apk",
+                            "https://fastly.jsdelivr.net/gh/<用户>/<仓库>@dist/VideoPlayer-v1.3.0-arm64-v8a.apk",
+                            "https://cdn.jsdelivr.net/gh/<用户>/<仓库>@dist/VideoPlayer-v1.3.0-arm64-v8a.apk",
+                            "https://gcore.jsdelivr.net/gh/<用户>/<仓库>@dist/VideoPlayer-v1.3.0-arm64-v8a.apk" ] }
+```
+
+（第一条只有在配置了自有加速域名时才有。）手动下载也可以用这些地址；后台「版本与发布」里会列出来。
+
+### 离线后台
+
+GitHub Pages 打不开时：在后台右上角点「⬇ 下载离线后台」，得到一个 `VideoPlayer-admin.html`。它是**一个完整的单文件**（样式和脚本都在里面，不加载任何外部 CDN 或字体），保存到电脑后双击就能用，只需要能连上「API 地址」。
+
+- 「⚙ 连接」里的 **API 地址** 默认 `https://api.github.com`，可以改成 `https://你的域名/api`（自有加速域名）或你信任的其它代理。连不上时页面会提示：「连接 GitHub 失败：大陆网络可尝试 离线后台 / 设置 API 代理 / 换网络」。
+- `dist` 分支里也有一份 `admin/index.html`。注意：**jsDelivr 和 raw.githubusercontent 会把 HTML 当成纯文本（text/plain）返回**，浏览器只会显示源代码、不会渲染，所以 `https://cdn.jsdelivr.net/gh/<用户>/<仓库>@dist/admin/index.html` 只能用来「另存为」下载，不能直接当网页用。推荐的路线是：自有加速域名的 `/admin/` > GitHub Pages > 下载的离线文件。
+
+### GitHub 加速前缀（可选，第三方）
+
+App「设置 → 网络 → GitHub 加速前缀」可以填一个形如 `https://ghproxy.example/` 的第三方代理，App 会把 GitHub 地址拼在它后面，作为 update.json 和安装包的**最后一道兜底**。这类代理不是本项目提供的，**用不用、用哪个是你自己的选择**，可能随时失效；安装包同样强制校验 MD5，被篡改的文件不会安装。
+
+### DNS 加速（DoH）
+
+App「设置 → 网络 → DNS 加速」：关闭（默认）/ 阿里 DoH（`https://dns.alidns.com/dns-query`）/ 腾讯 DNSPod（`https://doh.pub/dns-query`）。开启后，只有在**系统 DNS 解析失败**时才用 DNS-over-HTTPS 再解析一次，解决部分运营商 DNS 污染 / 超时的问题。它只影响域名解析：IP 本身被封、或源服务器在你的网络下就是连不上，DoH 帮不了。
+
+### 诚实地说
+
+- jsDelivr 在大陆的可用性**因地区和运营商而异**，时好时坏，曾经整体不可用过；所以它只是众多路线之一，App 会自动换下一个。
+- GitHub Pages / raw.githubusercontent 在很多地区不稳定或打不开。
+- 源和解析接口必须能从**用户自己的网络**访问到，这一点任何镜像都替代不了。
+- 最稳的方案是「用自己的域名加速」。
+
 ## 它是怎么运转的
 
 ```
@@ -242,13 +352,18 @@ git tag -a v1.1.0 -m "起播速度提升|新增下载并发设置" && git push o
 <details>
 <summary>在线更新地址和 update.json</summary>
 
-App 按以下顺序查找 `update.json`（地址在编译时自动写入）：
+App 按以下顺序查找 `update.json`（v1.3；地址在编译时自动写入，App 也会按同样规则自己排序）：
 
-1. `raw.githubusercontent.com/<用户>/<仓库>/main/update.json`
-2. jsDelivr 镜像（国内更快，最长约 12 小时缓存）
-3. Releases 里的 `update.json`
+1. 上次成功的地址（记在本机）
+2. 设置里手动填的更新地址（一般不用填）
+3. 自有加速域名 `https://你的域名/update.json`（App 设置里填的优先，其次是 `config.json` 的 `mirror`）
+4. jsDelivr：`fastly.jsdelivr.net` → `cdn.jsdelivr.net` → `gcore.jsdelivr.net`（`/gh/<用户>/<仓库>@main/update.json`，发布后会自动 purge 缓存）
+5. `raw.githubusercontent.com/<用户>/<仓库>/main/update.json`
+6. GitHub Pages：`https://<用户>.github.io/<仓库>/update.json`（发布时同时写一份到 `docs/update.json`）
+7. Releases 里的 `update.json`
+8. 「GitHub 加速前缀」+ raw 地址（只有你在设置里填了才有）
 
-也可以在 `config.json` 的 `updateUrl` 里指定其他地址。国内下载 Release 慢的话，可以把 `apkUrl`（以及 `apks` 里的地址）换成自己的镜像地址，App 会校验 MD5。
+每个地址连接超时 4 秒、最多 10 秒，失败马上换下一个。也可以在 `config.json` 的 `updateUrl` 里指定其他地址。安装包的下载路线见「大陆网络使用说明」，**每条路线都校验 MD5**；没有 MD5 的手写 update.json 只会走原地址（不走任何镜像）。
 
 ```json
 { "versionCode": 157, "versionName": "1.1.0",
@@ -297,7 +412,8 @@ app/src/main/java/com/vplayer/app/
   util/       崩溃日志、运行日志、日志导出
   update/     在线更新
   ui/         各个页面
-config.json            App 配置（编译时打包）
+cloudflare/            自有域名加速：Worker 代码（worker.js）、配置模板（wrangler.toml）、测试（node worker.test.mjs）
+config.json            App 配置（编译时打包；可选 mirror = 自有加速域名）
 update.json            更新信息（发布时自动更新）
 docs/admin/            网页后台
 scripts/               测速脚本
@@ -347,6 +463,10 @@ scripts/               测速脚本
 - IJK / 系统播放器内核：没有「播放列表预缓冲下一集」（只提前解析好下一集地址），也不支持详情页预热；IJK 去广告靠本地改写 m3u8，需要自定义请求头（Referer 等）的地址不改写；系统播放器内核不去广告。
 - IJK 只带了 arm64-v8a / armeabi-v7a / x86_64 三种 CPU 的库，32 位 x86 设备会自动退回系统播放器。
 - 自动换线判断「卡顿」用的是缓冲超过 8 秒，网特别慢时拖动进度也可能触发换线；不想要可以在设置里关掉「播放失败自动换线」。
+- 分类页的年份 / 地区筛选只在**已经加载的页面**里本地筛选（苹果CMS 没有标准的筛选参数），结果少时要往下多滑几页；源不返回年份 / 地区字段时不显示筛选。
+- 聚合搜索每个源只取第一页结果；同名合并靠「归一化片名 + 年份」，个别写法差异很大的片（改名、错别字）不会被合并，换源时也找不到。
+- 后台播放：ExoPlayer 后台只解码声音；IJK / 系统播放器内核没法单独关掉画面，后台仍在解码（更耗电），部分机型的系统播放器没有画面输出时会暂停。媒体通知由 Media3 提供，各厂商系统的显示样式不同。
+- 换源保留进度只在两边集数相同时生效；集数不同时按集名对上、从头播放。
 - Baseline Profile（启动加速规则）是手写的，不是在真机上跑基准测试生成的，效果比不上专门生成的。
 
 欢迎提 Issue 和 PR。如果这个项目对你有帮助，点个 ⭐ 就是对我最大的鼓励。

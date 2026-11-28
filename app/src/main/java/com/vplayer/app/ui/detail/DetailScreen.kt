@@ -31,6 +31,10 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.SwapHoriz
+import com.vplayer.app.ui.components.ErrorPanel
+import com.vplayer.app.ui.components.SkeletonDetail
+import com.vplayer.app.ui.switcher.SwitchSourceSheet
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -77,7 +81,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DetailScreen(sourceId: String, vodId: String, onBack: () -> Unit) {
+fun DetailScreen(sourceId: String, vodId: String, onBack: () -> Unit, hintName: String = "", onSwitchSource: (String, String, String) -> Unit = { _, _, _ -> }) {
     val vm = appViewModel(key = "detail|$sourceId|$vodId") { DetailViewModel(it, sourceId, vodId) }
     val vod by vm.vod.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
@@ -91,6 +95,12 @@ fun DetailScreen(sourceId: String, vodId: String, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var showDownload by remember { mutableStateOf(false) }
+    var showSwitch by remember { mutableStateOf(false) }
+    val title = vod?.name ?: hintName
+    if (showSwitch && title.isNotBlank()) {
+        SwitchSourceSheet(title, vod?.year ?: "", sourceId, vod?.lines?.maxOfOrNull { it.episodes.size } ?: 0,
+            onDismiss = { showSwitch = false }) { h -> showSwitch = false; onSwitchSource(h.source.id, h.vod.id, h.vod.name) }
+    }
 
     fun play(lineIdx: Int, ep: Int) {
         PlayerActivity.start(ctx, sourceId, vodId, lineIdx, ep)
@@ -100,7 +110,10 @@ fun DetailScreen(sourceId: String, vodId: String, onBack: () -> Unit) {
     if (v == null) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-            if (error != null) EmptyBox("加载失败：$error") else LoadingBox()
+            val err = error
+            if (err != null) ErrorPanel(err, onRetry = { vm.reload() }, onSwitch = if (title.isNotBlank()) ({ showSwitch = true }) else null,
+                modifier = Modifier.fillMaxWidth())
+            else SkeletonDetail()
         }
         return
     }
@@ -137,6 +150,7 @@ fun DetailScreen(sourceId: String, vodId: String, onBack: () -> Unit) {
                         )
                     }
                     SmallAction(Modifier.weight(1f), "下载", Icons.Default.Download) { showDownload = true }
+                    SmallAction(Modifier.weight(1f), "换源", Icons.Default.SwapHoriz) { showSwitch = true }
                     SmallAction(Modifier.weight(0.6f), null, if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         tint = if (fav) Accent else null) { vm.toggleFav() }
                 }
@@ -183,7 +197,7 @@ fun DetailScreen(sourceId: String, vodId: String, onBack: () -> Unit) {
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { SectionHeader("选集 · 共 ${episodes.size} 集") }
+                        Box(Modifier.weight(1f)) { SectionHeader("选集 · 共 ${episodes.size} 集" + if (watched.isNotEmpty()) " · 看过 ${watched.count { it in episodes.indices }}" else "") }
                         Row(Modifier.clickable { vm.reverse.value = !reverse }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (reverse) "正序" else "倒序", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Icon(Icons.Default.SwapVert, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -211,7 +225,11 @@ fun DetailScreen(sourceId: String, vodId: String, onBack: () -> Unit) {
                     textAlign = TextAlign.Center,
                     color = when { on -> Color.White; done -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f); else -> MaterialTheme.colorScheme.onSurface },
                 )
-                if (i in downloaded) Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF3ECF8E)))
+                // v1.3：已下载 = 右上角绿色「↓」，看过（进度 > 90%）= 左上角「✓」
+                if (i in downloaded) Text("↓", fontSize = 9.sp, color = Color.White, modifier = Modifier.align(Alignment.TopEnd)
+                    .clip(RoundedCornerShape(bottomStart = 6.dp)).background(Color(0xFF3ECF8E)).padding(horizontal = 3.dp))
+                if (i in watched) Text("✓", fontSize = 9.sp, color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.TopStart).padding(start = 3.dp))
             }
         }
     }

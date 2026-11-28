@@ -23,6 +23,7 @@ import okhttp3.Request
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 sealed interface UpdateState {
     data object Idle : UpdateState
@@ -43,7 +44,7 @@ object UpdateLogic {
         info.versionCode > currentCode && (info.apkUrl.isNotBlank() || info.apks.values.any { it.url.isNotBlank() })
 
     /** 选中的安装包 */
-    data class Pick(val abi: String, val url: String, val md5: String, val size: String)
+    data class Pick(val abi: String, val url: String, val md5: String, val size: String, val mirrors: List<String> = emptyList())
 
     /**
      * 按设备支持的 ABI（Build.SUPPORTED_ABIS，按优先级）挑最合适的分包；都没有就用 universal（顶层 apkUrl）。
@@ -52,11 +53,12 @@ object UpdateLogic {
     fun pickApk(info: UpdateInfo, supportedAbis: List<String>): Pick {
         for (abi in supportedAbis) {
             val v = info.apks[abi] ?: continue
-            if (v.url.isNotBlank()) return Pick(abi, v.url, v.md5, v.size)
+            if (v.url.isNotBlank()) return Pick(abi, v.url, v.md5, v.size, v.mirrors)
         }
-        if (info.apkUrl.isNotBlank()) return Pick("universal", info.apkUrl, info.md5, info.size)
         val u = info.apks["universal"]
-        if (u != null && u.url.isNotBlank()) return Pick("universal", u.url, u.md5, u.size)
+        if (info.apkUrl.isNotBlank()) return Pick("universal", info.apkUrl, info.md5, info.size,
+            info.mirrors.ifEmpty { u?.takeIf { it.url == info.apkUrl }?.mirrors.orEmpty() })
+        if (u != null && u.url.isNotBlank()) return Pick("universal", u.url, u.md5, u.size, u.mirrors)
         return Pick("universal", "", info.md5, info.size)
     }
 
@@ -90,10 +92,29 @@ class UpdateManager(
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state
 
+    /** 自有加速域名：设置里填的在前，打包进 config.json 的 mirror 在后 */
+    fun domains(): List<String> = listOf(settings.state.value.mirrorDomain, config.mirror)
+        .map { Mirrors.normDomain(it) }.filter { it.isNotEmpty() }.distinct()
+
     fun urls(): List<String> {
-        val override = settings.state.value.updateUrlOverride
-        return (listOf(override, config.updateUrl) + BuildConfig.UPDATE_URL.split(','))
-            .map { it.trim() }.filter { it.startsWith("http") }.distinct()
+        val s = settings.state.value
+        return Mirrors.updateJsonUrls(
+            buildUrls = BuildConfig.UPDATE_URL.split(','),
+            override = s.updateUrlOverride,
+            configUrl = config.updateUrl,
+            domains = domains(),
+            prefix = s.ghProxyPrefix,
+            remembered = s.lastGoodUpdateUrl,
+        )
+    }
+
+    /** 读 update.json：连接超时 4 秒，单个地址最多 10 秒，失败马上换下一个（GitHub 连不上也不会卡住） */
+    private val updClient by lazy {
+        Http.client.newBuilder().cache(null)
+            .connectTimeout(4, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS).callTimeout(10, TimeUnit.SECONDS).build()
+    }
+    private val apkClient by lazy {
+        Http.client.newBuilder().cache(null).connectTimeout(6, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
     }
 
     /** @return 有新版本返回信息；manual=true 时无新版本也会更新状态 */
@@ -107,16 +128,17 @@ class UpdateManager(
             if (manual) _state.value = UpdateState.Failed(null, "未配置更新地址")
             return@withContext null
         }
-        var info: UpdateInfo? = null
         var err: String? = null
-        for (u in list) {
-            try {
-                val bust = (if (u.contains('?')) "&" else "?") + "t=" + System.currentTimeMillis() / 60_000
-                info = UpdateLogic.parse(Http.client.getString(u + bust))
-                break
-            } catch (e: Exception) {
-                err = e.message
-            }
+        val t0 = System.currentTimeMillis()
+        val got = Mirrors.firstWorking(list, onFail = { u, _, e -> AppLog.w("update", "读取失败 ${u.take(80)}：${e.message}"); err = e.message }) { u ->
+            val bust = (if (u.contains('?')) "&" else "?") + "t=" + System.currentTimeMillis() / 60_000
+            UpdateLogic.parse(updClient.getString(u + bust))
+        }
+        val info = got?.second
+        if (got != null) {
+            AppLog.i("update", "update.json 来自 ${got.first.substringBefore("/update.json")}（${System.currentTimeMillis() - t0}ms）")
+            // 记住这次成功的地址，下次先试它
+            if (got.first != settings.state.value.lastGoodUpdateUrl) settings.setLastGoodUpdateUrl(got.first)
         }
         // 只有成功读取到 update.json 才记录检查时间；网络失败时下次启动会重试，而不是等 24 小时
         if (info != null) settings.setLastUpdateCheck(System.currentTimeMillis())
@@ -140,38 +162,53 @@ class UpdateManager(
             AppLog.i("update", "下载 v${info.versionName} 安装包：${pick.abi}")
             val file = File(dir, "update-${info.versionCode}-${pick.abi}.apk")
             if (!(file.exists() && pick.md5.isNotBlank() && UpdateLogic.md5Matches(file, pick.md5))) {
-                Http.client.newCall(Request.Builder().url(pick.url).build()).await().use { r ->
-                    if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-                    val body = r.body ?: throw IOException("空响应")
-                    val total = body.contentLength()
-                    var read = 0L
-                    var lastEmit = 0L
-                    file.outputStream().use { out ->
-                        val input = body.byteStream()
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            read += n
-                            val now = System.currentTimeMillis()
-                            if (total > 0 && now - lastEmit > 200) {
-                                lastEmit = now
-                                _state.value = UpdateState.Downloading(info, read.toFloat() / total)
-                            }
-                        }
-                    }
-                }
-                if (!UpdateLogic.md5Matches(file, pick.md5)) {
+                val routes = Mirrors.apkRoutes(pick.url, pick.md5, pick.mirrors, domains(), settings.state.value.ghProxyPrefix)
+                if (routes.isEmpty()) throw IOException("update.json 里没有下载地址")
+                var lastErr: Exception? = null
+                val ok = Mirrors.firstWorking(routes, onFail = { route, i, e ->
                     file.delete()
-                    throw IOException("MD5 校验失败，安装包可能已损坏")
+                    lastErr = e
+                    AppLog.w("update", "下载路线 ${i + 1}/${routes.size} 失败（${route.substringBefore("/releases/").substringBefore("/gh/").take(60)}）：${e.message}")
+                }) { route ->
+                    fetchTo(route, file, info)
+                    // 每条路线都必须校验 md5（镜像 / 代理给的文件同样要和 Release 里的一致）
+                    if (!UpdateLogic.md5Matches(file, pick.md5)) throw IOException("MD5 校验失败")
+                    route
                 }
+                val done = ok != null
+                if (done) AppLog.i("update", "安装包下载完成：${ok!!.first.take(80)}")
+                if (!done) throw IOException(if (lastErr?.message == "MD5 校验失败") "MD5 校验失败，安装包可能已损坏" else "所有下载地址都失败：${lastErr?.message}")
             }
             _state.value = UpdateState.ReadyToInstall(info, file)
             withContext(Dispatchers.Main) { install(file) }
         } catch (e: Exception) {
             AppLog.e("update", "更新下载失败", e)
             _state.value = UpdateState.Failed(info, e.message ?: "下载失败")
+        }
+    }
+
+    private suspend fun fetchTo(url: String, file: File, info: UpdateInfo) {
+        apkClient.newCall(Request.Builder().url(url).build()).await().use { r ->
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            val body = r.body ?: throw IOException("空响应")
+            val total = body.contentLength()
+            var read = 0L
+            var lastEmit = 0L
+            file.outputStream().use { out ->
+                val input = body.byteStream()
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    read += n
+                    val now = System.currentTimeMillis()
+                    if (total > 0 && now - lastEmit > 200) {
+                        lastEmit = now
+                        _state.value = UpdateState.Downloading(info, read.toFloat() / total)
+                    }
+                }
+            }
         }
     }
 

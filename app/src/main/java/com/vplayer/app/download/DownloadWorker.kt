@@ -2,6 +2,9 @@ package com.vplayer.app.download
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import com.vplayer.app.ui.player.PlayerActivity
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -38,6 +41,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         const val NAME = "offline-downloads"
         private const val CHANNEL = "downloads"
         private const val NOTIFY_ID = 1001
+        private const val CHANNEL_DONE = "downloads_done"
+        private const val DONE_BASE = 20000
     }
 
     private val container = (context.applicationContext as App).container
@@ -121,6 +126,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     )
                 )
             }
+            notifyDone(t, file.absolutePath)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -129,6 +135,26 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         } finally {
             live.remove(t.id)
         }
+    }
+
+    /** v1.3：下载完成通知，点一下直接离线播放 */
+    private fun notifyDone(t: DownloadEntity, path: String) = runCatching {
+        val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL_DONE) == null) {
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_DONE, "下载完成", NotificationManager.IMPORTANCE_DEFAULT))
+        }
+        val intent = PlayerActivity.intent(applicationContext, t.sourceId, t.vodId, 0, t.epIndex, path, t.name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val pi = PendingIntent.getActivity(applicationContext, t.id.hashCode(), intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(applicationContext, CHANNEL_DONE)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle("下载完成")
+            .setContentText("${t.name} · ${t.epName}，点击离线播放")
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        nm.notify(DONE_BASE + (t.id.hashCode() and 0xFFFF), n)
     }
 
     private suspend fun detectKind(url: String): String {

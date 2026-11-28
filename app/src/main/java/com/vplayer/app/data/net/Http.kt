@@ -23,14 +23,14 @@ const val DEFAULT_UA =
     "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
 
 /** 带过期时间的 DNS 缓存，避免每次请求重复解析 */
-class CachingDns(private val ttlMs: Long = 10 * 60_000L) : Dns {
+class CachingDns(private val ttlMs: Long = 10 * 60_000L, private val upstream: Dns = Dns.SYSTEM) : Dns {
     private data class Entry(val addrs: List<InetAddress>, val time: Long)
     private val cache = ConcurrentHashMap<String, Entry>()
 
     override fun lookup(hostname: String): List<InetAddress> {
         val now = System.currentTimeMillis()
         cache[hostname]?.let { if (now - it.time < ttlMs) return it.addrs }
-        val result = Dns.SYSTEM.lookup(hostname)
+        val result = upstream.lookup(hostname)
         cache[hostname] = Entry(result, now)
         return result
     }
@@ -40,6 +40,10 @@ object Http {
     @Volatile
     private var _client: OkHttpClient? = null
     val client: OkHttpClient get() = _client ?: error("Http not initialised")
+
+    /** v1.3 DNS 加速（DoH）当前模式，由 App 根据设置更新；默认关闭 */
+    @Volatile
+    var dohMode: DohMode = DohMode.OFF
 
     fun init(context: Context) {
         if (_client != null) return
@@ -51,7 +55,7 @@ object Http {
             .cache(Cache(File(context.cacheDir, "http"), 50L * 1024 * 1024))
             .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
             .dispatcher(dispatcher)
-            .dns(CachingDns())
+            .dns(CachingDns(upstream = FallbackDns(Dns.SYSTEM, { dohMode }, DohResolvers::of)))
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)

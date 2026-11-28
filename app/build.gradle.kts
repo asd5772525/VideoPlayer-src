@@ -9,8 +9,8 @@ plugins {
 // 版本号与远程地址均可由 CI 通过 -P 参数注入（见 .github/workflows/build.yml）
 fun prop(name: String): String? = (project.findProperty(name) as String?)?.takeIf { it.isNotBlank() }
 
-val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 1
-val appVersionName = prop("versionName") ?: "1.0.0"
+val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 170
+val appVersionName = prop("versionName") ?: "1.3.0"
 // update.json 地址，多个用英文逗号分隔，按顺序作为镜像兜底（CI 自动注入 raw.githubusercontent + jsDelivr）
 val updateUrls = prop("updateUrls") ?: ""
 
@@ -140,6 +140,8 @@ dependencies {
     implementation("androidx.media3:media3-datasource-okhttp:$media3")
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.media3:media3-database:$media3")
+    // v1.3 后台播放（只放声音）的媒体通知 / 锁屏控制
+    implementation("androidx.media3:media3-session:$media3")
 
     // v1.2 备选内核 IJK（ijkplayer + FFmpeg）：GSYVideoPlayer 发布在 Maven Central 的构建，只取 Java 接口 + 3 个 ABI 的 .so
     // （每个 ABI 压缩后约 5.3~6.2MB；x86 32 位 / armv5 不带，这些设备会自动退回系统播放器内核）
@@ -150,6 +152,8 @@ dependencies {
     implementation("io.github.carguo:gsyvideoplayer-x64:$gsy")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // v1.3 DNS 加速（DoH，默认关闭）：系统 DNS 失败时用阿里 / 腾讯 DoH 重试
+    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 

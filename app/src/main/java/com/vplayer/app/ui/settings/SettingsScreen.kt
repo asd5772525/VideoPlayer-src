@@ -25,6 +25,13 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +69,10 @@ private sealed interface Dlg {
     data object AddParse : Dlg
     data class EditParse(val item: ParseItem) : Dlg
     data class IntSlider(val title: String, val value: Int, val range: IntRange, val unit: String, val onSave: (Int) -> Unit) : Dlg
+    data class TextInput(val title: String, val value: String, val hint: String, val onSave: (String) -> Unit) : Dlg
 }
+
+private val SECTIONS = listOf("播放", "源与解析", "下载", "网络", "通用", "关于")
 
 @Composable
 private fun StatusDot(ok: Boolean?) {
@@ -70,7 +80,7 @@ private fun StatusDot(ok: Boolean?) {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, initialSection: Int = 0, openAdd: Boolean = false, runTest: Boolean = false) {
     val c = container()
     val s by c.settings.state.collectAsStateWithLifecycle()
     val sources by c.sources.sources.collectAsStateWithLifecycle()
@@ -81,6 +91,12 @@ fun SettingsScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     var dlg by remember { mutableStateOf<Dlg?>(null) }
+    var section by rememberSaveable { mutableIntStateOf(initialSection.coerceIn(0, SECTIONS.size - 1)) }
+    // 首次引导跳过来：直接打开「添加数据源」/ 开始测速
+    LaunchedEffect(Unit) {
+        if (openAdd) dlg = Dlg.AddSource
+        if (runTest) c.health.checkAll(force = true)
+    }
 
     Column(Modifier.fillMaxSize()) {
         BackTitle("播放与接口设置", onBack) {
@@ -89,7 +105,17 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Text(if (testing) "测速中" else "一键测速", color = Accent)
             }
         }
+        // v1.3 设置分组：播放 / 源与解析 / 下载 / 网络（含大陆选项）/ 通用 / 关于
+        ScrollableTabRow(
+            selectedTabIndex = section, edgePadding = 12.dp, containerColor = Color.Transparent, divider = {},
+            indicator = { pos -> if (section < pos.size) TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[section]), color = Accent) },
+        ) {
+            SECTIONS.forEachIndexed { i, t ->
+                Tab(selected = i == section, onClick = { section = i }, text = { Text(t, fontSize = 13.sp, color = if (i == section) Accent else MaterialTheme.colorScheme.onSurfaceVariant) })
+            }
+        }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+          if (section == 1) {
             Group("数据源（苹果CMS 兼容 JSON/XML 接口，按响应速度排序）") {
                 if (sources.isEmpty()) OptionRow("暂无数据源", "可添加本地源，或由管理员在后台配置并发布新版本")
                 sources.forEach { item ->
@@ -129,6 +155,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                     scope.launch { c.settings.setParseRace(v) }
                 }
             }
+          }
+          if (section == 0) {
             Group("播放器") {
                 val kernelNow = Kernel.of(s.kernel)
                 OptionRow("播放内核", "自动 = 先用 ExoPlayer，遇到它播不了的格式自动换 IJK") {
@@ -211,7 +239,16 @@ fun SettingsScreen(onBack: () -> Unit) {
                 OptionRow("默认跳过片尾", value = "${s.skipOutro} 秒", onClick = {
                     dlg = Dlg.IntSlider("默认跳过片尾", s.skipOutro, 0..300, "秒") { v -> scope.launch { c.settings.setSkipOutro(v) } }
                 })
+                Text("  每部剧可以在播放页单独设置片头片尾（按 源 + 影片 记住），没单独设置的用这里的默认值", fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+                SwitchRow("片尾倒计时自动下一集", s.nextCountdown, "最后 5 秒显示「5 秒后播放下一集」，可以取消") { v -> scope.launch { c.settings.setNextCountdown(v) } }
+                SwitchRow("显示网速 / 缓冲", s.netOverlay) { v -> scope.launch { c.settings.setNetOverlay(v) } }
+                SwitchRow("后台播放（只放声音）", s.bgAudio, "切到后台继续播放并显示媒体通知（不进画中画）。ExoPlayer 后台只解码声音；IJK / 系统内核后台仍会解码画面，更耗电，部分系统播放器可能暂停") { v ->
+                    scope.launch { c.settings.setBgAudio(v) }
+                }
             }
+          }
+          if (section == 2) {
             Group("下载") {
                 OptionRow("下载线程数（每个任务）", value = "${s.downloadThreads}", onClick = {
                     dlg = Dlg.IntSlider("下载线程数", s.downloadThreads, 1..16, "") { v -> scope.launch { c.settings.setDownloadThreads(v) } }
@@ -221,6 +258,10 @@ fun SettingsScreen(onBack: () -> Unit) {
                 })
                 SwitchRow("仅 Wi-Fi 下载", s.wifiOnly) { v -> scope.launch { c.settings.setWifiOnly(v) } }
             }
+          }
+          if (section == 3) NetworkSection(s, onEdit = { title, value, hint, save -> dlg = Dlg.TextInput(title, value, hint, save) })
+          if (section == 4) GeneralSection(s)
+          if (section == 5) AboutSection()
             Spacer(Modifier.height(32.dp))
         }
     }
@@ -297,6 +338,21 @@ fun SettingsScreen(onBack: () -> Unit) {
                 scope.launch { c.sources.updateLocalParse(p.id, n, u, t) }
                 dlg = null
             }
+        }
+        is Dlg.TextInput -> {
+            var v by remember(d) { mutableStateOf(d.value) }
+            AlertDialog(
+                onDismissRequest = { dlg = null },
+                title = { Text(d.title) },
+                text = {
+                    Column {
+                        Text(d.hint, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedTextField(v, { v = it }, singleLine = true, placeholder = { Text("留空 = 不使用") }, modifier = Modifier.padding(top = 8.dp))
+                    }
+                },
+                confirmButton = { TextButton(onClick = { d.onSave(v.trim()); dlg = null }) { Text("保存", color = Accent) } },
+                dismissButton = { TextButton(onClick = { dlg = null }) { Text("取消") } },
+            )
         }
         is Dlg.IntSlider -> {
             var v by remember(d) { mutableFloatStateOf(d.value.toFloat()) }

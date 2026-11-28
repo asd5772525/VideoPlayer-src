@@ -34,6 +34,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import com.vplayer.app.data.cms.SourceHit
+import com.vplayer.app.data.cms.SwitchPlan
+import com.vplayer.app.ui.switcher.findAlternatives
+import com.vplayer.app.util.ErrKind
+import com.vplayer.app.util.ErrStage
+import com.vplayer.app.util.ErrorMapper
+import com.vplayer.app.util.FriendlyError
+import com.vplayer.app.util.NextCountdown
+import com.vplayer.app.util.SleepTimer
 
 data class PlayerUiState(
     val vod: Vod? = null,
@@ -42,7 +51,8 @@ data class PlayerUiState(
     val title: String = "",
     val epName: String = "",
     val loading: Boolean = true,
-    val error: String? = null,
+    /** v1.3 人话错误（标题 + 建议，原始信息在 detail） */
+    val error: FriendlyError? = null,
     val resumeAt: Long = 0,
     val showResume: Boolean = false,
     val speed: Float = 1f,
@@ -60,6 +70,18 @@ data class PlayerUiState(
     val kernel: Kernel = Kernel.EXO,
     /** 本片手动指定的内核（播放器面板里切换），AUTO = 按设置 */
     val kernelPick: Kernel = Kernel.AUTO,
+    // ---- v1.3 ----
+    val sourceName: String = "",
+    /** 片尾「N 秒后播放下一集」倒计时，null = 不显示 */
+    val countdown: Int? = null,
+    /** 睡眠定时：0 关 / -1 本集结束 / 分钟 */
+    val sleepMode: Int = 0,
+    val sleepDeadline: Long = 0,
+    /** 彻底播不了时推荐的其它源（最快的） */
+    val suggestion: SourceHit? = null,
+    val suggesting: Boolean = false,
+    /** 片头片尾是否是本剧单独设置的（否则用全局默认） */
+    val skipIsCustom: Boolean = false,
 )
 
 /**
@@ -72,15 +94,21 @@ data class PlayerUiState(
 @OptIn(UnstableApi::class)
 class PlayerViewModel(
     val c: AppContainer,
-    private val sourceId: String,
-    private val vodId: String,
+    private var sourceId: String,
+    private var vodId: String,
     private val startLine: Int,
     private val startEp: Int,
     private val localPath: String?,
     private val localTitle: String?,
 ) : ViewModel() {
 
-    val key = vodKey(sourceId, vodId)
+    var key = vodKey(sourceId, vodId)
+        private set
+    /** 下载页 / 通知进来的本地文件；换源后不再使用 */
+    private var localFilePath: String? = localPath
+    private var countdownCancelled = false
+    private var lastFailure: FriendlyError? = null
+    private var suggestJob: Job? = null
 
     // ---- 播放内核（v1.2）：默认 ExoPlayer（复用详情页预热），按设置 / 源配置 / 出错回退切换 ----
     private val _engine = MutableStateFlow<PlayerEngine>(c.player.engine(Kernel.EXO))
@@ -130,7 +158,7 @@ class PlayerViewModel(
         override fun onPlaybackStateChanged(playbackState: Int) {
             when (playbackState) {
                 Player.STATE_READY -> {
-                    _state.update { it.copy(loading = false, error = null) }
+                    _state.update { it.copy(loading = false, error = null, suggestion = null, suggesting = false) }
                     stallMs = 0
                     maybePreloadNext()
                 }
@@ -146,6 +174,17 @@ class PlayerViewModel(
 
         override fun onRenderedFirstFrame() = firstFrameShown()
 
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // 睡眠定时「播完本集」：播放器在本集末尾自动暂停后，定时结束
+            if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                if (_state.value.sleepMode == SleepTimer.END_OF_EPISODE) {
+                    _state.update { it.copy(sleepMode = SleepTimer.OFF, sleepDeadline = 0) }
+                    toasts.tryEmit("睡眠定时：本集已播完，已暂停")
+                }
+                _state.update { it.copy(countdown = null) }
+            }
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && reason != Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) return
             val newEp = mediaItem?.mediaId?.substringAfterLast('|')?.toIntOrNull() ?: return
@@ -157,6 +196,7 @@ class PlayerViewModel(
             _state.update { it.copy(ep = newEp, epName = name, showResume = false) }
             nextPreloaded = false
             outroTriggered = false
+            resetCountdown()
             mediaItem.mediaId.let { c.player.markPrepared(it, currentUrl ?: "") }
             engine.dropPlayed()
             val intro = st.introSec
@@ -192,9 +232,8 @@ class PlayerViewModel(
                 viewModelScope.launch { reloadWith(fb, pos) }
                 return
             }
-            if (!failover("播放失败（${error.errorCodeName}）")) {
-                _state.update { it.copy(loading = false, error = "播放失败（${error.errorCodeName}），可重试或切换线路") }
-            }
+            lastFailure = ErrorMapper.map(error, ErrStage.PLAY)
+            if (!failover("播放失败（${error.errorCodeName}）")) fatal(lastFailure!!)
         }
     }
 
@@ -223,7 +262,7 @@ class PlayerViewModel(
         if (cur.kind == Kernel.EXO) c.player.stop() else cur.release()
         val e = c.player.engine(kind)
         e.player.addListener(listener)
-        e.setPauseAtEnd(!_state.value.autoNext)
+        e.setPauseAtEnd(!willAutoNext())
         _engine.value = e
         _state.update { it.copy(kernel = kind) }
         AppLog.i("kernel", "使用 ${kind.label} 内核")
@@ -283,11 +322,14 @@ class PlayerViewModel(
                     introSec = pref?.introSec ?: s.skipIntro, outroSec = pref?.outroSec ?: s.skipOutro,
                 )
             }
+            _state.update { it.copy(skipIsCustom = pref != null) }
             source = c.sources.byId(sourceId)
-            val vod = source?.let { src -> runCatching { c.cms.detail(src, vodId) }.getOrNull() }
-            _state.update { it.copy(vod = vod, title = vod?.name ?: localTitle ?: "") }
+            var loadErr: Throwable? = null
+            val vod = source?.let { src -> runCatching { c.cms.detail(src, vodId) }.onFailure { loadErr = it }.getOrNull() }
+            _state.update { it.copy(vod = vod, title = vod?.name ?: localTitle ?: "", sourceName = source?.name ?: "") }
             if (vod == null && localPath == null) {
-                _state.update { it.copy(loading = false, error = "加载影片信息失败，请检查网络或数据源") }
+                AppLog.w("player", "加载影片信息失败 $sourceId/$vodId：${ErrorMapper.describe(loadErr)}")
+                fatal(loadErr?.let { ErrorMapper.map(it) } ?: FriendlyError(ErrKind.SOURCE, "数据源不存在或已被移除：$sourceId"))
                 return@launch
             }
             playEpisode(startLine, startEp)
@@ -317,12 +359,109 @@ class PlayerViewModel(
             val outro = _state.value.outroSec
             if (outro > 0 && dur > 0 && player.isPlaying && !outroTriggered && pos >= dur - outro * 1000L) {
                 outroTriggered = true
-                if (_state.value.autoNext && hasNext()) {
+                if (willAutoNext()) {
                     if (player.hasNextMediaItem()) player.seekToNextMediaItem() else next()
-                } else player.pause()
+                } else {
+                    player.pause()
+                    if (_state.value.sleepMode == SleepTimer.END_OF_EPISODE) {
+                        _state.update { it.copy(sleepMode = SleepTimer.OFF, sleepDeadline = 0) }
+                        toasts.tryEmit("睡眠定时：本集已播完，已暂停")
+                    }
+                }
+            }
+            // v1.3 片尾倒计时「N 秒后播放下一集」（可取消）
+            val cd = if (willAutoNext() && c.settings.state.value.nextCountdown && player.isPlaying && dur > 0)
+                NextCountdown.secondsLeft(pos, dur, outro) else null
+            if (cd != _state.value.countdown) _state.update { it.copy(countdown = cd) }
+            // v1.3 睡眠定时（分钟）
+            val sd = _state.value.sleepDeadline
+            if (_state.value.sleepMode > 0 && sd > 0 && System.currentTimeMillis() >= sd) {
+                player.pause()
+                _state.update { it.copy(sleepMode = SleepTimer.OFF, sleepDeadline = 0) }
+                toasts.tryEmit("睡眠定时到，已暂停")
             }
         }
     }
+
+    /** 本集结束后会不会自动播下一集（自动下一集开着、没取消倒计时、睡眠定时不是「播完本集」） */
+    private fun willAutoNext(): Boolean = _state.value.autoNext && hasNext() && !countdownCancelled &&
+        _state.value.sleepMode != SleepTimer.END_OF_EPISODE
+
+    private fun resetCountdown() {
+        countdownCancelled = false
+        _state.update { it.copy(countdown = null) }
+        engine.setPauseAtEnd(!willAutoNext())
+    }
+
+    /** 取消「N 秒后播放下一集」：本集播完停在末尾 */
+    fun cancelCountdown() {
+        countdownCancelled = true
+        engine.setPauseAtEnd(true)
+        _state.update { it.copy(countdown = null) }
+    }
+
+    fun setSleep(mode: Int) {
+        _state.update { it.copy(sleepMode = mode, sleepDeadline = SleepTimer.deadline(mode, System.currentTimeMillis())) }
+        engine.setPauseAtEnd(!willAutoNext())
+        toasts.tryEmit(if (mode == SleepTimer.OFF) "已关闭睡眠定时" else SleepTimer.label(mode, _state.value.sleepDeadline, System.currentTimeMillis()))
+    }
+
+    /** 彻底播不了：显示人话错误，并在后台找其它源里最快的同名片作为推荐 */
+    private fun fatal(err: FriendlyError) {
+        AppLog.w("player", "无法播放：${err.title}\n${err.detail}")
+        _state.update { it.copy(loading = false, error = err) }
+        val st = _state.value
+        val title = st.vod?.name ?: return
+        if (st.isLocal || suggestJob?.isActive == true) return
+        _state.update { it.copy(suggesting = true, suggestion = null) }
+        suggestJob = viewModelScope.launch {
+            runCatching {
+                findAlternatives(c, title, st.vod?.year ?: "", sourceId).collect { (hits, done) ->
+                    if (_state.value.error == null) return@collect
+                    _state.update { it.copy(suggestion = hits.firstOrNull() ?: it.suggestion, suggesting = !done) }
+                }
+            }
+            _state.update { it.copy(suggesting = false) }
+        }
+    }
+
+    /**
+     * v1.3 一键换源：换到另一个源里的同一部片。集数相同 → 保留集数和进度；否则按集名对上，从头播。
+     * 播放器、内核、手势、倍速都不变，只换数据源。
+     */
+    fun switchSource(h: SourceHit) {
+        val st = _state.value
+        saveProgress()
+        val curCount = st.vod?.lines?.getOrNull(st.line)?.episodes?.size ?: 0
+        val pos = player.currentPosition.takeIf { it > 0 } ?: lastPos
+        val plan = SwitchPlan.plan(curCount, st.ep, st.epName, pos, h.vod.lines)
+        suggestJob?.cancel()
+        playJob?.cancel()
+        c.player.stop()
+        sourceId = h.source.id
+        vodId = h.vod.id
+        key = vodKey(sourceId, vodId)
+        source = h.source
+        localFilePath = null
+        currentUrl = null
+        currentResolved = null
+        triedKernels.clear(); lineKernel.clear(); triedLines.clear(); triedParses.clear()
+        _state.update { it.copy(loading = true, error = null, suggestion = null, suggesting = false, sourceName = h.source.name, isLocal = false) }
+        AppLog.i("switch", "换源 → ${h.source.name}（${h.latencyMs}ms）line=${plan.line} ep=${plan.ep} 保留进度=${plan.keptPosition}")
+        viewModelScope.launch {
+            val vod = runCatching { c.cms.detail(h.source, h.vod.id) }.getOrNull()?.takeIf { it.lines.isNotEmpty() } ?: h.vod
+            val pref = c.db.playbackDao().showPref(key)
+            val s = c.settings.current()
+            _state.update {
+                it.copy(vod = vod, title = vod.name, introSec = pref?.introSec ?: s.skipIntro, outroSec = pref?.outroSec ?: s.skipOutro,
+                    skipIsCustom = pref != null)
+            }
+            toasts.tryEmit("已换到「${h.source.name}」" + if (plan.keptPosition && plan.positionMs > 0) "，从 ${com.vplayer.app.ui.components.formatTime(plan.positionMs)} 继续" else "")
+            playEpisode(plan.line, plan.ep, startAtMs = plan.positionMs.takeIf { plan.keptPosition && it > 0 })
+        }
+    }
+
+    fun currentSourceId(): String = sourceId
 
     fun hasNext(): Boolean {
         val st = _state.value
@@ -356,6 +495,8 @@ class PlayerViewModel(
             outroTriggered = false
             forceHls = false
             currentResolved = null
+            resetCountdown()
+            _state.update { it.copy(suggestion = null, suggesting = false) }
             val s = c.settings.current()
             val saved = if (!fromStart && s.rememberProgress) c.db.playbackDao().progress(key, ep) else null
             val savedPos = if (saved != null && saved.duration > 0 && saved.position in 5_000 until saved.duration - 10_000) saved.position else 0L
@@ -364,10 +505,10 @@ class PlayerViewModel(
             if (startPos == 0L && intro > 0) startPos = intro * 1000L
             stallMs = 0
 
-            val localFile = localPath?.takeIf { ep == startEp && line == startLine } ?: c.downloads.completedFile(key, ep)
+            val localFile = localFilePath?.takeIf { ep == startEp && line == startLine } ?: c.downloads.completedFile(key, ep)
             val wantKernel = wantedKernel(line, localFile != null)
             if (wantKernel != engine.kind) useEngine(wantKernel)
-            engine.setPauseAtEnd(!_state.value.autoNext)
+            engine.setPauseAtEnd(!willAutoNext())
             if (!auto && engine.kind == Kernel.EXO && c.player.preparedKey == mediaKey && player.mediaItemCount > 0) {
                 // 详情页已预热：直接起播
                 ttffNote = "（预热命中）"
@@ -385,14 +526,16 @@ class PlayerViewModel(
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    AppLog.w("parse", "解析失败 line=$line ep=$ep：${e.message}")
-                    if (!failover("解析失败")) _state.update { it.copy(loading = false, error = "解析失败：${e.message}") }
+                    AppLog.w("parse", "解析失败 line=$line ep=$ep：${ErrorMapper.describe(e)}")
+                    lastFailure = ErrorMapper.map(e, ErrStage.PARSE)
+                    if (!failover("解析失败")) fatal(lastFailure!!)
                     return@launch
                 }
                 ttffResolveMs = System.currentTimeMillis() - ttffStart
                 val url = resolved.url
                 if (url.isBlank()) {
-                    if (!failover("没有可用的播放地址")) _state.update { it.copy(loading = false, error = "没有可用的播放地址") }
+                    lastFailure = FriendlyError(ErrKind.PARSE, "没有可用的播放地址（line=$line ep=$ep）")
+                    if (!failover("没有可用的播放地址")) fatal(lastFailure!!)
                     return@launch
                 }
                 currentUrl = url
@@ -430,7 +573,12 @@ class PlayerViewModel(
 
     private fun onEnded() {
         saveProgressFor(_state.value.ep, _state.value.epName, lastDur, lastDur)
-        if (_state.value.autoNext && hasNext()) next()
+        _state.update { it.copy(countdown = null) }
+        if (willAutoNext()) next()
+        else if (_state.value.sleepMode == SleepTimer.END_OF_EPISODE) {
+            _state.update { it.copy(sleepMode = SleepTimer.OFF, sleepDeadline = 0) }
+            toasts.tryEmit("睡眠定时：本集已播完，已暂停")
+        }
     }
 
     fun restartFromBeginning() {
@@ -449,7 +597,7 @@ class PlayerViewModel(
 
     fun setAutoNext(v: Boolean) {
         _state.update { it.copy(autoNext = v) }
-        engine.setPauseAtEnd(!v)
+        engine.setPauseAtEnd(!willAutoNext())
         viewModelScope.launch { c.settings.setAutoNext(v) }
     }
 
@@ -458,9 +606,22 @@ class PlayerViewModel(
         viewModelScope.launch { c.settings.setLongPressSpeed(v) }
     }
 
-    fun setSkip(intro: Int, outro: Int) {
-        _state.update { it.copy(introSec = intro, outroSec = outro) }
-        viewModelScope.launch { c.db.playbackDao().saveShowPref(ShowPrefEntity(key, intro, outro)) }
+    /** 本剧单独的片头片尾（按 源 + 影片 记住）；alsoDefault = 同时设为全局默认 */
+    fun setSkip(intro: Int, outro: Int, alsoDefault: Boolean = false) {
+        _state.update { it.copy(introSec = intro, outroSec = outro, skipIsCustom = true) }
+        val k = key
+        viewModelScope.launch {
+            c.db.playbackDao().saveShowPref(ShowPrefEntity(k, intro, outro))
+            if (alsoDefault) { c.settings.setSkipIntro(intro); c.settings.setSkipOutro(outro) }
+        }
+    }
+
+    /** 本剧改回跟随全局默认 */
+    fun resetSkipToDefault() {
+        val s = c.settings.state.value
+        _state.update { it.copy(introSec = s.skipIntro, outroSec = s.skipOutro, skipIsCustom = false) }
+        val k = key
+        viewModelScope.launch { c.db.playbackDao().deleteShowPref(k) }
     }
 
     fun retry() {
@@ -513,7 +674,8 @@ class PlayerViewModel(
                 val target = Failover.nextLine(lines, st.line, st.ep, triedLines)
                 if (target == null) {
                     AppLog.w("failover", "$reason，所有线路都试过了")
-                    _state.update { it.copy(loading = false, error = "$reason，所有线路都无法播放，可重试或稍后再看") }
+                    val base = lastFailure ?: FriendlyError(ErrKind.PLAYBACK, reason)
+                    fatal(base.copy(detail = "$reason，所有线路 / 解析都试过了\n" + base.detail))
                     return@launch
                 }
                 triedParses.clear()

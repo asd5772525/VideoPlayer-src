@@ -107,9 +107,12 @@ data class UpdateInfo(
     val md5: String = "",
     /** 按 ABI 分包：{"arm64-v8a": {url, md5, size}, ..., "universal": {...}}；旧版 App 只读顶层字段 */
     val apks: Map<String, ApkVariant> = emptyMap(),
+    /** v1.3：通用包（顶层 apkUrl）的镜像地址，按顺序尝试；旧版 App 忽略 */
+    val mirrors: List<String> = emptyList(),
 )
 
+/** v1.3 起多了 mirrors：同一个文件的镜像地址（自有域名 / jsDelivr @dist），按顺序尝试，每条都校验 md5 */
 @Serializable
-data class ApkVariant(val url: String = "", val md5: String = "", val size: String = "")
+data class ApkVariant(val url: String = "", val md5: String = "", val size: String = "", val mirrors: List<String> = emptyList())
 
 fun vodKey(sourceId: String, vodId: String) = "$sourceId|$vodId"

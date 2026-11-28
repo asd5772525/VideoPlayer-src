@@ -26,6 +26,10 @@ class App : Application(), ImageLoaderFactory {
         AppLog.init(this)
         Http.init(this)
         container = AppContainer(this)
+        // v1.3 DNS 加速（DoH）：设置改了立即生效
+        container.appScope.launch {
+            container.settings.state.collect { Http.dohMode = com.vplayer.app.data.net.DohMode.of(it.dohMode) }
+        }
         // 非关键路径：恢复未完成下载、清理过期缓存
         // 连接预热（v1.2）：默认源 + 前两个通用解析，DNS + TLS 握手提前做掉，首页 / 起播少等一次握手
         container.appScope.launch {

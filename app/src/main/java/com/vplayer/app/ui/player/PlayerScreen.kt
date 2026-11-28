@@ -91,6 +91,15 @@ import com.vplayer.app.ui.components.SwitchRow
 import com.vplayer.app.ui.components.formatTime
 import com.vplayer.app.ui.theme.Accent
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.runtime.rememberCoroutineScope
+import com.vplayer.app.ui.components.ErrorPanel
+import com.vplayer.app.ui.switcher.SwitchSourceSheet
+import com.vplayer.app.util.SleepTimer
 import kotlin.math.abs
 
 private val SPEEDS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f)
@@ -119,6 +128,11 @@ fun PlayerScreen(vm: PlayerViewModel, activity: PlayerActivity, inPip: Boolean) 
         Box(Modifier.fillMaxSize().background(Color.Black)) { VideoSurface(eng.player, st.resizeMode, Modifier.fillMaxSize()) }
         return
     }
+    var showSwitch by remember { mutableStateOf(false) }
+    if (showSwitch && st.title.isNotBlank()) {
+        SwitchSourceSheet(st.title, st.vod?.year ?: "", vm.currentSourceId(), st.vod?.lines?.getOrNull(st.line)?.episodes?.size ?: 0,
+            onDismiss = { showSwitch = false }) { h -> showSwitch = false; vm.switchSource(h) }
+    }
 
     Column(Modifier.fillMaxSize().background(if (landscape) Color.Black else MaterialTheme.colorScheme.background)) {
         Box(
@@ -126,9 +140,46 @@ fun PlayerScreen(vm: PlayerViewModel, activity: PlayerActivity, inPip: Boolean) 
                 .background(Color.Black)
         ) {
             VideoSurface(eng.player, st.resizeMode, Modifier.fillMaxSize())
-            PlayerOverlay(vm, st, activity, landscape)
+            PlayerOverlay(vm, st, activity, landscape) { showSwitch = true }
         }
-        if (!landscape) InfoPanel(vm, st)
+        if (!landscape) InfoPanel(vm, st) { showSwitch = true }
+    }
+}
+
+/** v1.3 横屏右侧抽屉：选集 / 线路 / 换源，不用退出全屏 */
+@kotlin.OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SideDrawer(vm: PlayerViewModel, st: PlayerUiState, onClose: () -> Unit, onSwitch: () -> Unit) {
+    var tab by remember { mutableStateOf(0) }
+    Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(onClick = onClose)) {
+        Column(
+            Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(320.dp).background(Color(0xEE15171E))
+                .clickable(enabled = false) {}.padding(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                listOf("选集", "线路").forEachIndexed { i, t ->
+                    Text(t, color = if (tab == i) Accent else Color.White, fontSize = 15.sp, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.clickable { tab = i }.padding(end = 18.dp, top = 4.dp, bottom = 4.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                Text("换源 ›", color = Color.White, fontSize = 13.sp, modifier = Modifier.clickable { onClose(); onSwitch() }.padding(4.dp))
+            }
+            Column(Modifier.padding(top = 10.dp).verticalScroll(rememberScrollState())) {
+                val lines = st.vod?.lines.orEmpty()
+                if (tab == 0) {
+                    val eps = lines.getOrNull(st.line)?.episodes.orEmpty()
+                    if (eps.isEmpty()) Text("没有选集", color = Color.Gray, fontSize = 12.sp)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        eps.forEachIndexed { i, e -> Chip(e.name, i == st.ep) { vm.playEpisode(st.line, i); onClose() } }
+                    }
+                } else {
+                    lines.forEachIndexed { i, l ->
+                        Text("${l.name} · ${l.episodes.size} 集", color = if (i == st.line) Accent else Color.White, fontSize = 14.sp,
+                            modifier = Modifier.fillMaxWidth().clickable { vm.playEpisode(i, st.ep.coerceAtMost(l.episodes.size - 1)); onClose() }.padding(vertical = 10.dp))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -162,7 +213,9 @@ private fun VideoSurface(player: Player, resizeMode: Int, modifier: Modifier) {
 
 @SuppressLint("SourceLockedOrientationActivity")
 @Composable
-private fun PlayerOverlay(vm: PlayerViewModel, st: PlayerUiState, activity: PlayerActivity, landscape: Boolean) {
+private fun PlayerOverlay(vm: PlayerViewModel, st: PlayerUiState, activity: PlayerActivity, landscape: Boolean, onSwitch: () -> Unit) {
+    val settings by vm.c.settings.state.collectAsStateWithLifecycle()
+    var drawer by remember { mutableStateOf(false) }
     val eng by vm.engineFlow.collectAsStateWithLifecycle()
     val player = eng.player
     var showControls by remember { mutableStateOf(true) }
@@ -279,9 +332,31 @@ private fun PlayerOverlay(vm: PlayerViewModel, st: PlayerUiState, activity: Play
     ) {
         if (st.loading && st.error == null) CircularProgressIndicator(color = Accent, modifier = Modifier.align(Alignment.Center).size(40.dp), strokeWidth = 3.dp)
         st.error?.let { err ->
-            Column(Modifier.align(Alignment.Center).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(err, color = Color.White, fontSize = 13.sp)
-                TextButton(onClick = { vm.retry() }) { Text("重试", color = Accent) }
+            // v1.3 人话错误 + 重试 / 换个源；彻底播不了时自动推荐其它源里最快的
+            val sug = st.suggestion
+            ErrorPanel(
+                err, onRetry = { vm.retry() },
+                onSwitch = { if (sug != null) vm.switchSource(sug) else onSwitch() },
+                switchLabel = when {
+                    sug != null -> "换到「${sug.source.name}」${sug.latencyMs}ms"
+                    st.suggesting -> "正在找其它源…"
+                    else -> "换个源"
+                },
+                dark = true,
+                modifier = Modifier.align(Alignment.Center).background(Color(0x99000000), RoundedCornerShape(12.dp)),
+            )
+        }
+        // v1.3 网速 / 缓冲浮层
+        if (settings.netOverlay && st.error == null) NetOverlay(vm, Modifier.align(Alignment.TopEnd).padding(top = if (showControls) 44.dp else 8.dp, end = 10.dp))
+        // v1.3「5 秒后播放下一集」，可取消
+        st.countdown?.let { sec ->
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (showControls) 72.dp else 16.dp)
+                    .background(Color(0xCC000000), RoundedCornerShape(18.dp)).padding(start = 14.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("$sec 秒后播放下一集", color = Color.White, fontSize = 12.sp)
+                TextButton(onClick = { vm.cancelCountdown() }) { Text("取消", color = Accent, fontSize = 12.sp) }
             }
         }
         gestureText?.let {
@@ -326,6 +401,9 @@ private fun PlayerOverlay(vm: PlayerViewModel, st: PlayerUiState, activity: Play
                     st.title + if (st.epName.isNotBlank()) " · ${st.epName}" else "", color = Color.White, fontSize = 14.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
+                Text("换源", color = Color.White, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onSwitch).padding(horizontal = 8.dp, vertical = 6.dp))
+                if (landscape) Text("选集", color = Color.White, fontSize = 13.sp,
+                    modifier = Modifier.clickable { drawer = true }.padding(horizontal = 8.dp, vertical = 6.dp))
                 IconButton(onClick = { activity.enterPip() }) { Icon(Icons.Default.PictureInPictureAlt, "画中画", tint = Color.White) }
             }
             // 中间播放按钮
@@ -379,7 +457,24 @@ private fun PlayerOverlay(vm: PlayerViewModel, st: PlayerUiState, activity: Play
                 }
             }
         }
+        if (landscape && drawer) SideDrawer(vm, st, onClose = { drawer = false }, onSwitch = onSwitch)
     }
+}
+
+/** 网速 + 已缓冲秒数（设置里打开） */
+@Composable
+private fun NetOverlay(vm: PlayerViewModel, modifier: Modifier) {
+    var text by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val bps = vm.downloadSpeedBps()
+            val buf = ((vm.player.bufferedPosition - vm.player.currentPosition).coerceAtLeast(0) / 1000)
+            val sp = if (bps < 0) "—" else if (bps > 1024 * 1024) "%.1f MB/s".format(bps / 1048576f) else "${bps / 1024} KB/s"
+            text = "$sp · 缓冲 ${buf}s"
+            delay(1000)
+        }
+    }
+    Text(text, color = Color.White, fontSize = 11.sp, modifier = modifier.background(Color(0x88000000), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
 }
 
 @Composable
@@ -402,7 +497,10 @@ private fun SpeedDialog(current: Float, onPick: (Float) -> Unit, onDismiss: () -
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun InfoPanel(vm: PlayerViewModel, st: PlayerUiState) {
+private fun InfoPanel(vm: PlayerViewModel, st: PlayerUiState, onSwitch: () -> Unit) {
+    val settings by vm.c.settings.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var showSleep by remember { mutableStateOf(false) }
     var bufferPct by remember { mutableFloatStateOf(0f) }
     var speedText by remember { mutableStateOf("") }
     var showSkip by remember { mutableStateOf(false) }
@@ -417,7 +515,7 @@ private fun InfoPanel(vm: PlayerViewModel, st: PlayerUiState) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         Text(st.title + if (st.epName.isNotBlank()) " · ${st.epName}" else "", fontSize = 16.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(top = 12.dp))
-        val lineName = st.vod?.lines?.getOrNull(st.line)?.name ?: "本地"
+        val lineName = (if (st.sourceName.isNotBlank()) st.sourceName + " · " else "") + (st.vod?.lines?.getOrNull(st.line)?.name ?: "本地")
         Text(
             "$lineName · ${if (st.isLocal) "离线播放" else if (st.isDirect) "直链" else "解析" + st.parseName.takeIf { it.isNotBlank() }?.let { "（$it）" }.orEmpty()} · ${st.kernel.label} · 已缓冲 ${bufferPct.toInt()}%" + if (speedText.isNotEmpty()) " · $speedText" else "",
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
@@ -451,7 +549,18 @@ private fun InfoPanel(vm: PlayerViewModel, st: PlayerUiState) {
                     }
                 }
             }
-            OptionRow("跳过片头 / 片尾", "仅对本剧生效", value = "${st.introSec}s / ${st.outroSec}s", onClick = { showSkip = true })
+            OptionRow("换源", "在其它源里找这部片，按速度排序，集数相同时保留进度", value = "", onClick = onSwitch)
+            OptionRow("跳过片头 / 片尾", if (st.skipIsCustom) "本剧单独设置（按 源 + 影片 记住）" else "跟随全局默认，修改后只对本剧生效",
+                value = "${st.introSec}s / ${st.outroSec}s", onClick = { showSkip = true })
+            OptionRow("睡眠定时", value = SleepTimer.label(st.sleepMode, st.sleepDeadline, System.currentTimeMillis()).ifEmpty { "关闭" },
+                onClick = { showSleep = true })
+            SwitchRow("片尾倒计时自动下一集", settings.nextCountdown, "最后 5 秒显示「5 秒后播放下一集」，可以取消") { v ->
+                scope.launch { vm.c.settings.setNextCountdown(v) }
+            }
+            SwitchRow("显示网速 / 缓冲", settings.netOverlay) { v -> scope.launch { vm.c.settings.setNetOverlay(v) } }
+            SwitchRow("后台播放（只放声音）", settings.bgAudio, "切到后台继续播放并显示媒体通知；IJK / 系统内核后台仍会解码画面，更耗电") { v ->
+                scope.launch { vm.c.settings.setBgAudio(v) }
+            }
             SwitchRow("自动下一集", st.autoNext) { vm.setAutoNext(it) }
             OptionRow("播放内核", "只对这部片子生效，卡顿 / 播不了时可以换一个试试") {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -485,13 +594,28 @@ private fun InfoPanel(vm: PlayerViewModel, st: PlayerUiState) {
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
         Spacer(Modifier.height(24.dp))
     }
-    if (showSkip) SkipDialog(st.introSec, st.outroSec, onDismiss = { showSkip = false }) { a, b -> vm.setSkip(a, b); showSkip = false }
+    if (showSkip) SkipDialog(st.introSec, st.outroSec, st.skipIsCustom, onDismiss = { showSkip = false },
+        onReset = { vm.resetSkipToDefault(); showSkip = false }) { a, b, def -> vm.setSkip(a, b, def); showSkip = false }
+    if (showSleep) AlertDialog(
+        onDismissRequest = { showSleep = false },
+        title = { Text("睡眠定时") },
+        text = {
+            Column {
+                SleepTimer.OPTIONS.forEach { (m, label) ->
+                    Text(label, color = if (m == st.sleepMode) Accent else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth().clickable { vm.setSleep(m); showSleep = false }.padding(vertical = 10.dp))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showSleep = false }) { Text("关闭") } },
+    )
 }
 
 @Composable
-private fun SkipDialog(intro: Int, outro: Int, onDismiss: () -> Unit, onSave: (Int, Int) -> Unit) {
+private fun SkipDialog(intro: Int, outro: Int, custom: Boolean, onDismiss: () -> Unit, onReset: () -> Unit, onSave: (Int, Int, Boolean) -> Unit) {
     var a by remember { mutableFloatStateOf(intro.toFloat()) }
     var b by remember { mutableFloatStateOf(outro.toFloat()) }
+    var asDefault by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("跳过片头 / 片尾") },
@@ -501,9 +625,14 @@ private fun SkipDialog(intro: Int, outro: Int, onDismiss: () -> Unit, onSave: (I
                 Slider(a, { a = it }, valueRange = 0f..300f, steps = 59, colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent))
                 Text("片尾 ${b.toInt()} 秒")
                 Slider(b, { b = it }, valueRange = 0f..300f, steps = 59, colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent))
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { asDefault = !asDefault }) {
+                    Checkbox(asDefault, { asDefault = it }, colors = CheckboxDefaults.colors(checkedColor = Accent))
+                    Text("同时设为全局默认（其它没单独设置的剧也用）", fontSize = 12.sp)
+                }
+                if (custom) TextButton(onClick = onReset) { Text("本剧改回跟随全局默认", fontSize = 12.sp) }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(a.toInt(), b.toInt()) }) { Text("保存", color = Accent) } },
+        confirmButton = { TextButton(onClick = { onSave(a.toInt(), b.toInt(), asDefault) }) { Text("保存", color = Accent) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
 }

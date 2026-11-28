@@ -23,6 +23,8 @@ data class AppConfig(
     val player: PlayerDefaults = PlayerDefaults(),
     val notice: Notice = Notice(),
     val updateUrl: String = "",
+    /** v1.3：自有加速域名（Cloudflare Worker，如 https://gh.example.com），App 下载 update.json / 安装包时最先尝试；空 = 不用 */
+    val mirror: String = "",
 )
 
 @Serializable

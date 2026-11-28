@@ -85,7 +85,15 @@ jobs:
           fi
           BRANCH="${{ github.event.repository.default_branch }}"
           REPO="${{ github.repository }}"
-          UPDATE_URLS="https://raw.githubusercontent.com/${REPO}/${BRANCH}/update.json,https://cdn.jsdelivr.net/gh/${REPO}@${BRANCH}/update.json,https://fastly.jsdelivr.net/gh/${REPO}@${BRANCH}/update.json,https://github.com/${REPO}/releases/latest/download/update.json"
+          OWNER_LC=$(printf '%s' "${REPO%%/*}" | tr '[:upper:]' '[:lower:]')
+          # v1.3：自有加速域名（config.json 的 mirror，后台「网络加速」里填），只接受 https://域名[:端口]，其它忽略
+          MIRROR=$(python3 -c 'import json,re,sys
+          try: m=str(json.load(open("config.json",encoding="utf-8")).get("mirror","")).strip().rstrip("/")
+          except Exception: m=""
+          print(m if re.fullmatch(r"https://[A-Za-z0-9.-]+(:[0-9]{1,5})?",m) else "")' || true)
+          # update.json 读取顺序（App 内也会按同样规则排序）：自有域名 → jsDelivr fastly / cdn / gcore → raw → Pages → Release
+          UPDATE_URLS="https://fastly.jsdelivr.net/gh/${REPO}@${BRANCH}/update.json,https://cdn.jsdelivr.net/gh/${REPO}@${BRANCH}/update.json,https://gcore.jsdelivr.net/gh/${REPO}@${BRANCH}/update.json,https://raw.githubusercontent.com/${REPO}/${BRANCH}/update.json,https://${OWNER_LC}.github.io/${REPO#*/}/update.json,https://github.com/${REPO}/releases/latest/download/update.json"
+          if [ -n "$MIRROR" ]; then UPDATE_URLS="${MIRROR}/update.json,${UPDATE_URLS}"; fi
           {
             echo "code=$VERSION_CODE"
             echo "name=$VERSION_NAME"
@@ -93,8 +101,9 @@ jobs:
             echo "release=$RELEASE"
             echo "branch=$BRANCH"
             echo "update_urls=$UPDATE_URLS"
+            echo "mirror=$MIRROR"
           } >> "$GITHUB_OUTPUT"
-          echo "版本 $VERSION_NAME ($VERSION_CODE)  发布: $RELEASE"
+          echo "版本 $VERSION_NAME ($VERSION_CODE)  发布: $RELEASE  加速域名: ${MIRROR:-无}"
 
       - name: 解码签名文件（未配置 Secrets 时使用 debug 签名）
         shell: bash
@@ -173,6 +182,7 @@ jobs:
           VCODE: ${{ steps.meta.outputs.code }}
           TAG: ${{ steps.meta.outputs.tag }}
           REPO: ${{ github.repository }}
+          MIRROR: ${{ steps.meta.outputs.mirror }}
         run: |
           if [ -z "$INPUT_CHANGELOG" ]; then
             if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
@@ -187,13 +197,21 @@ jobs:
           log = [s.strip() for s in e.get("INPUT_CHANGELOG", "").split("|") if s.strip()] or ["优化体验，修复若干问题"]
           base = f"https://github.com/{e['REPO']}/releases/download/{e['TAG']}/"
           prefix = f"dist/VideoPlayer-v{e['VNAME']}-"
+          mirror = e.get("MIRROR", "").strip().rstrip("/")
+          # jsDelivr 单文件上限 20MB：只有小于 20MB 的包会放进 dist 分支（和下面「发布到 dist 分支」的规则一致）
+          LIMIT = 20_000_000
           apks = {}
           for path in sorted(glob.glob(prefix + "*.apk")):
               abi = path[len(prefix):-len(".apk")]
+              name = os.path.basename(path)
               with open(path, "rb") as f:
                   md5 = hashlib.md5(f.read()).hexdigest()
-              apks[abi] = {"url": base + os.path.basename(path), "md5": md5,
-                           "size": "%.1f MB" % (os.path.getsize(path) / 1048576)}
+              # v1.3 镜像顺序：自有加速域名 → jsDelivr fastly / cdn / gcore（@dist）；GitHub Release 原地址在 url 里，App 最后再试
+              mirrors = [f"{mirror}/releases/download/{e['TAG']}/{name}"] if mirror else []
+              if os.path.getsize(path) < LIMIT:
+                  mirrors += [f"https://{h}.jsdelivr.net/gh/{e['REPO']}@dist/{name}" for h in ("fastly", "cdn", "gcore")]
+              apks[abi] = {"url": base + name, "md5": md5,
+                           "size": "%.1f MB" % (os.path.getsize(path) / 1048576), "mirrors": mirrors}
           uni = apks["universal"]  # 构建步骤已保证存在
           data = {
               "versionCode": int(e["VCODE"]),
@@ -206,6 +224,8 @@ jobs:
               "md5": uni["md5"],
               # 新版 App 按 Build.SUPPORTED_ABIS 选匹配的分包，没有就用 universal
               "apks": apks,
+              # v1.3：通用包的镜像（旧版 App 忽略这个字段）
+              "mirrors": uni["mirrors"],
           }
           json.dump(data, open("dist/update.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
           print(json.dumps(data, ensure_ascii=False, indent=2))
@@ -223,6 +243,50 @@ jobs:
             dist/*.apk
             dist/update.json
 
+      # v1.3 大陆网络：小于 20MB 的分包 + 离线后台推到孤儿分支 dist（只保留最新一版，强制推送，仓库不会越来越大），
+      # 供 jsDelivr（fastly / cdn / gcore.jsdelivr.net/gh/OWNER/REPO@dist/文件名）加速下载。文件名带版本号，CDN 不会给旧文件。
+      - name: 发布到 dist 分支（jsDelivr 镜像）
+        if: steps.meta.outputs.release == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          VNAME: ${{ steps.meta.outputs.name }}
+          REPO: ${{ github.repository }}
+        run: |
+          LIMIT=20000000
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # 用临时索引直接拼一个没有父提交的 commit，不动工作区
+          export GIT_INDEX_FILE="$RUNNER_TEMP/dist.index"
+          rm -f "$GIT_INDEX_FILE"
+          git read-tree --empty
+          add() { blob=$(git hash-object -w "$1"); git update-index --add --cacheinfo "100644,$blob,$2"; }
+          files=()
+          for f in dist/VideoPlayer-v"${VNAME}"-*.apk; do
+            [ -f "$f" ] || continue
+            size=$(stat -c %s "$f")
+            name=$(basename "$f")
+            if [ "$size" -ge "$LIMIT" ]; then
+              echo "跳过 $name（$size 字节 ≥ 20MB，超过 jsDelivr 单文件上限，只走 GitHub Release）"
+              continue
+            fi
+            add "$f" "$name"
+            files+=("$name")
+          done
+          if [ -f docs/admin/index.html ]; then add docs/admin/index.html admin/index.html; files+=("admin/index.html"); fi
+          printf '影视 App 安装包镜像（自动生成，只保留最新版本 v%s）\n请到 Release 页面下载：https://github.com/%s/releases/latest\n' "$VNAME" "$REPO" > "$RUNNER_TEMP/README.txt"
+          add "$RUNNER_TEMP/README.txt" README.txt
+          if [ "${#files[@]}" -eq 0 ]; then echo "::warning::没有可放进 dist 的文件"; exit 0; fi
+          tree=$(git write-tree)
+          commit=$(git commit-tree "$tree" -m "dist: v${VNAME} [skip ci]")
+          unset GIT_INDEX_FILE
+          git push -f origin "${commit}:refs/heads/dist"
+          echo "dist 分支：${files[*]}"
+          # 尽力刷新 jsDelivr 缓存（失败不影响发布）
+          for name in "${files[@]}"; do
+            curl -fsS -m 20 -o /dev/null "https://purge.jsdelivr.net/gh/${REPO}@dist/${name}" || true
+          done
+
       - name: 把 update.json 提交回默认分支（已安装的 App 由此收到 OTA）
         if: steps.meta.outputs.release == 'true'
         continue-on-error: true
@@ -235,6 +299,11 @@ jobs:
           git fetch origin "$BR"
           git checkout -B "$BR" "origin/$BR"
           cp "$RUNNER_TEMP/update.json" update.json
-          git add update.json
+          # v1.3：同时放一份到 docs/，GitHub Pages（https://OWNER.github.io/REPO/update.json）也能读到
+          mkdir -p docs
+          cp "$RUNNER_TEMP/update.json" docs/update.json
+          git add update.json docs/update.json
           git commit -m "chore: update.json → v${{ steps.meta.outputs.name }} [skip ci]" || exit 0
           git push origin "$BR"
+          # 尽力刷新 jsDelivr 上的 @分支/update.json（失败不影响发布）
+          curl -fsS -m 20 -o /dev/null "https://purge.jsdelivr.net/gh/${{ github.repository }}@${BR}/update.json" || true

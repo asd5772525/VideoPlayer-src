@@ -85,6 +85,13 @@ interface PlaybackDao {
     @Query("DELETE FROM history")
     suspend fun clearHistory()
 
+    /** v1.3 编辑模式：批量删除 */
+    @Query("DELETE FROM history WHERE vodKey IN (:keys)")
+    suspend fun deleteHistories(keys: List<String>)
+
+    @Query("DELETE FROM show_pref WHERE vodKey = :vodKey")
+    suspend fun deleteShowPref(vodKey: String)
+
     @Query("SELECT * FROM show_pref WHERE vodKey = :vodKey")
     suspend fun showPref(vodKey: String): ShowPrefEntity?
 
@@ -111,6 +118,9 @@ interface FavoriteDao {
 
     @Query("DELETE FROM favorite WHERE vodKey = :vodKey")
     suspend fun delete(vodKey: String)
+
+    @Query("DELETE FROM favorite WHERE vodKey IN (:keys)")
+    suspend fun deleteMany(keys: List<String>)
 }
 
 @Dao

@@ -1,0 +1,17 @@
+# 影视 App · 自有域名加速（Cloudflare Worker）配置模板
+# 步骤见仓库 README「用自己的域名加速（推荐）」。改完下面 3 处后：npx wrangler deploy
+name = "vp-accelerator"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+# 不要用 *.workers.dev 默认域名（大陆普遍无法访问），绑定你自己的子域名：
+workers_dev = false
+routes = [
+  { pattern = "gh.example.com", custom_domain = true },   # ← 改成你的子域名（域名需要已经在 Cloudflare 托管）
+]
+
+[vars]
+OWNER = "your-github-name"    # ← 改成你的 GitHub 用户名 / 组织
+REPO = "VideoPlayer"          # ← 改成仓库名
+BRANCH = "main"
+# PAGES_URL = "https://your-github-name.github.io/VideoPlayer"   # 可选：Pages 地址不是默认格式时再填

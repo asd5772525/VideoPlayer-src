@@ -61,6 +61,15 @@ data class AppSettings(
     val readTimeoutSec: Int = 15,
     val dnsPrefetch: Boolean = true,
     val parseRace: Boolean = true,      // 解析竞速（前两个同时请求）
+    // ---- v1.3 网络（大陆）----
+    val dohMode: String = "off",        // off / ali / tencent
+    val ghProxyPrefix: String = "",     // GitHub 加速前缀（第三方，用户自选）
+    val mirrorDomain: String = "",      // 自有加速域名（Cloudflare Worker）
+    val lastGoodUpdateUrl: String = "", // 上次成功读取 update.json 的地址（下次先试它）
+    // ---- v1.3 播放 ----
+    val bgAudio: Boolean = false,       // 退到后台继续播放（只放声音）
+    val netOverlay: Boolean = false,    // 播放器上显示网速 / 缓冲
+    val nextCountdown: Boolean = true,  // 片尾「5 秒后播放下一集」倒计时
 )
 
 /**
@@ -104,6 +113,13 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, pr
         val readTimeoutSec = intPreferencesKey("read_timeout_sec")
         val dnsPrefetch = booleanPreferencesKey("dns_prefetch")
         val parseRace = booleanPreferencesKey("parse_race")
+        val dohMode = stringPreferencesKey("doh_mode")
+        val ghProxyPrefix = stringPreferencesKey("gh_proxy_prefix")
+        val mirrorDomain = stringPreferencesKey("mirror_domain")
+        val lastGoodUpdateUrl = stringPreferencesKey("last_good_update_url")
+        val bgAudio = booleanPreferencesKey("bg_audio")
+        val netOverlay = booleanPreferencesKey("net_overlay")
+        val nextCountdown = booleanPreferencesKey("next_countdown")
     }
 
     private val d = defaults
@@ -145,6 +161,13 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, pr
             readTimeoutSec = p[K.readTimeoutSec] ?: d.readTimeout,
             dnsPrefetch = p[K.dnsPrefetch] ?: d.dnsPrefetch,
             parseRace = p[K.parseRace] ?: d.parseRace,
+            dohMode = p[K.dohMode] ?: "off",
+            ghProxyPrefix = p[K.ghProxyPrefix] ?: "",
+            mirrorDomain = p[K.mirrorDomain] ?: "",
+            lastGoodUpdateUrl = p[K.lastGoodUpdateUrl] ?: "",
+            bgAudio = p[K.bgAudio] ?: false,
+            netOverlay = p[K.netOverlay] ?: false,
+            nextCountdown = p[K.nextCountdown] ?: true,
         )
     }
 
@@ -206,4 +229,11 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, pr
     suspend fun setReadTimeoutSec(v: Int) = set(K.readTimeoutSec, v.coerceIn(3, 120))
     suspend fun setDnsPrefetch(v: Boolean) = set(K.dnsPrefetch, v)
     suspend fun setParseRace(v: Boolean) = set(K.parseRace, v)
+    suspend fun setDohMode(v: String) = set(K.dohMode, v)
+    suspend fun setGhProxyPrefix(v: String) = set(K.ghProxyPrefix, v.trim())
+    suspend fun setMirrorDomain(v: String) = set(K.mirrorDomain, v.trim())
+    suspend fun setLastGoodUpdateUrl(v: String) = set(K.lastGoodUpdateUrl, v)
+    suspend fun setBgAudio(v: Boolean) = set(K.bgAudio, v)
+    suspend fun setNetOverlay(v: Boolean) = set(K.netOverlay, v)
+    suspend fun setNextCountdown(v: Boolean) = set(K.nextCountdown, v)
 }

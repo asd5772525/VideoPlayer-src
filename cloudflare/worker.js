@@ -1,0 +1,157 @@
+/**
+ * 影视 App · 自有域名加速（Cloudflare Worker 反向代理）
+ *
+ * 只转发白名单里的地址，并且只限你配置的 OWNER/REPO，不是开放代理：
+ *   GET  /update.json                       → raw.githubusercontent.com/OWNER/REPO/BRANCH/update.json
+ *   GET  /raw/<分支>/<路径>                 → raw.githubusercontent.com/OWNER/REPO/<分支>/<路径>
+ *   GET  /releases/download/<tag>/<文件>    → github.com/OWNER/REPO/releases/download/…（在服务器端跟随跳转到
+ *                                            objects / release-assets.githubusercontent.com，手机只连你的域名）
+ *   GET  /admin/                            → 网页后台（GitHub Pages，失败时退回仓库里的 docs/admin/index.html），text/html
+ *   *    /api/<路径>                        → api.github.com/<路径>（只允许 /repos/OWNER/REPO/…、/user、/rate_limit；
+ *                                            透传 Authorization，带 CORS 头，后台网页可以直接用）
+ * 其它一律 404。
+ *
+ * 环境变量（wrangler.toml 的 [vars]）：OWNER、REPO（必填），BRANCH（默认 main），
+ *   PAGES_URL（可选，默认 https://OWNER.github.io/REPO）。不需要任何密钥：后台的 GitHub 令牌只在请求头里经过，不落盘、不记录。
+ */
+
+const RELEASE_HOSTS = new Set(['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']);
+const API_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']);
+const MAX_REDIRECTS = 5;
+
+function cors(h = new Headers()) {
+  h.set('Access-Control-Allow-Origin', '*');
+  h.set('Access-Control-Allow-Methods', 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS');
+  h.set('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, X-GitHub-Api-Version');
+  h.set('Access-Control-Expose-Headers', 'ETag, Link, X-RateLimit-Remaining, X-RateLimit-Reset');
+  h.set('Access-Control-Max-Age', '86400');
+  return h;
+}
+
+function text(status, body, extra = {}) {
+  const h = cors(new Headers({ 'Content-Type': 'text/plain; charset=utf-8', ...extra }));
+  return new Response(body, { status, headers: h });
+}
+
+function cfgOf(env) {
+  const owner = String(env.OWNER || '').trim();
+  const repo = String(env.REPO || '').trim();
+  const branch = String(env.BRANCH || 'main').trim() || 'main';
+  const pages = String(env.PAGES_URL || (owner && repo ? `https://${owner.toLowerCase()}.github.io/${repo}` : '')).replace(/\/+$/, '');
+  return { owner, repo, branch, pages };
+}
+
+const safeSeg = s => /^[\w.\-]+$/.test(s) && !s.includes('..') && s !== '.';
+/** 路径不能有 ..、编码过的斜杠或反斜杠（防止跳出 OWNER/REPO） */
+const safePath = p => !/(^|\/)\.\.?(\/|$)|%2f|%5c|\\/i.test(p);
+
+/** 只透传这几个请求头；Cookie / CF-* 等一律不转发 */
+function pick(req, names) {
+  const h = new Headers();
+  for (const n of names) { const v = req.headers.get(n); if (v) h.set(n, v) }
+  if (!h.has('User-Agent')) h.set('User-Agent', 'vp-accelerator');
+  return h;
+}
+
+/** 服务器端跟随跳转，但每一跳都必须在白名单主机里 */
+async function fetchFollow(url, init, allowHosts) {
+  let u = url;
+  for (let i = 0; i <= MAX_REDIRECTS; i++) {
+    const host = new URL(u).hostname;
+    if (!allowHosts.has(host)) return text(502, `blocked redirect host: ${host}`);
+    const r = await fetch(u, { ...init, redirect: 'manual' });
+    if (r.status >= 300 && r.status < 400 && r.headers.get('Location')) {
+      u = new URL(r.headers.get('Location'), u).toString();
+      continue;
+    }
+    return r;
+  }
+  return text(508, 'too many redirects');
+}
+
+function passthrough(r, extra = {}) {
+  const h = new Headers();
+  for (const k of ['Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag', 'Last-Modified', 'Content-Disposition'])
+    if (r.headers.get(k)) h.set(k, r.headers.get(k));
+  for (const [k, v] of Object.entries(extra)) h.set(k, v);
+  cors(h);
+  return new Response(r.body, { status: r.status, headers: h });
+}
+
+async function raw(c, req, branch, path, extra) {
+  if (!safeSeg(branch) || !safePath(path) || !path) return text(400, 'bad path');
+  const url = `https://raw.githubusercontent.com/${c.owner}/${c.repo}/${branch}/${path}`;
+  const r = await fetch(url, { method: req.method === 'HEAD' ? 'HEAD' : 'GET', headers: pick(req, ['Range', 'If-None-Match']) });
+  return passthrough(r, extra);
+}
+
+async function admin(c, req) {
+  const inject = html => html.replace('<meta name="robots"', `<meta name="vp-repo" content="${c.owner}/${c.repo}"><meta name="vp-branch" content="${c.branch}"><meta name="robots"`);
+  let html = null;
+  if (c.pages) {
+    try {
+      const r = await fetch(`${c.pages}/admin/`, { headers: { 'User-Agent': 'vp-accelerator' } });
+      if (r.ok) html = await r.text();
+    } catch (e) { /* Pages 没开或不可用：退回仓库文件 */ }
+  }
+  if (html === null) {
+    const r = await fetch(`https://raw.githubusercontent.com/${c.owner}/${c.repo}/${c.branch}/docs/admin/index.html`);
+    if (!r.ok) return text(r.status, 'admin page not found');
+    html = await r.text();
+  }
+  // raw.githubusercontent / jsDelivr 会把 HTML 当 text/plain；这里明确给 text/html，浏览器才会渲染
+  return new Response(inject(html), {
+    status: 200,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' },
+  });
+}
+
+function apiAllowed(c, path) {
+  const p = path.toLowerCase();
+  const base = `/repos/${c.owner}/${c.repo}`.toLowerCase();
+  return p === base || p.startsWith(base + '/') || p === '/user' || p === '/rate_limit';
+}
+
+async function api(c, req, path, search) {
+  if (!safePath(path) || !apiAllowed(c, path)) return text(403, 'only /repos/' + c.owner + '/' + c.repo + ' is allowed');
+  if (!API_METHODS.has(req.method)) return text(405, 'method not allowed');
+  const h = pick(req, ['Authorization', 'Accept', 'Content-Type', 'X-GitHub-Api-Version', 'If-None-Match']);
+  const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await req.arrayBuffer();
+  const r = await fetch('https://api.github.com' + path + search, { method: req.method, headers: h, body, redirect: 'follow' });
+  const out = new Headers(r.headers);
+  out.delete('Set-Cookie');
+  cors(out);
+  return new Response(r.body, { status: r.status, headers: out });
+}
+
+export async function handle(req, env) {
+  const c = cfgOf(env);
+  if (!c.owner || !c.repo || !safeSeg(c.owner) || !safeSeg(c.repo)) return text(500, 'set OWNER and REPO in wrangler.toml [vars]');
+  const url = new URL(req.url);
+  const path = url.pathname;
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
+
+  if (path.startsWith('/api/')) return api(c, req, path.slice(4), url.search);
+
+  if (!['GET', 'HEAD'].includes(req.method)) return text(405, 'method not allowed');
+
+  if (path === '/' ) return text(200, `影视 App 加速节点：${c.owner}/${c.repo}\n/update.json  /admin/  /releases/download/<tag>/<file>  /raw/<branch>/<path>  /api/…\n`);
+  if (path === '/update.json') return raw(c, req, c.branch, 'update.json', { 'Cache-Control': 'public, max-age=60' });
+  if (path === '/admin' ) return Response.redirect(url.origin + '/admin/', 301);
+  if (path === '/admin/' || path === '/admin/index.html') return admin(c, req);
+
+  let m = path.match(/^\/raw\/([^/]+)\/(.+)$/);
+  if (m) return raw(c, req, decodeURIComponent(m[1]), m[2], { 'Cache-Control': 'public, max-age=300' });
+
+  m = path.match(/^\/releases\/download\/([^/]+)\/([^/]+)$/);
+  if (m) {
+    if (!safeSeg(decodeURIComponent(m[1])) || !safeSeg(decodeURIComponent(m[2]))) return text(400, 'bad file');
+    const target = `https://github.com/${c.owner}/${c.repo}/releases/download/${m[1]}/${m[2]}`;
+    const r = await fetchFollow(target, { method: req.method, headers: pick(req, ['Range']) }, RELEASE_HOSTS);
+    // 文件名带版本号，内容不会变：可以长缓存
+    return passthrough(r, r.ok ? { 'Cache-Control': 'public, max-age=86400' } : {});
+  }
+  return text(404, 'not found');
+}
+
+export default { fetch: (req, env) => handle(req, env) };
