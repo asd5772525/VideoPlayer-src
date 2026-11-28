@@ -8,7 +8,8 @@
  *                                            objects / release-assets.githubusercontent.com，手机只连你的域名）
  *   GET  /admin/                            → 网页后台（GitHub Pages，失败时退回仓库里的 docs/admin/index.html），text/html
  *   *    /api/<路径>                        → api.github.com/<路径>（只允许 /repos/OWNER/REPO/…、/user、/rate_limit；
- *                                            透传 Authorization，带 CORS 头，后台网页可以直接用）
+ *                                            透传 Authorization，带 CORS 头，后台网页可以直接用；写操作必须带令牌）
+ * 所有响应（含 /admin/、跳转、404、错误）都带 CORS 头（v1.3.1）。
  * 其它一律 404。
  *
  * 环境变量（wrangler.toml 的 [vars]）：OWNER、REPO（必填），BRANCH（默认 main），
@@ -100,9 +101,10 @@ async function admin(c, req) {
     html = await r.text();
   }
   // raw.githubusercontent / jsDelivr 会把 HTML 当 text/plain；这里明确给 text/html，浏览器才会渲染
+  // v1.3.1：带 CORS 头，后台网页「测试加速域名」从 github.io 跨域读取 /admin/ 时浏览器才不会拦截
   return new Response(inject(html), {
     status: 200,
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' },
+    headers: cors(new Headers({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })),
   });
 }
 
@@ -115,6 +117,8 @@ function apiAllowed(c, path) {
 async function api(c, req, path, search) {
   if (!safePath(path) || !apiAllowed(c, path)) return text(403, 'only /repos/' + c.owner + '/' + c.repo + ' is allowed');
   if (!API_METHODS.has(req.method)) return text(405, 'method not allowed');
+  // v1.3.1：写操作必须带令牌（Worker 的出口 IP 是共享的，绝不能匿名改仓库，也不该消耗共享的匿名额度）
+  if (!['GET', 'HEAD'].includes(req.method) && !req.headers.get('Authorization')) return text(401, 'Authorization required for write requests');
   const h = pick(req, ['Authorization', 'Accept', 'Content-Type', 'X-GitHub-Api-Version', 'If-None-Match']);
   const body = ['GET', 'HEAD'].includes(req.method) ? undefined : await req.arrayBuffer();
   const r = await fetch('https://api.github.com' + path + search, { method: req.method, headers: h, body, redirect: 'follow' });
@@ -137,7 +141,7 @@ export async function handle(req, env) {
 
   if (path === '/' ) return text(200, `影视 App 加速节点：${c.owner}/${c.repo}\n/update.json  /admin/  /releases/download/<tag>/<file>  /raw/<branch>/<path>  /api/…\n`);
   if (path === '/update.json') return raw(c, req, c.branch, 'update.json', { 'Cache-Control': 'public, max-age=60' });
-  if (path === '/admin' ) return Response.redirect(url.origin + '/admin/', 301);
+  if (path === '/admin') return new Response(null, { status: 301, headers: cors(new Headers({ Location: url.origin + '/admin/' })) });
   if (path === '/admin/' || path === '/admin/index.html') return admin(c, req);
 
   let m = path.match(/^\/raw\/([^/]+)\/(.+)$/);
@@ -154,4 +158,9 @@ export async function handle(req, env) {
   return text(404, 'not found');
 }
 
-export default { fetch: (req, env) => handle(req, env) };
+/** 任何未捕获的异常（上游连不上等）也返回带 CORS 的错误，浏览器里能看到真实原因而不是 Failed to fetch */
+export async function safeHandle(req, env) {
+  try { return await handle(req, env) } catch (e) { return text(502, 'upstream error: ' + (e && e.message || e)) }
+}
+
+export default { fetch: (req, env) => safeHandle(req, env) };

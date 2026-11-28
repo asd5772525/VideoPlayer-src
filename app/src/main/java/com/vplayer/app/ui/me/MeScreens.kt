@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.widget.Toast
 import com.vplayer.app.BuildConfig
+import com.vplayer.app.update.UpdateUi
 import com.vplayer.app.data.db.FavoriteEntity
 import com.vplayer.app.ui.components.Badge
 import com.vplayer.app.ui.components.EmptyBox
@@ -91,7 +92,7 @@ fun MeScreen(onHistory: () -> Unit, onFavorites: () -> Unit, onSettings: () -> U
             SwitchRow("应用锁", s.appLock, subtitle = "启动时需输入 4 位数字密码，可选") { on ->
                 if (on) pinDialog = true else scope.launch { c.settings.setAppLock(false, "") }
             }
-            OptionRow("检查更新", value = "v${BuildConfig.VERSION_NAME}", onClick = {
+            OptionRow("检查更新", subtitle = UpdateUi.lastCheckLine(s.lastUpdateCheck, s.lastGoodUpdateUrl), value = "v${BuildConfig.VERSION_NAME}", onClick = {
                 scope.launch {
                     Toast.makeText(ctx, "正在检查更新…", Toast.LENGTH_SHORT).show()
                     c.updates.check(manual = true)

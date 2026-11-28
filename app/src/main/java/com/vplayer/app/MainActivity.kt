@@ -1,6 +1,7 @@
 package com.vplayer.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -41,6 +42,7 @@ import com.vplayer.app.ui.nav.AppNav
 import com.vplayer.app.ui.theme.Accent
 import com.vplayer.app.ui.theme.AppTheme
 import com.vplayer.app.update.UpdateDialogHost
+import com.vplayer.app.update.UpdateNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -48,6 +50,8 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    /** 第一次 onStart 由首帧后 2 秒的检查负责；之后每次回到前台再按 24 小时规则检查 */
+    private var firstStart = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 启动画面一直保持到设置（应用锁状态）读出来为止，避免开启应用锁时先闪一下首页
@@ -81,12 +85,41 @@ class MainActivity : ComponentActivity() {
                 lifecycleScope.launch(Dispatchers.IO) { runCatching { c.updates.check(manual = false) } }
             }
         }
+        handleIntent(intent)
 
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             window.decorView.postDelayed({ notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }, 4000)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    /** 点「下载完成，点击安装」通知 */
+    private fun handleIntent(i: Intent?) {
+        if (i?.action == UpdateNotifier.ACTION_INSTALL) {
+            i.action = Intent.ACTION_MAIN
+            (application as App).container.updates.installReady()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (firstStart) { firstStart = false; return }
+        // 回到前台：距上次成功检查超过 24 小时就再查一次（UpdatePolicy.shouldAutoCheck）
+        val c = (application as App).container
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { c.updates.check(manual = false) } }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 从「允许安装未知应用」设置页回来：已允许就自动继续安装
+        (application as App).container.updates.onResume()
     }
 }
 

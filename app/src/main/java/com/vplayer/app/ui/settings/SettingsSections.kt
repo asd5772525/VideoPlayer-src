@@ -21,6 +21,7 @@ import com.vplayer.app.BuildConfig
 import com.vplayer.app.data.net.DohMode
 import com.vplayer.app.data.prefs.AppSettings
 import com.vplayer.app.update.Mirrors
+import com.vplayer.app.update.UpdateUi
 import com.vplayer.app.ui.components.Group
 import com.vplayer.app.ui.components.OptionRow
 import com.vplayer.app.ui.components.container
@@ -72,7 +73,7 @@ fun NetworkSection(s: AppSettings, onEdit: (title: String, value: String, hint: 
         var showList by remember { mutableStateOf(false) }
         OptionRow("更新检查顺序", if (showList) c.updates.urls().mapIndexed { i, u -> "${i + 1}. $u" }.joinToString("\n") else "点击查看 update.json 的尝试顺序（上次成功的排第一）",
             onClick = { showList = !showList })
-        OptionRow("立即检查更新", "依次尝试上面的地址，每个连接超时 4 秒", value = "v${BuildConfig.VERSION_NAME}", onClick = {
+        OptionRow("立即检查更新", "依次尝试上面的地址，每个连接超时 4 秒\n" + UpdateUi.lastCheckLine(s.lastUpdateCheck, s.lastGoodUpdateUrl), value = "v${BuildConfig.VERSION_NAME}", onClick = {
             scope.launch {
                 Toast.makeText(ctx, "正在检查更新…", Toast.LENGTH_SHORT).show()
                 c.updates.check(manual = true)

@@ -109,10 +109,16 @@ data class UpdateInfo(
     val apks: Map<String, ApkVariant> = emptyMap(),
     /** v1.3：通用包（顶层 apkUrl）的镜像地址，按顺序尝试；旧版 App 忽略 */
     val mirrors: List<String> = emptyList(),
+    /** v1.3.1：本次发布的 Release 页（签名不符时引导用户下载正式版） */
+    val releaseUrl: String = "",
 )
 
 /** v1.3 起多了 mirrors：同一个文件的镜像地址（自有域名 / jsDelivr @dist），按顺序尝试，每条都校验 md5 */
 @Serializable
-data class ApkVariant(val url: String = "", val md5: String = "", val size: String = "", val mirrors: List<String> = emptyList())
+data class ApkVariant(
+    val url: String = "", val md5: String = "", val size: String = "", val mirrors: List<String> = emptyList(),
+    /** v1.3.1：CI 选主地址的结果（domain / jsdelivr / github），仅供排查 */
+    val route: String = "",
+)
 
 fun vodKey(sourceId: String, vodId: String) = "$sourceId|$vodId"

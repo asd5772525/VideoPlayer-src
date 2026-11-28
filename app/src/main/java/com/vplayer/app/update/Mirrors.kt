@@ -6,7 +6,8 @@ package com.vplayer.app.update
  * update.json：上次成功的地址 → 设置里手填的更新地址 → 自有加速域名（设置 / config.json 的 mirror）
  *   → jsDelivr（fastly / cdn / gcore，@main）→ raw.githubusercontent → GitHub Pages → Release latest
  *   → 「GitHub 加速前缀」+ raw 地址（用户自选的第三方代理，最后兜底）
- * 安装包：自有加速域名 → update.json 里 CI 写好的 mirrors（jsDelivr @dist ×3）→ GitHub Release 原地址 → 加速前缀 + 原地址。
+ * 安装包：设置里的自有加速域名 → update.json 里 CI 写好的 mirrors（v1.3.1：主地址在前，自有域名 / jsDelivr @dist ×3 / GitHub）
+ *   → 主地址 → 加速前缀 + GitHub 地址。
  * 每一条路线下载完都要校验 md5；没有 md5 的（手写的旧 update.json）只允许走原地址。
  */
 object Mirrors {
@@ -97,20 +98,31 @@ object Mirrors {
 
     /**
      * 安装包下载路线（按顺序尝试，任何一条失败或 md5 不符就换下一条）。
-     * @param url update.json 里该安装包的原地址（GitHub Release）
-     * @param mirrors update.json 里 CI 写的镜像列表（可能已包含自有域名）
+     * v1.3.1：CI 会把「runner 上检查可用的最快路线」写进 url（可能是自有域名 / jsDelivr / GitHub），
+     * mirrors 是完整的有序列表（主地址在前，含 GitHub）。设置里的自有域名要从列表里找出 GitHub Release 地址再换域名。
+     * @param url update.json 里该安装包的主地址
+     * @param mirrors update.json 里 CI 写的镜像列表
      */
     fun apkRoutes(url: String, md5: String, mirrors: List<String>, domains: List<String> = emptyList(), prefix: String = ""): List<String> {
         val u = url.trim()
         // 没有 md5 就没法验证镜像给的文件，只走原地址（兼容手写的旧 update.json）
         if (md5.isBlank()) return listOf(u).filter { it.startsWith("http") }
+        val gh = (listOf(u) + mirrors.map { it.trim() }).firstOrNull { releaseRe.matches(it) }
         val list = mutableListOf<String>()
-        list += domains.mapNotNull { viaDomain(u, it) }
+        if (gh != null) list += domains.mapNotNull { viaDomain(gh, it) }
         list += mirrors.map { it.trim() }
         list += u
         val pf = normPrefix(prefix)
-        if (pf.isNotEmpty() && u.startsWith("https://github.com/")) list += pf + u
+        if (pf.isNotEmpty() && gh != null) list += pf + gh
         return list.filter { it.startsWith("http") }.distinct()
+    }
+
+    /** 发布页（签名不符时引导用户去下载正式版）：update.json 的 releaseUrl → 从更新地址推出来的 Release 页 */
+    fun releasePage(releaseUrl: String, buildUrls: List<String>): String? {
+        val r = releaseUrl.trim()
+        if (r.startsWith("https://")) return r
+        val repo = repoOf(buildUrls.map { it.trim() }) ?: return null
+        return "https://github.com/${repo.owner}/${repo.repo}/releases/latest"
     }
 
     /**

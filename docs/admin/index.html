@@ -230,6 +230,8 @@ details.adv summary{cursor:pointer;color:var(--sub);font-size:13px}
     <div class="card">
       <div class="sec" style="margin-top:0"><h2>当前线上版本</h2><button class="btn sm" onclick="loadRelease()">⟳</button></div>
       <div id="relInfo" class="meta">加载中…</div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="liveBtn" onclick="checkLiveUpdate()">🔎 检查线上更新文件</button></div>
+      <div id="liveRes" style="overflow-wrap:anywhere;word-break:break-word"></div>
     </div>
     <div class="card">
       <div class="sec" style="margin-top:0"><h2>最近的编译</h2><span class="meta" id="runsHint"></span></div>
@@ -311,6 +313,8 @@ const dec = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, 
 
 /* ================= GitHub API ================= */
 async function gh(path, opts = {}) {
+  // v1.3.1：所有 API 请求都带令牌；没有令牌绝不发写请求（自有域名 Worker 的出口 IP 是共享的，不能匿名改仓库）
+  if (!conf.token) { const e = new Error('请先在「⚙ 连接」里填写 GitHub 令牌'); e.status = 401; throw e }
   let r;
   try {
     r = await fetch(apiBase() + path, {
@@ -475,27 +479,41 @@ function renderMirror() {
   const el = $('#mirrorInput'); el.value = cfg.mirror || '';
   el.oninput = () => { cfg.mirror = el.value.trim(); $('#mirrorRes').innerHTML = cfg.mirror && !isMirror(cfg.mirror) ? '<div class="res bad">格式：https://域名（不要带路径）</div>' : ''; refreshBar() };
 }
-/* 「测试加速域名」：分别检查 update.json / 网页后台（text/html）/ API 转发，全部由你的 Worker 返回 */
+/* 「测试加速域名」：分别检查 update.json / 网页后台（text/html）/ API 转发，全部由你的 Worker 返回。
+   v1.3.1：区分「浏览器拦截（CORS）或网络失败」和 HTTP 错误；API 带上已保存的令牌，显示 剩余 x/上限 */
 async function testMirror(u) {
   u = String(u || '').trim().replace(/\/+$/, '');
   const box = $('#mirrorRes');
   if (!isMirror(u)) { box.innerHTML = '<div class="res bad">请先填写 https://域名，例如 https://gh.example.com</div>'; return }
   box.innerHTML = '<div class="res info">测试中…</div>';
-  const one = async (label, path, check) => {
+  // check 返回 { msg, warn }：warn=true 显示 ⚠️（能用但有问题）
+  const one = async (label, path, check, opts) => {
     const t0 = performance.now(), ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 8000);
+    let r;
     try {
-      const r = await fetch(u + path, { signal: ctrl.signal, cache: 'no-store' });
-      const msg = await check(r);
-      return `<div>✅ ${label}：${msg}（${Math.round(performance.now() - t0)}ms）</div>`;
-    } catch (e) { return `<div>❌ ${label}：${esc(e.name === 'AbortError' ? '超时' : e.message)}</div>` } finally { clearTimeout(tm) }
+      try { r = await fetch(u + path, { ...(opts || {}), signal: ctrl.signal, cache: 'no-store' }) }
+      catch (e) { return { level: 'bad', html: `<div>❌ ${label}：${e.name === 'AbortError' ? '超时（8 秒）' : '浏览器拦截（CORS）或网络失败'}</div>` } }
+      if (!r.ok) return { level: 'bad', html: `<div>❌ ${label}：HTTP ${r.status}${r.status === 404 ? '（Worker 没有这个路由，可能是旧版 worker.js）' : r.status === 401 ? '（令牌无效）' : r.status === 403 ? '（OWNER / REPO 不匹配或额度用完）' : ''}</div>` };
+      const res = await check(r);
+      const ms = Math.round(performance.now() - t0);
+      return { level: res.warn ? 'warn' : 'ok', html: `<div>${res.warn ? '⚠️' : '✅'} ${label}：${res.msg}（${ms}ms）</div>` };
+    } catch (e) { return { level: 'bad', html: `<div>❌ ${label}：${esc(e.name === 'AbortError' ? '超时（8 秒）' : e.message)}</div>` } } finally { clearTimeout(tm) }
   };
+  const auth = conf.token ? { headers: { 'Authorization': 'Bearer ' + conf.token, 'Accept': 'application/vnd.github+json' } } : undefined;
   const lines = await Promise.all([
-    one('update.json', '/update.json', async r => { if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); return 'v' + esc(j.versionName || '?') }),
-    one('网页后台 /admin/', '/admin/', async r => { if (!r.ok) throw new Error('HTTP ' + r.status); const ct = r.headers.get('content-type') || ''; if (!/text\/html/.test(ct)) throw new Error('类型不是 text/html：' + ct); return 'text/html' }),
-    one('GitHub API /api/', '/api/rate_limit', async r => { if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); return '剩余 ' + ((j.rate || {}).remaining ?? '?') + ' 次' }),
+    one('update.json', '/update.json', async r => { const j = await r.json(); return { msg: 'v' + esc(j.versionName || '?') } }),
+    one('网页后台 /admin/', '/admin/', async r => { const ct = r.headers.get('content-type') || ''; if (!/text\/html/.test(ct)) throw new Error('类型不是 text/html：' + ct); return { msg: 'text/html' } }),
+    one('GitHub API /api/', '/api/rate_limit', async r => {
+      const j = await r.json(); const rate = j.rate || (j.resources || {}).core || {};
+      const rem = rate.remaining, lim = rate.limit;
+      const txt = '剩余 ' + (rem ?? '?') + '/' + (lim ?? '?') + ' 次';
+      if (!conf.token) return { warn: true, msg: txt + (rem === 0 ? ' · 未登录时 GitHub 匿名额度是共享的，连接令牌后为 5000 次/小时' : ' · 未连接令牌（匿名额度 60 次/小时，与其他人共享）') };
+      if (rem === 0) return { warn: true, msg: txt + ' · 令牌额度已用完，请等 1 小时后再试' };
+      return { msg: txt + ' · 已用令牌' };
+    }, auth),
   ]);
-  const okAll = lines.every(l => l.startsWith('<div>✅'));
-  box.innerHTML = `<div class="res ${okAll ? 'ok' : 'warn'}">${lines.join('')}${okAll ? `<div style="margin-top:6px">可以把「⚙ 连接」里的 API 地址设为 <code>${esc(u)}/api</code></div>` : '<div style="margin-top:6px">失败项请对照 README「用自己的域名加速」检查 Worker 的 OWNER / REPO 和域名绑定</div>'}</div>`;
+  const level = lines.some(l => l.level === 'bad') ? 'bad' : lines.some(l => l.level === 'warn') ? 'warn' : 'ok';
+  box.innerHTML = `<div class="res ${level === 'bad' ? 'warn' : level}">${lines.map(l => l.html).join('')}${level !== 'bad' ? `<div style="margin-top:6px">可以把「⚙ 连接」里的 API 地址设为 <code>${esc(u)}/api</code></div>` : '<div style="margin-top:6px">失败项请对照 README「用自己的域名加速」检查 Worker 的 OWNER / REPO 和域名绑定；更新过 App 源码后，Cloudflare 上的 worker.js 需要重新粘贴</div>'}</div>`;
 }
 function renderAll() { renderList('sources'); renderList('parses'); renderPlayer(); renderNotice(); renderMirror(); refreshBar(); if (document.querySelector('main section:not(.hidden)') == null) switchTab('sources') }
 
@@ -1161,8 +1179,16 @@ async function loadRelease(quiet) {
   try {
     const [u, rel] = await Promise.all([getFile('update.json').catch(() => ({ text: null })), gh(`${R()}/releases/latest`).catch(() => null)]);
     let h = '';
-    if (u.text) { const j = JSON.parse(u.text); h += `<div>update.json：<b>v${esc(j.versionName)}</b>（versionCode ${j.versionCode}）${j.size ? ' · ' + esc(j.size) : ''}${j.force ? ' · <span class="tag bad">强制更新</span>' : ''}</div>` }
-    else h += '<div>仓库中还没有 update.json（首次发布后自动生成）</div>';
+    if (u.text) {
+      let j = null; try { j = JSON.parse(u.text) } catch (e) { }
+      repoUpdate = j;
+      if (!j) h += '<div class="res bad">仓库里的 update.json 不是有效的 JSON</div>';
+      else {
+        h += `<div>线上 update.json：<b>v${esc(j.versionName)}</b>（versionCode ${esc(j.versionCode)}）${j.size ? ' · ' + esc(j.size) : ''}${j.force ? ' · <span class="tag bad">强制更新</span>' : ''}</div>`;
+        h += `<div id="relRoutes" style="margin-top:4px">${routeSummary(j)}</div>`;
+      }
+    }
+    else { repoUpdate = null; h += '<div>仓库中还没有 update.json（首次发布后自动生成）</div>' }
     if (rel) {
       const apks = (rel.assets || []).filter(a => a.name.endsWith('.apk'));
       // 优先给 universal（所有手机都能装）；旧版本的 Release 只有一个 APK
@@ -1180,6 +1206,98 @@ async function loadRelease(quiet) {
     $('#relInfo').innerHTML = h;
     if (!quiet) loadRuns();
   } catch (e) { $('#relInfo').textContent = '读取失败：' + e.message }
+}
+
+/* ================= v1.3.1 在线更新文件检查 ================= */
+let repoUpdate = null;
+const isGhRelease = u => /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\//.test(u);
+function routeKind(u) { const h = hostOf(u); return /jsdelivr\.net$/.test(h) ? 'jsDelivr' : h === 'github.com' ? 'GitHub' : h || '?' }
+/** 每个安装包有几条下载路线（主地址 + mirrors，去重），主地址是哪条 */
+function apkRoutes(j) {
+  const out = [];
+  const add = (abi, url, mirrors) => { const list = [...new Set([url, ...(Array.isArray(mirrors) ? mirrors : [])].filter(x => typeof x === 'string' && x))]; out.push({ abi, primary: url || '', list }) };
+  const apks = j && typeof j.apks === 'object' && j.apks ? j.apks : {};
+  for (const [abi, v] of Object.entries(apks)) add(abi, (v || {}).url, (v || {}).mirrors);
+  if (!apks.universal && j && j.apkUrl) add('universal（旧格式）', j.apkUrl, j.mirrors);
+  return out;
+}
+function routeSummary(j) {
+  const rs = apkRoutes(j);
+  if (!rs.length) return '<span class="tag bad">没有安装包地址</span>';
+  const warn = rs.some(r => isGhRelease(r.primary)) ? '<div class="meta" style="color:var(--warn)">⚠ 有安装包的主地址是 GitHub：大陆的旧版 App（只认主地址）可能下载失败。配置自有加速域名，或重新「编译发布」让 jsDelivr 生效</div>' : '';
+  return '<div class="meta">下载路线：' + rs.map(r => `${esc(r.abi)} <b>${r.list.length}</b> 条（主：${esc(routeKind(r.primary))}）`).join(' · ') + '</div>' + warn;
+}
+/** 和 App 相同的读取顺序：自有域名 → jsDelivr fastly / cdn / gcore → raw → Pages → Release */
+function liveUpdateUrls() {
+  const o = conf.owner, r = conf.repo, b = conf.branch || 'main';
+  const dom = isMirror(cfg && cfg.mirror) ? cfg.mirror.trim().replace(/\/+$/, '') : '';
+  return [dom && dom + '/update.json', `https://fastly.jsdelivr.net/gh/${o}/${r}@${b}/update.json`, `https://cdn.jsdelivr.net/gh/${o}/${r}@${b}/update.json`,
+    `https://gcore.jsdelivr.net/gh/${o}/${r}@${b}/update.json`, `https://raw.githubusercontent.com/${o}/${r}/${b}/update.json`,
+    `https://${String(o).toLowerCase()}.github.io/${r}/update.json`, `https://github.com/${o}/${r}/releases/latest/download/update.json`].filter(Boolean);
+}
+/** 字段校验：返回问题列表（空 = 通过） */
+function validateUpdate(j) {
+  const p = [], md5 = v => typeof v === 'string' && /^[0-9a-f]{32}$/i.test(v), https = v => typeof v === 'string' && /^https:\/\/\S+$/.test(v);
+  if (!j || typeof j !== 'object' || Array.isArray(j)) return ['不是 JSON 对象'];
+  if (!Number.isInteger(j.versionCode) || j.versionCode <= 0) p.push('versionCode 缺失或不是正整数');
+  if (typeof j.versionName !== 'string' || !j.versionName) p.push('versionName 缺失');
+  if (!https(j.apkUrl)) p.push('apkUrl 缺失或不是 https 地址（旧版 App 只认它）');
+  if (!md5(j.md5)) p.push('md5 缺失或格式不对');
+  if (j.changelog !== undefined && !Array.isArray(j.changelog)) p.push('changelog 应该是数组');
+  if (j.force !== undefined && typeof j.force !== 'boolean') p.push('force 应该是 true / false');
+  if (j.apks !== undefined) {
+    if (!j.apks || typeof j.apks !== 'object') p.push('apks 格式不对');
+    else for (const [abi, v] of Object.entries(j.apks)) {
+      if (!v || !https(v.url)) p.push(`apks.${abi}.url 缺失`);
+      if (!v || !md5(v.md5)) p.push(`apks.${abi}.md5 缺失或格式不对`);
+      if (v && v.mirrors !== undefined && !Array.isArray(v.mirrors)) p.push(`apks.${abi}.mirrors 应该是数组`);
+    }
+    if (j.apks && !j.apks.universal) p.push('apks 里没有 universal');
+  }
+  return p;
+}
+async function timedFetch(u, opts, ms) {
+  const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), ms || 8000);
+  try { return await fetch(u, { cache: 'no-store', ...opts, signal: ctrl.signal }) } finally { clearTimeout(tm) }
+}
+async function checkLiveUpdate() {
+  const box = $('#liveRes'), btn = $('#liveBtn');
+  if (!conf.owner || !conf.repo) { box.innerHTML = '<div class="res bad">请先连接仓库</div>'; return }
+  btn.disabled = true; box.innerHTML = '<div class="res info">按 App 的顺序读取 update.json…</div>';
+  try {
+    const tried = []; let got = null, from = '';
+    for (const u of liveUpdateUrls()) {
+      try {
+        const r = await timedFetch(u + (u.includes('?') ? '&' : '?') + 't=' + Math.floor(Date.now() / 60000));
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = JSON.parse(await r.text());
+        tried.push(`<div>✅ ${esc(routeKind(u) === '?' ? u : hostOf(u))}</div>`); got = j; from = u; break;
+      } catch (e) { tried.push(`<div>❌ ${esc(hostOf(u))}：${esc(e.name === 'AbortError' ? '超时' : e.name === 'TypeError' ? '连不上或浏览器跨域限制' : e.message)}</div>`) }
+    }
+    if (!got) { box.innerHTML = `<div class="res bad"><b>所有路线都读不到 update.json</b>${tried.join('')}<div style="margin-top:6px">还没发布过？点「编译发布」。已发布但读不到：检查仓库是否公开、自有域名 Worker 是否部署。</div></div>`; return }
+    const probs = validateUpdate(got);
+    let h = `<div class="res ${probs.length ? 'bad' : 'ok'}"><b>${probs.length ? '❌ update.json 有问题' : '✅ update.json 字段完整'}</b>：v${esc(got.versionName)}（versionCode ${esc(got.versionCode)}），来自 ${esc(from)}`;
+    if (probs.length) h += '<ul style="margin:6px 0 0 18px">' + probs.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
+    if (repoUpdate && Number.isInteger(repoUpdate.versionCode) && repoUpdate.versionCode !== got.versionCode)
+      h += `<div style="margin-top:6px;color:var(--warn)">⚠ 这条路线上还是 v${esc(got.versionName)}，仓库里已是 v${esc(repoUpdate.versionName)}：CDN 缓存还没刷新（一般 10 分钟内，最多 12 小时）</div>`;
+    h += `<details style="margin-top:6px"><summary>读取顺序（${tried.length} 条）</summary>${tried.join('')}</details></div>`;
+    box.innerHTML = h + '<div class="res info" id="liveApk">检查安装包地址…</div>';
+    // 安装包：能跨域的（jsDelivr / 自有域名）用 HEAD 检查，GitHub Release 浏览器不允许跨域，只列出来
+    const rows = [];
+    for (const r of apkRoutes(got)) {
+      const lines = await Promise.all(r.list.map(async (u, i) => {
+        const tag = i === 0 ? '<span class="tag ok">主</span> ' : '';
+        if (isGhRelease(u)) return `<div>${tag}➖ ${esc(u)} <span class="meta">（GitHub 不允许浏览器跨域检查，只列出）</span></div>`;
+        try {
+          const res = await timedFetch(u, { method: 'HEAD' }, 10000);
+          const len = +res.headers.get('content-length') || 0;
+          return `<div>${tag}${res.ok ? '✅' : '❌'} ${esc(u)} <span class="meta">HTTP ${res.status}${len ? ' · ' + (len / 1048576).toFixed(1) + ' MB' : ''}</span></div>`;
+        } catch (e) { return `<div>${tag}➖ ${esc(u)} <span class="meta">（${e.name === 'AbortError' ? '超时' : '浏览器无法检查：跨域限制或连不上'}）</span></div>` }
+      }));
+      rows.push(`<div style="margin-top:6px"><b>${esc(r.abi)}</b>（${r.list.length} 条路线）${lines.join('')}</div>`);
+    }
+    $('#liveApk').outerHTML = `<div class="res info" id="liveApk"><b>安装包地址</b>${rows.join('') || '<div>没有安装包地址</div>'}</div>`;
+  } finally { btn.disabled = false }
 }
 
 /* ================= 首次设置向导 ================= */

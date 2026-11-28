@@ -1,6 +1,6 @@
 // 用法：node cloudflare/worker.test.mjs   （Node 18+；全程用假的 fetch，不访问任何网络）
 import assert from 'node:assert/strict';
-import { handle } from './worker.js';
+import { handle, safeHandle } from './worker.js';
 
 const env = { OWNER: 'demo', REPO: 'VideoPlayer', BRANCH: 'main' };
 const ORIGIN = 'https://gh.example.com';
@@ -93,7 +93,7 @@ await t('API：只允许 /repos/OWNER/REPO、/user、/rate_limit，透传 Author
 await t('API：PUT 带 body 转发；OPTIONS 预检直接 204', async () => {
   routes['https://api.github.com/repos/demo/VideoPlayer/contents/config.json'] =
     async init => new Response(JSON.stringify({ method: init.method, body: new TextDecoder().decode(init.body) }), { status: 201 });
-  const r = await handle(req('/api/repos/demo/VideoPlayer/contents/config.json', { method: 'PUT', body: '{"message":"x [skip ci]"}', headers: { 'Content-Type': 'application/json' } }), env);
+  const r = await handle(req('/api/repos/demo/VideoPlayer/contents/config.json', { method: 'PUT', body: '{"message":"x [skip ci]"}', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer github_pat_TEST' } }), env);
   assert.equal(r.status, 201);
   assert.deepEqual(await r.json(), { method: 'PUT', body: '{"message":"x [skip ci]"}' });
   const o = await handle(req('/api/repos/demo/VideoPlayer/dispatches', { method: 'OPTIONS' }), env);
@@ -129,4 +129,53 @@ await t('其它一律 404 / 405，不是开放代理', async () => {
   assert.equal((await handle(req('/update.json'), {})).status, 500, '没配置 OWNER/REPO 时拒绝工作');
 });
 
-console.log(`\n${passed}/9 worker checks passed`);
+
+await t('v1.3.1 每个路由的响应都带 Access-Control-Allow-Origin（含 /admin/、跳转、404、405、错误）', async () => {
+  const ok = (r, label) => assert.equal(r.headers.get('Access-Control-Allow-Origin'), '*', label + ' 缺少 CORS 头（status ' + r.status + '）');
+  routes['https://raw.githubusercontent.com/demo/VideoPlayer/main/update.json'] = () => new Response('{}');
+  routes['https://raw.githubusercontent.com/demo/VideoPlayer/dist/a.apk'] = () => new Response('A');
+  routes['https://demo.github.io/VideoPlayer/admin/'] = () => new Response('<html><meta name="robots" content="noindex"></html>');
+  routes['https://github.com/demo/VideoPlayer/releases/download/v1/x.apk'] = () => new Response('APK');
+  routes['https://api.github.com/rate_limit'] = () => new Response('{"rate":{"limit":60,"remaining":0}}');
+  const cases = [
+    ['/', {}], ['/update.json', {}], ['/update.json', { method: 'HEAD' }], ['/raw/dist/a.apk', {}], ['/raw/main/a%2Fb', {}],
+    ['/admin/', {}], ['/admin/index.html', {}], ['/admin', {}], ['/releases/download/v1/x.apk', {}], ['/releases/download/v1/missing.apk', {}],
+    ['/api/rate_limit', {}], ['/api/repos/other/repo', {}], ['/api/rate_limit', { method: 'OPTIONS' }], ['/nope', {}], ['/update.json', { method: 'POST' }],
+  ];
+  for (const [path, init] of cases) ok(await handle(req(path, init), env), (init.method || 'GET') + ' ' + path);
+  const adm = await handle(req('/admin/'), env);
+  assert.equal(adm.status, 200);
+  assert.match(adm.headers.get('Content-Type'), /text\/html/);
+  const redir = await handle(req('/admin'), env);
+  assert.equal(redir.status, 301);
+  assert.equal(redir.headers.get('Location'), ORIGIN + '/admin/');
+  // Pages 和仓库都拿不到 admin：错误也带 CORS
+  routes = {};
+  const miss = await handle(req('/admin/'), env);
+  assert.equal(miss.status, 404); ok(miss, 'admin 404');
+  // 配置缺失 → 500 也带 CORS
+  ok(await handle(req('/update.json'), {}), 'missing OWNER');
+  // 上游直接抛异常（连不上）：safeHandle 兜底 502 + CORS
+  globalThis.__throw = true;
+  const saved = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('connect ETIMEDOUT') };
+  const boom = await safeHandle(req('/update.json'), env);
+  globalThis.fetch = saved;
+  assert.equal(boom.status, 502); ok(boom, 'upstream throw');
+  assert.match(await boom.text(), /ETIMEDOUT/);
+});
+
+await t('v1.3.1 API 写操作必须带令牌（不允许匿名经 Worker 改仓库）', async () => {
+  routes['https://api.github.com/repos/demo/VideoPlayer/contents/config.json'] = () => new Response('{}');
+  for (const m of ['PUT', 'POST', 'PATCH', 'DELETE']) {
+    calls = [];
+    const r = await handle(req('/api/repos/demo/VideoPlayer/contents/config.json', { method: m, body: m === 'DELETE' ? undefined : '{}' }), env);
+    assert.equal(r.status, 401, m);
+    assert.equal(r.headers.get('Access-Control-Allow-Origin'), '*');
+    assert.equal(calls.length, 0, m + ' 不应转发');
+  }
+  const r = await handle(req('/api/repos/demo/VideoPlayer/contents/config.json', { method: 'PUT', body: '{}', headers: { Authorization: 'Bearer github_pat_X' } }), env);
+  assert.equal(r.status, 200);
+});
+
+console.log(`\n${passed}/11 worker checks passed`);

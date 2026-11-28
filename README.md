@@ -187,19 +187,34 @@ Worker 的代码在 `cloudflare/worker.js`，只转发白名单里的地址，�
 - **域名的 DNS 已经在 Cloudflare：** 直接跳到第 2 步。
 - **还没有：** 注册 Cloudflare（免费）→「添加站点」输入你的域名 → 选 Free 计划 → Cloudflare 会给你两个 nameserver（形如 `xxx.ns.cloudflare.com`）→ 到你买域名的地方（阿里云 / 腾讯云 / Namecheap 等）的「DNS 服务器 / Nameservers」里换成这两个 → 等 Cloudflare 显示「有效」（几分钟到 24 小时）。原来的解析记录 Cloudflare 一般会自动导入，换之前核对一下，别把网站或邮箱弄断。
 
-### 第 2 步：部署 Worker
+### 第 2 步：部署 Worker（只用网页控制台，不用装任何软件）
 
-1. 用一个**子域名**，例如 `gh.example.com`。**不要用 Cloudflare 默认的 `*.workers.dev`：它在大陆基本打不开。**
-2. 电脑上装 Node.js，然后在仓库目录：
-   ```bash
-   cd cloudflare
-   # 编辑 wrangler.toml：把 gh.example.com、OWNER、REPO 改成你自己的
-   npx wrangler login
-   npx wrangler deploy
-   ```
-   `routes` 里的 `custom_domain = true` 会自动创建 DNS 记录并申请证书。
-3. 不想装 Node.js：Cloudflare 控制台 → Workers 和 Pages → 创建 Worker → 把 `worker.js` 的内容粘贴进去部署 →「设置 → 变量」添加 `OWNER`、`REPO`（可选 `BRANCH`）→「设置 → 域和路由」添加自定义域 `gh.example.com`。
-4. 浏览器打开 `https://gh.example.com/update.json`，能看到内容就成功了。
+先选一个**子域名**，例如 `gh.example.com`。**不要用 Cloudflare 默认的 `*.workers.dev`：它在大陆基本打不开。**
+
+1. 登录 Cloudflare 控制台 → 左侧「Workers 和 Pages」→「创建」→「创建 Worker」→ 名字随便填（如 `vp-gh`）→「部署」（先部署默认的 Hello World）。
+2. 部署好后点「编辑代码」→ 把编辑器里的内容**全部删掉** → 打开本仓库的 `cloudflare/worker.js`，**全选复制**粘贴进去 → 右上角「部署」。
+3. 回到这个 Worker →「设置」→「变量和机密」→「添加」，类型选 **文本**（不是机密）：
+   - `OWNER` = 你的 GitHub 用户名
+   - `REPO` = 仓库名（例如 `VideoPlayer-src`）
+   - `BRANCH` = `main`（可选，不填就是 main）
+
+   保存并部署。
+4. 「设置」→「域和路由」→「添加」→「自定义域」→ 填 `gh.example.com` → 添加。Cloudflare 会自动建 DNS 记录并申请证书（一般几分钟）。
+5. 浏览器打开 `https://gh.example.com/update.json`，能看到内容就成功了；`https://gh.example.com/` 会显示「影视 App 加速节点：你的用户名/仓库」。
+
+> **已经部署过 Worker 的：这次更新（v1.3.1）改了 `worker.js`，要按第 2 步重新粘贴一次再部署。**变量和自定义域不用动。
+> 改了什么：所有响应（包括 `/admin/`、跳转、404 和错误）都带 CORS 头——旧版 `/admin/` 没带，后台「测试加速域名」会显示「浏览器拦截（CORS）或网络失败」；另外 `/api/` 的写操作（PUT / POST / PATCH / DELETE）不带令牌会直接拒绝。
+
+会用命令行的也可以用 wrangler：编辑 `cloudflare/wrangler.toml` 里的域名、`OWNER`、`REPO`，然后在 `cloudflare/` 目录下 `npx wrangler login && npx wrangler deploy`。
+
+**「测试加速域名」的结果怎么看：**
+
+| 显示 | 意思 |
+|---|---|
+| ✅ update.json / 网页后台 / API | 都正常 |
+| ❌ 浏览器拦截（CORS）或网络失败 | 多半是 Worker 还是旧版代码，重新粘贴 `worker.js`；或者域名还没生效 |
+| ❌ HTTP 404 | Worker 没有这个路由（旧版代码）或 `OWNER` / `REPO` 填错 |
+| ⚠️ API 剩余 0/60 | 没连接令牌时，GitHub 对 Cloudflare 出口 IP 的匿名额度（每小时 60 次）是**很多人共享**的，经常是 0。**连接令牌后为 5000 次/小时**，后台的所有操作本来就带令牌，不受影响 |
 
 ### 第 3 步：告诉 App 和后台
 
@@ -229,18 +244,27 @@ Worker 的代码在 `cloudflare/worker.js`，只转发白名单里的地址，�
 
 每次发布时，Actions 会把**小于 20MB** 的分包（arm64-v8a / armeabi-v7a / x86_64）和一份离线后台推到孤儿分支 `dist`，只保留最新一版、强制推送（提交带 `[skip ci]`），仓库不会越来越大。jsDelivr 单文件上限 20MB，所以 universal 通用包（约 20MB 以上）不放进去，只走 Release / 自有域名。文件名带版本号，CDN 不会给旧文件；发布后会顺手请求 `purge.jsdelivr.net` 刷新缓存（失败不影响发布）。
 
-`update.json` 里每个包多了一个 `mirrors` 列表（旧版 App 会忽略它）：
+**v1.3.1：主地址选「最容易下载到」的那条。**旧版 App（例如 1.0.0-r8）只认 `apkUrl` 和 `apks[abi].url`，不认 `mirrors`，而大陆连不上 github.com 的 Release 下载。所以发布时 Actions 会先推 `dist` 分支、purge jsDelivr、创建 Release，再在 GitHub 服务器上用 HEAD 逐条检查（jsDelivr 最多等约 2 分钟），按下面的顺序选主地址写进 `url`，**确认能下载之后**才提交 update.json：
+
+1. 自有加速域名的 `/releases/download/…`（配置了 `mirror` 才有）
+2. `fastly.jsdelivr.net/gh/<用户>/<仓库>@dist/…`（小于 20MB 的包）
+3. GitHub Release 原地址（前两条都检查不通时；Actions 日志里会有警告）
+
+`mirrors` 是完整的有序列表（主地址在第一，含 GitHub），新版 App 按顺序逐条尝试。MD5 不变，每条都要校验。
+
+`update.json` 里每个包的 `mirrors` 列表（旧版 App 会忽略它）：
 
 ```json
-"arm64-v8a": { "url": "https://github.com/<用户>/<仓库>/releases/download/v1.3.0/VideoPlayer-v1.3.0-arm64-v8a.apk",
-               "md5": "…", "size": "8.6 MB",
-               "mirrors": [ "https://gh.example.com/releases/download/v1.3.0/VideoPlayer-v1.3.0-arm64-v8a.apk",
-                            "https://fastly.jsdelivr.net/gh/<用户>/<仓库>@dist/VideoPlayer-v1.3.0-arm64-v8a.apk",
-                            "https://cdn.jsdelivr.net/gh/<用户>/<仓库>@dist/VideoPlayer-v1.3.0-arm64-v8a.apk",
-                            "https://gcore.jsdelivr.net/gh/<用户>/<仓库>@dist/VideoPlayer-v1.3.0-arm64-v8a.apk" ] }
+"arm64-v8a": { "url": "https://gh.example.com/releases/download/v1.3.1.57/VideoPlayer-v1.3.1.57-arm64-v8a.apk",
+               "md5": "…", "size": "8.8 MB", "route": "domain",
+               "mirrors": [ "https://gh.example.com/releases/download/v1.3.1.57/VideoPlayer-v1.3.1.57-arm64-v8a.apk",
+                            "https://fastly.jsdelivr.net/gh/<用户>/<仓库>@dist/VideoPlayer-v1.3.1.57-arm64-v8a.apk",
+                            "https://cdn.jsdelivr.net/gh/<用户>/<仓库>@dist/VideoPlayer-v1.3.1.57-arm64-v8a.apk",
+                            "https://gcore.jsdelivr.net/gh/<用户>/<仓库>@dist/VideoPlayer-v1.3.1.57-arm64-v8a.apk",
+                            "https://github.com/<用户>/<仓库>/releases/download/v1.3.1.57/VideoPlayer-v1.3.1.57-arm64-v8a.apk" ] }
 ```
 
-（第一条只有在配置了自有加速域名时才有。）手动下载也可以用这些地址；后台「版本与发布」里会列出来。
+（自有域名那条只有配置了 `mirror` 才有；没配置时主地址一般是 fastly.jsdelivr。`route` 记录选中的是哪条，仅供排查。）手动下载也可以用这些地址；后台「版本与发布」里会列出来。
 
 ### 离线后台
 
@@ -290,17 +314,20 @@ App「设置 → 网络 → DNS 加速」：关闭（默认）/ 阿里 DoH（`ht
 | 改 README、`docs/`、`scripts/`、`update.json` | ❌ | ❌ |
 | 在 Actions 页面手动运行「播放源测速」并勾选 `rebuild` | ✅（源列表有变化时） | ✅ |
 
-### 版本号规则
+### 版本号规则（v1.3.1 起）
 
-| 怎么触发 | 版本名 |
-|---|---|
-| 推送 tag，比如 `v1.2.0` | `1.2.0` |
-| 后台点「编译发布」/ 手动运行 / 改了 App 代码的推送 | `1.2.0-r57`（最近一个 tag 加上运行编号） |
+基础版本号**只写在一个地方**：`gradle.properties` 里的 `appVersionName=1.3.1`。Gradle（本地构建）和 Actions（`build.yml`）都读它。要发新功能版本时改这一行即可。
 
-`versionCode = 100 + 运行编号`，只增不减，在线更新据此判断是不是新版本。打正式版本的命令如下，tag 的说明会作为更新日志，多条用 `|` 分隔：
+| 在哪构建 | versionName | versionCode |
+|---|---|---|
+| GitHub Actions（「编译发布」/ 手动运行 / 推送 tag / 改代码的推送） | `appVersionName.运行编号`，例如 `1.3.1.57` | `10000 + 运行编号`，例如 `10057` |
+| 本地 `./gradlew assemble…` | `1.3.1` | `171` |
+
+- `versionCode` 只增不减（运行编号每次 +1），在线更新据此判断新版本。从 10000 起跳，所以**一定大于**以前的 `100 + 运行编号`（例如 r8 的 108）和以前本地包的 160 / 170，旧用户都能收到。
+- 推送 tag（例如 `v1.3.1`）同样会发布，Release 用这个 tag 名，版本名仍是 `1.3.1.运行编号`；tag 说明会作为更新日志，多条用 `|` 分隔：
 
 ```bash
-git tag -a v1.1.0 -m "起播速度提升|新增下载并发设置" && git push origin v1.1.0
+git tag -a v1.3.1 -m "在线更新更稳|修复若干问题" && git push origin v1.3.1
 ```
 
 ---
@@ -366,7 +393,7 @@ App 按以下顺序查找 `update.json`（v1.3；地址在编译时自动写入�
 每个地址连接超时 4 秒、最多 10 秒，失败马上换下一个。也可以在 `config.json` 的 `updateUrl` 里指定其他地址。安装包的下载路线见「大陆网络使用说明」，**每条路线都校验 MD5**；没有 MD5 的手写 update.json 只会走原地址（不走任何镜像）。
 
 ```json
-{ "versionCode": 157, "versionName": "1.1.0",
+{ "versionCode": 10057, "versionName": "1.3.1.57",
   "apkUrl": "https://github.com/<用户>/<仓库>/releases/download/v1.1.0/VideoPlayer-v1.1.0-universal.apk",
   "size": "3.1 MB", "changelog": ["起播速度提升"], "force": false, "md5": "…",
   "apks": {
@@ -432,6 +459,15 @@ scripts/               测速脚本
 **升级时提示「签名不一致」？**
 说明之前没有配置签名。配置好第 2 步的 4 个 Secrets 后，卸载旧版、重装一次新版，以后就都能直接覆盖升级了。
 
+**App 收不到更新 / 更新失败？**
+按顺序排查：
+1. **还没发布。** 改了配置或升级了源码，都要在后台点「编译发布」（或「保存并编译发布」），等 Actions 跑完（5–10 分钟）。后台「版本与发布 → 当前线上版本」能看到线上 update.json 的版本，点「🔎 检查线上更新文件」会按 App 的顺序读一遍并检查字段和下载地址。
+2. **还没到检查时间。** App 每天自动检查一次（启动后约 2 秒、或回到前台时，距上次**成功**检查满 24 小时才查；失败不算，下次还会试）。点过「稍后」的版本 24 小时内不再自动弹（强制更新除外）。想马上看：「我的 → 检查更新」，会显示「已是最新」/ 新版本弹窗 / 失败原因和试过的路线，下面一行是上次成功检查的时间和来源。
+3. **签名不同（debug 版 / 测试版）。** 手机上装的如果是 debug 签名的包（没配置签名 Secrets 时编译的、或者别人给的测试包），正式版装不上去。v1.3.1 会在安装前检查并提示「安装包签名与当前 App 不同（可能装的是测试版/debug 版），请卸载后重新安装正式版」，点「打开发布页」下载正式版，**卸载旧的再装**一次，以后就能直接在线更新了。
+4. **没允许「安装未知应用」。** 第一次更新时系统会跳到这个设置，打开开关后返回 App 会自动继续安装；没打开的话，弹窗里的「安装」可以再点一次。
+5. **大陆网络。** update.json 和安装包都会按 自有加速域名 → jsDelivr → GitHub 依次尝试，断了会断点续传、每条路线重试 2 次。最稳的是部署「用自己的域名加速」；也可以在 App「设置 → 网络」填自有域名或 GitHub 加速前缀。下载慢可以点「后台下载」，进度在通知栏，完成后点通知安装。
+6. **为什么 r8 用户必须先装这个过渡版本？** 已安装的 1.0.0-r8 只认 update.json 里的 `apkUrl` / `apks[abi].url`（不认 `mirrors`），而以前这两个字段都是 GitHub Release 地址，大陆下载失败；它的 versionCode 规则也是 100+N。从 v1.3.1 起 Actions 会把这两个字段换成确认能下载的 jsDelivr / 自有域名地址，versionCode 改成 10000+N（一定比 108 大），r8 用户就能收到并装上这一版；装上之后就有了多路线、续传、签名检查这些新逻辑。**所以升级源码后请马上点一次「编译发布」。**
+
 **后台测试提示「浏览器无法直接访问」？**
 很多接口不允许浏览器跨域访问，或者用的是 http 地址，这并不代表源不能用。点「⚡ 一键测速」，用 GitHub 服务器测出的结果为准。
 
@@ -439,7 +475,7 @@ scripts/               测速脚本
 测速只把结果存进仓库，不会编译。到后台点「编译发布」，新版本里才是新的顺序（App 本机也会自己测速排序，所以不发布也能用）。
 
 **改了配置，用户多久能收到？**
-改完要点「编译发布」。编译需要 5–10 分钟。用户的 App 会在下次启动后约 5 秒自动检查更新（每天最多检查一次），也可以在「我的 → 检查更新」里手动检查。
+改完要点「编译发布」。编译需要 5–10 分钟。用户的 App 会在下次启动后约 2 秒（或回到前台时）自动检查更新（每天最多一次），也可以在「我的 → 检查更新」里手动检查。
 
 **Releases 里那么多 APK，下哪个？**
 下 `arm64-v8a`（现在的手机基本都是）；不确定就下 `universal`。它们功能完全一样，universal 只是把三种 CPU 的 IJK 库都带上了，所以大很多。

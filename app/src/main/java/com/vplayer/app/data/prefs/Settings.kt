@@ -66,6 +66,8 @@ data class AppSettings(
     val ghProxyPrefix: String = "",     // GitHub 加速前缀（第三方，用户自选）
     val mirrorDomain: String = "",      // 自有加速域名（Cloudflare Worker）
     val lastGoodUpdateUrl: String = "", // 上次成功读取 update.json 的地址（下次先试它）
+    val updateSnoozeCode: Int = 0,      // v1.3.1「稍后」的版本号
+    val updateSnoozeUntil: Long = 0,    // 这个时间之前不再自动弹这个版本
     // ---- v1.3 播放 ----
     val bgAudio: Boolean = false,       // 退到后台继续播放（只放声音）
     val netOverlay: Boolean = false,    // 播放器上显示网速 / 缓冲
@@ -117,6 +119,8 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, pr
         val ghProxyPrefix = stringPreferencesKey("gh_proxy_prefix")
         val mirrorDomain = stringPreferencesKey("mirror_domain")
         val lastGoodUpdateUrl = stringPreferencesKey("last_good_update_url")
+        val updateSnoozeCode = intPreferencesKey("update_snooze_code")
+        val updateSnoozeUntil = longPreferencesKey("update_snooze_until")
         val bgAudio = booleanPreferencesKey("bg_audio")
         val netOverlay = booleanPreferencesKey("net_overlay")
         val nextCountdown = booleanPreferencesKey("next_countdown")
@@ -165,6 +169,8 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, pr
             ghProxyPrefix = p[K.ghProxyPrefix] ?: "",
             mirrorDomain = p[K.mirrorDomain] ?: "",
             lastGoodUpdateUrl = p[K.lastGoodUpdateUrl] ?: "",
+            updateSnoozeCode = p[K.updateSnoozeCode] ?: 0,
+            updateSnoozeUntil = p[K.updateSnoozeUntil] ?: 0L,
             bgAudio = p[K.bgAudio] ?: false,
             netOverlay = p[K.netOverlay] ?: false,
             nextCountdown = p[K.nextCountdown] ?: true,
@@ -233,6 +239,9 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, pr
     suspend fun setGhProxyPrefix(v: String) = set(K.ghProxyPrefix, v.trim())
     suspend fun setMirrorDomain(v: String) = set(K.mirrorDomain, v.trim())
     suspend fun setLastGoodUpdateUrl(v: String) = set(K.lastGoodUpdateUrl, v)
+    suspend fun snoozeUpdate(code: Int, until: Long) {
+        context.dataStore.edit { it[K.updateSnoozeCode] = code; it[K.updateSnoozeUntil] = until }
+    }
     suspend fun setBgAudio(v: Boolean) = set(K.bgAudio, v)
     suspend fun setNetOverlay(v: Boolean) = set(K.netOverlay, v)
     suspend fun setNextCountdown(v: Boolean) = set(K.nextCountdown, v)

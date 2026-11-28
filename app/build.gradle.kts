@@ -9,8 +9,11 @@ plugins {
 // 版本号与远程地址均可由 CI 通过 -P 参数注入（见 .github/workflows/build.yml）
 fun prop(name: String): String? = (project.findProperty(name) as String?)?.takeIf { it.isNotBlank() }
 
-val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 170
-val appVersionName = prop("versionName") ?: "1.3.0"
+// v1.3.1：基础版本号只写在 gradle.properties 的 appVersionName（CI 也读它）。
+// CI：versionCode = 10000 + 运行编号，versionName = appVersionName + "." + 运行编号（例如 1.3.1.57）。
+// 本地默认 versionCode 171，永远小于 CI 的 10000+N，所以本地包能被正式版在线更新覆盖（签名相同时）。
+val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 171
+val appVersionName = prop("versionName") ?: prop("appVersionName") ?: error("gradle.properties 缺少 appVersionName")
 // update.json 地址，多个用英文逗号分隔，按顺序作为镜像兜底（CI 自动注入 raw.githubusercontent + jsDelivr）
 val updateUrls = prop("updateUrls") ?: ""
 
