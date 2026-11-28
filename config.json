@@ -11,21 +11,12 @@
       "default": false
     },
     {
-      "key": "smwyqrj2okg9o",
-      "name": "naixx",
-      "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
-      "type": "xml",
-      "enabled": true,
-      "order": 2,
-      "default": true
-    },
-    {
       "key": "smwyqruumrwa2",
       "name": "大地",
       "api": "https://dadiapi.com/api.php/provide/vod/",
       "type": "json",
       "enabled": true,
-      "order": 3,
+      "order": 2,
       "default": false
     },
     {
@@ -34,8 +25,17 @@
       "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
-      "order": 4,
+      "order": 3,
       "default": false
+    },
+    {
+      "key": "smwyqrj2okg9o",
+      "name": "naixx",
+      "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
+      "type": "xml",
+      "enabled": true,
+      "order": 4,
+      "default": true
     }
   ],
   "parses": [],
