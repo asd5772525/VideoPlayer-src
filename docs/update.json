@@ -1,0 +1,67 @@
+{
+  "versionCode": 10013,
+  "versionName": "1.3.1.13",
+  "apkUrl": "https://prot.qzz.io/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-universal.apk",
+  "size": "19.9 MB",
+  "changelog": [
+    "后台更新配置 v3 [skip ci]"
+  ],
+  "force": false,
+  "md5": "103ae14e61784d6a2bc54afafbeb50c7",
+  "apks": {
+    "arm64-v8a": {
+      "url": "https://prot.qzz.io/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-arm64-v8a.apk",
+      "md5": "2aaed152f273e4192b4e1eac1818cbff",
+      "size": "8.8 MB",
+      "mirrors": [
+        "https://prot.qzz.io/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-arm64-v8a.apk",
+        "https://fastly.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.3.1.13-arm64-v8a.apk",
+        "https://cdn.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.3.1.13-arm64-v8a.apk",
+        "https://gcore.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.3.1.13-arm64-v8a.apk",
+        "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-arm64-v8a.apk"
+      ],
+      "route": "domain"
+    },
+    "armeabi-v7a": {
+      "url": "https://prot.qzz.io/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-armeabi-v7a.apk",
+      "md5": "b9e5a8a66de2fa8b9bda0c7294735958",
+      "size": "8.6 MB",
+      "mirrors": [
+        "https://prot.qzz.io/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-armeabi-v7a.apk",
+        "https://fastly.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.3.1.13-armeabi-v7a.apk",
+        "https://cdn.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.3.1.13-armeabi-v7a.apk",
+        "https://gcore.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.3.1.13-armeabi-v7a.apk",
+        "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-armeabi-v7a.apk"
+      ],
+      "route": "domain"
+    },
+    "universal": {
+      "url": "https://prot.qzz.io/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-universal.apk",
+      "md5": "103ae14e61784d6a2bc54afafbeb50c7",
+      "size": "19.9 MB",
+      "mirrors": [
+        "https://prot.qzz.io/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-universal.apk",
+        "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-universal.apk"
+      ],
+      "route": "domain"
+    },
+    "x86_64": {
+      "url": "https://prot.qzz.io/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-x86_64.apk",
+      "md5": "e4bfe39eaf8e57cac13571bfe39925dd",
+      "size": "9.5 MB",
+      "mirrors": [
+        "https://prot.qzz.io/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-x86_64.apk",
+        "https://fastly.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.3.1.13-x86_64.apk",
+        "https://cdn.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.3.1.13-x86_64.apk",
+        "https://gcore.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.3.1.13-x86_64.apk",
+        "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-x86_64.apk"
+      ],
+      "route": "domain"
+    }
+  },
+  "mirrors": [
+    "https://prot.qzz.io/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-universal.apk",
+    "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.3.1.13/VideoPlayer-v1.3.1.13-universal.apk"
+  ],
+  "releaseUrl": "https://github.com/asd5772525/VideoPlayer-src/releases/tag/v1.3.1.13"
+}
