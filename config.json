@@ -1,5 +1,5 @@
 {
-  "configVersion": 2,
+  "configVersion": 3,
   "sources": [
     {
       "key": "smwyqse75b5yz",
@@ -51,7 +51,17 @@
     "directFirst": true,
     "autoSpeedTest": true,
     "downloadConcurrency": 8,
-    "maxDownloadTasks": 2
+    "maxDownloadTasks": 2,
+    "kernel": "auto",
+    "preset": "balanced",
+    "minBufferSeconds": 15,
+    "startMs": 1000,
+    "rebufferMs": 2000,
+    "cacheMb": 512,
+    "connectTimeout": 8,
+    "readTimeout": 15,
+    "dnsPrefetch": true,
+    "parseRace": true
   },
   "notice": {
     "enabled": false,
@@ -59,5 +69,6 @@
     "title": "公告",
     "text": "",
     "link": ""
-  }
+  },
+  "mirror": "https://prot.qzz.io"
 }
