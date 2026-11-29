@@ -11,39 +11,12 @@
       "default": false
     },
     {
-      "key": "smwyqruumrwa2",
-      "name": "大地",
-      "api": "https://dadiapi.com/api.php/provide/vod/",
-      "type": "json",
-      "enabled": true,
-      "order": 2,
-      "default": false
-    },
-    {
-      "key": "smwyqszvzv82g",
-      "name": "xye",
-      "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
-      "type": "xml",
-      "enabled": true,
-      "order": 3,
-      "default": false
-    },
-    {
-      "key": "smwyqrj2okg9o",
-      "name": "naixx",
-      "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
-      "type": "xml",
-      "enabled": true,
-      "order": 4,
-      "default": true
-    },
-    {
       "key": "smx1aphohk9o8",
       "name": "155",
       "api": "https://155api.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 5,
+      "order": 2,
       "default": false,
       "parses": [
         "pmx1aryts1k2k"
@@ -55,8 +28,35 @@
       "api": "https://api.ddapi.cc/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 6,
+      "order": 3,
       "default": false
+    },
+    {
+      "key": "smwyqruumrwa2",
+      "name": "大地",
+      "api": "https://dadiapi.com/api.php/provide/vod/",
+      "type": "json",
+      "enabled": true,
+      "order": 4,
+      "default": false
+    },
+    {
+      "key": "smwyqszvzv82g",
+      "name": "xye",
+      "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
+      "type": "xml",
+      "enabled": true,
+      "order": 5,
+      "default": false
+    },
+    {
+      "key": "smwyqrj2okg9o",
+      "name": "naixx",
+      "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
+      "type": "xml",
+      "enabled": true,
+      "order": 6,
+      "default": true
     }
   ],
   "parses": [
