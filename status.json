@@ -1,34 +1,34 @@
 {
   "sources": {
     "https://hsckzy888.com/api.php/provide/vod/at/xml/": {
-      "latency": 399,
+      "latency": 586,
       "ok": true,
-      "lastCheck": 1795829245,
+      "lastCheck": 1795909175,
       "failCount": 0,
       "error": ""
     },
     "https://xyezy.com/api.php/provide/vod/at/xml/": {
-      "latency": 1129,
+      "latency": 653,
       "ok": true,
-      "lastCheck": 1795829245,
+      "lastCheck": 1795909175,
       "failCount": 0,
       "error": ""
     },
     "https://dadiapi.com/api.php/provide/vod/": {
-      "latency": 1039,
+      "latency": 980,
       "ok": true,
-      "lastCheck": 1795829245,
+      "lastCheck": 1795909175,
       "failCount": 0,
       "error": ""
     },
     "https://naixxzy.com/api.php/provide/vod/at/xml/": {
-      "latency": 527,
+      "latency": 1107,
       "ok": true,
-      "lastCheck": 1795829245,
+      "lastCheck": 1795909175,
       "failCount": 0,
       "error": ""
     }
   },
   "parses": {},
-  "updatedAt": 1795829245
+  "updatedAt": 1795909175
 }
