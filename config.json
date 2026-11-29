@@ -1,5 +1,5 @@
 {
-  "configVersion": 4,
+  "configVersion": 5,
   "sources": [
     {
       "key": "smwyqse75b5yz",
@@ -44,10 +44,23 @@
       "type": "json",
       "enabled": true,
       "order": 5,
-      "default": false
+      "default": false,
+      "parses": [
+        "pmx1aryts1k2k"
+      ]
     }
   ],
-  "parses": [],
+  "parses": [
+    {
+      "key": "pmx1aryts1k2k",
+      "name": "www.155jx.com",
+      "url": "https://www.155jx.com/?url=",
+      "type": "json",
+      "enabled": true,
+      "order": 1,
+      "owner": "smx1aphohk9o8"
+    }
+  ],
   "player": {
     "bufferSeconds": 30,
     "hwDecode": true,
