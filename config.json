@@ -1,5 +1,5 @@
 {
-  "configVersion": 5,
+  "configVersion": 6,
   "sources": [
     {
       "key": "smwyqse75b5yz",
@@ -48,6 +48,15 @@
       "parses": [
         "pmx1aryts1k2k"
       ]
+    },
+    {
+      "key": "smx1asnnfldhh",
+      "name": "滴滴",
+      "api": "https://api.ddapi.cc/api.php/provide/vod",
+      "type": "json",
+      "enabled": true,
+      "order": 6,
+      "default": false
     }
   ],
   "parses": [
