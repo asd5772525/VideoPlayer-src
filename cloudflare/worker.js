@@ -3,6 +3,9 @@
  *
  * 只转发白名单里的地址，并且只限你配置的 OWNER/REPO，不是开放代理：
  *   GET  /update.json                       → raw.githubusercontent.com/OWNER/REPO/BRANCH/update.json
+ *   GET  /config.json（别名 /raw/config.json）→ 仓库根目录的 config.json（v1.4.1 App 运行时同步配置用）：永远公开，
+ *                                            Cache-Control: max-age=30，30 秒一个防缓存参数绕过 raw 自己约 5 分钟的缓存，
+ *                                            转发 ETag，带 If-None-Match 且没变时回 304；只服务这一个文件
  *   GET  /raw/<分支>/<路径>                 → raw.githubusercontent.com/OWNER/REPO/<分支>/<路径>
  *   GET  /releases/download/<tag>/<文件>    → github.com/OWNER/REPO/releases/download/…（在服务器端跟随跳转到
  *                                            objects / release-assets.githubusercontent.com，手机只连你的域名）
@@ -20,7 +23,7 @@
  *   - /admin/ 和 /api/* 需要先在 /admin/login 输入密码；成功后发一个 7 天有效的 Cookie
  *     （HttpOnly; Secure; SameSite=Strict；内容 = 过期时间 + HMAC-SHA256 签名，签名密钥由 ADMIN_PASSWORD 派生，改密码后旧 Cookie 全部失效）
  *   - 密码比较是常数时间的；同一 IP 连续输错 5 次锁 10 分钟（每个 Worker 实例内存里记，尽力而为），每次输错固定多等 0.6 秒
- *   - /update.json、/releases/download/…、/raw/… 永远公开（App 要用）
+ *   - /update.json、/config.json、/releases/download/…、/raw/… 永远公开（App 要用）
  *   - 开了密码后 /api 的 CORS 只允许同一个域名带 Cookie 访问（Access-Control-Allow-Credentials），别的网站拿不到
  */
 
@@ -223,6 +226,31 @@ async function raw(c, req, branch, path, extra) {
   return passthrough(r, extra);
 }
 
+/**
+ * v1.4.1 /config.json：App 运行时同步配置。只服务仓库根目录的 config.json（不是任意路径）。
+ * - 上游请求带 30 秒一变的参数（raw.githubusercontent 自己会缓存约 5 分钟，换参数才能拿到新的），并让 Cloudflare 缓存 30 秒
+ * - 总是完整读上游（不转发 If-None-Match，避免边缘缓存把 304 当内容缓存），再自己比 ETag：一样就回 304
+ * - 只接受看起来是 JSON 对象的 200 响应；上游 404 / 5xx 原样返回状态（不缓存）
+ */
+async function configJson(c, req, now = Date.now()) {
+  const bucket = Math.floor(now / 30000);
+  const url = `https://raw.githubusercontent.com/${c.owner}/${c.repo}/${c.branch}/config.json?vpcb=${bucket}`;
+  const r = await fetch(url, { headers: { 'User-Agent': 'vp-accelerator' }, cf: { cacheTtl: 30, cacheEverything: true } });
+  const noStore = { 'Cache-Control': 'no-store' };
+  if (!r.ok) return text(r.status === 404 ? 404 : 502, r.status === 404 ? 'config.json not found' : 'upstream HTTP ' + r.status, noStore);
+  const body = await r.text();
+  if (!/^\s*\{/.test(body.replace(/^\uFEFF/, ''))) return text(502, 'upstream config.json is not a JSON object', noStore);
+  let etag = r.headers.get('ETag');
+  if (!etag) {
+    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(body)));
+    etag = '"' + [...d.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('') + '"';
+  }
+  const h = cors(new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=30', ETag: etag, 'X-Content-Type-Options': 'nosniff' }));
+  const inm = req.headers.get('If-None-Match');
+  if (inm && inm.split(',').map(x => x.trim().replace(/^W\//, '')).includes(etag.replace(/^W\//, ''))) return new Response(null, { status: 304, headers: h });
+  return new Response(req.method === 'HEAD' ? null : body, { status: 200, headers: h });
+}
+
 async function admin(c, req, locked = false) {
   const inject = html => html.replace('<meta name="robots"', `<meta name="vp-repo" content="${c.owner}/${c.repo}"><meta name="vp-branch" content="${c.branch}">${locked ? '<meta name="vp-locked" content="1">' : ''}<meta name="robots"`);
   let html = null;
@@ -265,6 +293,8 @@ async function api(c, req, path, search, env = {}, url = new URL(req.url)) {
   return new Response(r.body, { status: r.status, headers: out });
 }
 
+export { configJson as _configJson };
+
 export async function handle(req, env) {
   const c = cfgOf(env);
   if (!c.owner || !c.repo || !safeSeg(c.owner) || !safeSeg(c.repo)) return text(500, 'set OWNER and REPO in wrangler.toml [vars]');
@@ -286,8 +316,10 @@ export async function handle(req, env) {
 
   if (!['GET', 'HEAD'].includes(req.method)) return text(405, 'method not allowed');
 
-  if (path === '/' ) return text(200, `影视 App 加速节点：${c.owner}/${c.repo}\n/update.json  /admin/  /releases/download/<tag>/<file>  /raw/<branch>/<path>  /api/…\n` + (hasPassword(env) ? '管理后台已开启管理密码\n' : ''));
+  if (path === '/' ) return text(200, `影视 App 加速节点：${c.owner}/${c.repo}\n/update.json  /config.json  /admin/  /releases/download/<tag>/<file>  /raw/<branch>/<path>  /api/…\n` + (hasPassword(env) ? '管理后台已开启管理密码\n' : ''));
   if (path === '/update.json') return raw(c, req, c.branch, 'update.json', { 'Cache-Control': 'public, max-age=60' });
+  // v1.4.1：配置同步（公开，开了管理密码也不用登录）
+  if (path === '/config.json' || path === '/raw/config.json') return configJson(c, req);
   if (path === '/admin') return new Response(null, { status: 301, headers: cors(new Headers({ Location: url.origin + '/admin/' })) });
   if (path === '/admin/' || path === '/admin/index.html') {
     if (!(await authed(req, env))) return new Response(null, { status: 302, headers: cors(new Headers({ Location: url.origin + '/admin/login?next=/admin/', 'Cache-Control': 'no-store' })) });

@@ -11,8 +11,8 @@ fun prop(name: String): String? = (project.findProperty(name) as String?)?.takeI
 
 // v1.3.1：基础版本号只写在 gradle.properties 的 appVersionName（CI 也读它）。
 // CI：versionCode = 10000 + 运行编号，versionName = appVersionName + "." + 运行编号（例如 1.4.0.57）。
-// 本地默认 versionCode 180，永远小于 CI 的 10000+N，所以本地包能被正式版在线更新覆盖（签名相同时）。
-val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 180
+// 本地默认 versionCode 181，永远小于 CI 的 10000+N，所以本地包能被正式版在线更新覆盖（签名相同时）。
+val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 181
 val appVersionName = prop("versionName") ?: prop("appVersionName") ?: error("gradle.properties 缺少 appVersionName")
 // update.json 地址，多个用英文逗号分隔，按顺序作为镜像兜底（CI 自动注入 raw.githubusercontent + jsDelivr）
 val updateUrls = prop("updateUrls") ?: ""
@@ -104,7 +104,7 @@ android {
     }
 }
 
-// ---- 构建时把仓库根目录的 config.json 打包进 assets（运行时不再联网拉取配置） ----
+// ---- 构建时把仓库根目录的 config.json 打包进 assets（离线兜底；v1.4.1 起运行时还会从仓库同步最新配置） ----
 val configAssetsDir = layout.buildDirectory.dir("generated/configAssets")
 val copyAppConfig by tasks.registering(Copy::class) {
     from(rootProject.file("config.json"))

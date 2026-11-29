@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.map
@@ -78,112 +79,17 @@ data class AppSettings(
 )
 
 /**
- * DataStore 设置。默认值来自打包进 APK 的 config.json 的 player 段，
- * 用户在设置中修改后以用户值为准。
+ * DataStore 设置。默认值来自 config.json 的 player 段（v1.4.1：远程配置更新后立即生效），
+ * 用户在设置中修改后以用户值为准（本机选择永远优先于远程默认）。
  */
-class SettingsRepository(private val context: Context, scope: CoroutineScope, private val defaults: PlayerDefaults) {
+class SettingsRepository(private val context: Context, scope: CoroutineScope, defaults: StateFlow<PlayerDefaults>) {
 
-    private object K {
-        val currentSource = stringPreferencesKey("current_source")
-        val directFirst = booleanPreferencesKey("direct_first")
-        val autoSpeedTest = booleanPreferencesKey("auto_speed_test")
-        val hwDecode = booleanPreferencesKey("hw_decode")
-        val preloadNext = booleanPreferencesKey("preload_next")
-        val bufferSeconds = intPreferencesKey("buffer_seconds")
-        val rememberProgress = booleanPreferencesKey("remember_progress")
-        val autoNext = booleanPreferencesKey("auto_next")
-        val defaultSpeed = floatPreferencesKey("default_speed")
-        val longPressSpeed = floatPreferencesKey("long_press_speed")
-        val skipIntro = intPreferencesKey("skip_intro")
-        val skipOutro = intPreferencesKey("skip_outro")
-        val downloadThreads = intPreferencesKey("download_threads")
-        val maxDownloadTasks = intPreferencesKey("max_download_tasks")
-        val wifiOnly = booleanPreferencesKey("wifi_only")
-        val cacheSizeMb = intPreferencesKey("cache_size_mb")
-        val theme = intPreferencesKey("theme")
-        val updateUrl = stringPreferencesKey("update_url")
-        val appLock = booleanPreferencesKey("app_lock")
-        val appLockPin = stringPreferencesKey("app_lock_pin")
-        val dismissedNotice = stringPreferencesKey("dismissed_notice")
-        val lastUpdateCheck = longPreferencesKey("last_update_check")
-        val lastHealthCheck = longPreferencesKey("last_health_check")
-        val adFilter = booleanPreferencesKey("ad_filter")
-        val autoFailover = booleanPreferencesKey("auto_failover")
-        val kernel = stringPreferencesKey("kernel")
-        val preset = stringPreferencesKey("preset")
-        val minBufferSeconds = intPreferencesKey("min_buffer_seconds")
-        val startMs = intPreferencesKey("start_ms")
-        val rebufferMs = intPreferencesKey("rebuffer_ms")
-        val connectTimeoutSec = intPreferencesKey("connect_timeout_sec")
-        val readTimeoutSec = intPreferencesKey("read_timeout_sec")
-        val dnsPrefetch = booleanPreferencesKey("dns_prefetch")
-        val parseRace = booleanPreferencesKey("parse_race")
-        val dohMode = stringPreferencesKey("doh_mode")
-        val ghProxyPrefix = stringPreferencesKey("gh_proxy_prefix")
-        val mirrorDomain = stringPreferencesKey("mirror_domain")
-        val lastGoodUpdateUrl = stringPreferencesKey("last_good_update_url")
-        val updateSnoozeCode = intPreferencesKey("update_snooze_code")
-        val updateSnoozeUntil = longPreferencesKey("update_snooze_until")
-        val bgAudio = booleanPreferencesKey("bg_audio")
-        val netOverlay = booleanPreferencesKey("net_overlay")
-        val nextCountdown = booleanPreferencesKey("next_countdown")
-        val downloadAuto = booleanPreferencesKey("download_auto")
-        val mergeMp4 = booleanPreferencesKey("merge_mp4")
-    }
+    private val defaultsFlow: StateFlow<PlayerDefaults> = defaults
 
-    private val d = defaults
+    /** 只用一个固定的默认值（旧调用方式） */
+    constructor(context: Context, scope: CoroutineScope, defaults: PlayerDefaults) : this(context, scope, MutableStateFlow(defaults))
 
-    val flow: Flow<AppSettings> = context.dataStore.data.map { p ->
-        AppSettings(
-            currentSourceId = p[K.currentSource] ?: "",
-            directFirst = p[K.directFirst] ?: d.directFirst,
-            autoSpeedTest = p[K.autoSpeedTest] ?: d.autoSpeedTest,
-            hwDecode = p[K.hwDecode] ?: d.hwDecode,
-            preloadNext = p[K.preloadNext] ?: d.preloadNext,
-            bufferSeconds = p[K.bufferSeconds] ?: d.bufferSeconds,
-            rememberProgress = p[K.rememberProgress] ?: true,
-            autoNext = p[K.autoNext] ?: d.autoNext,
-            defaultSpeed = p[K.defaultSpeed] ?: d.defaultSpeed,
-            longPressSpeed = p[K.longPressSpeed] ?: d.longPressSpeed,
-            skipIntro = p[K.skipIntro] ?: d.skipIntro,
-            skipOutro = p[K.skipOutro] ?: d.skipOutro,
-            downloadThreads = (p[K.downloadThreads] ?: d.downloadConcurrency).coerceIn(1, 16),
-            maxDownloadTasks = (p[K.maxDownloadTasks] ?: d.maxDownloadTasks).coerceIn(1, 5),
-            wifiOnly = p[K.wifiOnly] ?: false,
-            cacheSizeMb = p[K.cacheSizeMb] ?: d.cacheMb,
-            theme = p[K.theme] ?: 0,
-            updateUrlOverride = p[K.updateUrl] ?: "",
-            appLock = p[K.appLock] ?: false,
-            appLockPin = p[K.appLockPin] ?: "",
-            dismissedNotice = p[K.dismissedNotice] ?: "",
-            lastUpdateCheck = p[K.lastUpdateCheck] ?: 0L,
-            lastHealthCheck = p[K.lastHealthCheck] ?: 0L,
-            adFilter = p[K.adFilter] ?: true,
-            autoFailover = p[K.autoFailover] ?: true,
-            kernel = p[K.kernel] ?: d.kernel,
-            // v1.1 升级上来、改过缓冲 / 预加载 / 缓存的用户：默认进入「自定义」，保留他们原来的值
-            preset = p[K.preset] ?: if (p[K.bufferSeconds] != null || p[K.preloadNext] != null || p[K.cacheSizeMb] != null) "custom" else d.preset,
-            minBufferSeconds = p[K.minBufferSeconds] ?: d.minBufferSeconds,
-            startMs = p[K.startMs] ?: d.startMs,
-            rebufferMs = p[K.rebufferMs] ?: d.rebufferMs,
-            connectTimeoutSec = p[K.connectTimeoutSec] ?: d.connectTimeout,
-            readTimeoutSec = p[K.readTimeoutSec] ?: d.readTimeout,
-            dnsPrefetch = p[K.dnsPrefetch] ?: d.dnsPrefetch,
-            parseRace = p[K.parseRace] ?: d.parseRace,
-            dohMode = p[K.dohMode] ?: "off",
-            ghProxyPrefix = p[K.ghProxyPrefix] ?: "",
-            mirrorDomain = p[K.mirrorDomain] ?: "",
-            lastGoodUpdateUrl = p[K.lastGoodUpdateUrl] ?: "",
-            updateSnoozeCode = p[K.updateSnoozeCode] ?: 0,
-            updateSnoozeUntil = p[K.updateSnoozeUntil] ?: 0L,
-            bgAudio = p[K.bgAudio] ?: false,
-            netOverlay = p[K.netOverlay] ?: false,
-            nextCountdown = p[K.nextCountdown] ?: true,
-            // 以前手动设过线程数的用户保留手动值；其他人默认「自动」
-            downloadAuto = p[K.downloadAuto] ?: (p[K.downloadThreads] == null),
-            mergeMp4 = p[K.mergeMp4] ?: false,
-        )
-    }
+    val flow: Flow<AppSettings> = combine(context.dataStore.data, defaultsFlow) { p, d -> settingsFrom(p, d) }
 
     private val _loaded = MutableStateFlow(false)
     /** DataStore 是否已经读到真实值（之前 [state] 只是默认值）。应用锁要等它为 true 才决定显示什么，避免闪出首页 */
@@ -192,7 +98,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, pr
     val state: StateFlow<AppSettings> = flow
         .catch { e -> AppLog.e("settings", "读取设置失败，使用默认值", e); emit(AppSettings()) }
         .onEach { _loaded.value = true }
-        .stateIn(scope, SharingStarted.Eagerly, AppSettings(
+        .stateIn(scope, SharingStarted.Eagerly, defaultsFlow.value.let { d -> AppSettings(
         directFirst = d.directFirst, autoSpeedTest = d.autoSpeedTest, hwDecode = d.hwDecode,
         preloadNext = d.preloadNext, bufferSeconds = d.bufferSeconds, autoNext = d.autoNext,
         defaultSpeed = d.defaultSpeed, longPressSpeed = d.longPressSpeed, skipIntro = d.skipIntro,
@@ -200,7 +106,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, pr
         cacheSizeMb = d.cacheMb, kernel = d.kernel, preset = d.preset, minBufferSeconds = d.minBufferSeconds,
         startMs = d.startMs, rebufferMs = d.rebufferMs, connectTimeoutSec = d.connectTimeout, readTimeoutSec = d.readTimeout,
         dnsPrefetch = d.dnsPrefetch, parseRace = d.parseRace,
-    ))
+    ) })
 
     suspend fun current(): AppSettings = flow.first()
 
@@ -258,3 +164,105 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, pr
     suspend fun setNetOverlay(v: Boolean) = set(K.netOverlay, v)
     suspend fun setNextCountdown(v: Boolean) = set(K.nextCountdown, v)
 }
+
+private object K {
+    val currentSource = stringPreferencesKey("current_source")
+    val directFirst = booleanPreferencesKey("direct_first")
+    val autoSpeedTest = booleanPreferencesKey("auto_speed_test")
+    val hwDecode = booleanPreferencesKey("hw_decode")
+    val preloadNext = booleanPreferencesKey("preload_next")
+    val bufferSeconds = intPreferencesKey("buffer_seconds")
+    val rememberProgress = booleanPreferencesKey("remember_progress")
+    val autoNext = booleanPreferencesKey("auto_next")
+    val defaultSpeed = floatPreferencesKey("default_speed")
+    val longPressSpeed = floatPreferencesKey("long_press_speed")
+    val skipIntro = intPreferencesKey("skip_intro")
+    val skipOutro = intPreferencesKey("skip_outro")
+    val downloadThreads = intPreferencesKey("download_threads")
+    val maxDownloadTasks = intPreferencesKey("max_download_tasks")
+    val wifiOnly = booleanPreferencesKey("wifi_only")
+    val cacheSizeMb = intPreferencesKey("cache_size_mb")
+    val theme = intPreferencesKey("theme")
+    val updateUrl = stringPreferencesKey("update_url")
+    val appLock = booleanPreferencesKey("app_lock")
+    val appLockPin = stringPreferencesKey("app_lock_pin")
+    val dismissedNotice = stringPreferencesKey("dismissed_notice")
+    val lastUpdateCheck = longPreferencesKey("last_update_check")
+    val lastHealthCheck = longPreferencesKey("last_health_check")
+    val adFilter = booleanPreferencesKey("ad_filter")
+    val autoFailover = booleanPreferencesKey("auto_failover")
+    val kernel = stringPreferencesKey("kernel")
+    val preset = stringPreferencesKey("preset")
+    val minBufferSeconds = intPreferencesKey("min_buffer_seconds")
+    val startMs = intPreferencesKey("start_ms")
+    val rebufferMs = intPreferencesKey("rebuffer_ms")
+    val connectTimeoutSec = intPreferencesKey("connect_timeout_sec")
+    val readTimeoutSec = intPreferencesKey("read_timeout_sec")
+    val dnsPrefetch = booleanPreferencesKey("dns_prefetch")
+    val parseRace = booleanPreferencesKey("parse_race")
+    val dohMode = stringPreferencesKey("doh_mode")
+    val ghProxyPrefix = stringPreferencesKey("gh_proxy_prefix")
+    val mirrorDomain = stringPreferencesKey("mirror_domain")
+    val lastGoodUpdateUrl = stringPreferencesKey("last_good_update_url")
+    val updateSnoozeCode = intPreferencesKey("update_snooze_code")
+    val updateSnoozeUntil = longPreferencesKey("update_snooze_until")
+    val bgAudio = booleanPreferencesKey("bg_audio")
+    val netOverlay = booleanPreferencesKey("net_overlay")
+    val nextCountdown = booleanPreferencesKey("next_countdown")
+    val downloadAuto = booleanPreferencesKey("download_auto")
+    val mergeMp4 = booleanPreferencesKey("merge_mp4")
+}
+
+/**
+ * 设置值 = 用户在本机改过的值（DataStore）优先，没改过的用 config.json 的 player 默认值（v1.4.1 起远程配置可以实时更新这些默认值）。
+ * 纯函数，便于单元测试「本机选择优先于远程默认」。
+ */
+internal fun settingsFrom(p: Preferences, d: PlayerDefaults): AppSettings = AppSettings(
+        currentSourceId = p[K.currentSource] ?: "",
+        directFirst = p[K.directFirst] ?: d.directFirst,
+        autoSpeedTest = p[K.autoSpeedTest] ?: d.autoSpeedTest,
+        hwDecode = p[K.hwDecode] ?: d.hwDecode,
+        preloadNext = p[K.preloadNext] ?: d.preloadNext,
+        bufferSeconds = p[K.bufferSeconds] ?: d.bufferSeconds,
+        rememberProgress = p[K.rememberProgress] ?: true,
+        autoNext = p[K.autoNext] ?: d.autoNext,
+        defaultSpeed = p[K.defaultSpeed] ?: d.defaultSpeed,
+        longPressSpeed = p[K.longPressSpeed] ?: d.longPressSpeed,
+        skipIntro = p[K.skipIntro] ?: d.skipIntro,
+        skipOutro = p[K.skipOutro] ?: d.skipOutro,
+        downloadThreads = (p[K.downloadThreads] ?: d.downloadConcurrency).coerceIn(1, 16),
+        maxDownloadTasks = (p[K.maxDownloadTasks] ?: d.maxDownloadTasks).coerceIn(1, 5),
+        wifiOnly = p[K.wifiOnly] ?: false,
+        cacheSizeMb = p[K.cacheSizeMb] ?: d.cacheMb,
+        theme = p[K.theme] ?: 0,
+        updateUrlOverride = p[K.updateUrl] ?: "",
+        appLock = p[K.appLock] ?: false,
+        appLockPin = p[K.appLockPin] ?: "",
+        dismissedNotice = p[K.dismissedNotice] ?: "",
+        lastUpdateCheck = p[K.lastUpdateCheck] ?: 0L,
+        lastHealthCheck = p[K.lastHealthCheck] ?: 0L,
+        adFilter = p[K.adFilter] ?: true,
+        autoFailover = p[K.autoFailover] ?: true,
+        kernel = p[K.kernel] ?: d.kernel,
+        // v1.1 升级上来、改过缓冲 / 预加载 / 缓存的用户：默认进入「自定义」，保留他们原来的值
+        preset = p[K.preset] ?: if (p[K.bufferSeconds] != null || p[K.preloadNext] != null || p[K.cacheSizeMb] != null) "custom" else d.preset,
+        minBufferSeconds = p[K.minBufferSeconds] ?: d.minBufferSeconds,
+        startMs = p[K.startMs] ?: d.startMs,
+        rebufferMs = p[K.rebufferMs] ?: d.rebufferMs,
+        connectTimeoutSec = p[K.connectTimeoutSec] ?: d.connectTimeout,
+        readTimeoutSec = p[K.readTimeoutSec] ?: d.readTimeout,
+        dnsPrefetch = p[K.dnsPrefetch] ?: d.dnsPrefetch,
+        parseRace = p[K.parseRace] ?: d.parseRace,
+        dohMode = p[K.dohMode] ?: "off",
+        ghProxyPrefix = p[K.ghProxyPrefix] ?: "",
+        mirrorDomain = p[K.mirrorDomain] ?: "",
+        lastGoodUpdateUrl = p[K.lastGoodUpdateUrl] ?: "",
+        updateSnoozeCode = p[K.updateSnoozeCode] ?: 0,
+        updateSnoozeUntil = p[K.updateSnoozeUntil] ?: 0L,
+        bgAudio = p[K.bgAudio] ?: false,
+        netOverlay = p[K.netOverlay] ?: false,
+        nextCountdown = p[K.nextCountdown] ?: true,
+        // 以前手动设过线程数的用户保留手动值；其他人默认「自动」
+        downloadAuto = p[K.downloadAuto] ?: (p[K.downloadThreads] == null),
+        mergeMp4 = p[K.mergeMp4] ?: false,
+    )

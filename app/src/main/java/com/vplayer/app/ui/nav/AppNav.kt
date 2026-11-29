@@ -98,6 +98,7 @@ fun AppNav() {
                         onOpenSettings = { nav.navigate("settings") },
                         onAddSource = { nav.navigate("settings?section=1&add=true") },
                         onTestSources = { nav.navigate("settings?section=1&test=true") },
+                        onSpeedTest = { nav.navigate("speedtest") },
                     )
                 }
             }
@@ -120,6 +121,7 @@ fun AppNav() {
                 }
             }
             composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
+            composable("speedtest") { com.vplayer.app.ui.speed.SpeedTestScreen(onBack = { nav.popBackStack() }) }
             composable("favorites") {
                 FavoritesScreen(onBack = { nav.popBackStack() }, onOpen = { f -> c.launcher.open(ctx, f.sourceId, f.vodId, f.name, f.pic) })
             }
@@ -136,6 +138,7 @@ fun AppNav() {
                     initialSection = e.arguments?.getInt("section") ?: 0,
                     openAdd = e.arguments?.getBoolean("add") ?: false,
                     runTest = e.arguments?.getBoolean("test") ?: false,
+                    onSpeedTest = { nav.navigate("speedtest") },
                 )
             }
         }

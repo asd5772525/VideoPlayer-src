@@ -1,4 +1,4 @@
-// 后台页面纯函数测试（v1.4）：node scripts/admin.test.mjs   （Node 18+，不联网、不需要浏览器）
+// 后台页面纯函数测试（v1.4 / v1.4.1）：node scripts/admin.test.mjs   （Node 18+，不联网、不需要浏览器）
 // 从 docs/admin/index.html 里取出函数源码单独执行：管理密码加解密、自动命名 / 识别、编译进度、APK 下载地址选择、二维码。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -35,10 +35,10 @@ const env = [
   /function cleanApi\(u\) \{[^\n]*\}/.exec(main)[0],
   /function isMirror\(u\) \{[^\n]*\}/.exec(main)[0],
   line(/const PBKDF2_ITER = \d+;/), line(/const b64e = [^\n]+/), line(/const b64d = [^\n]+/),
-  ...['autoName', 'apiVariants', 'parseProbe', 'deriveKey', 'encryptWithKey', 'encryptToken', 'decryptToken', 'speedRank', 'buildSummary', 'fmtDur', 'pickApkLink', 'qrSvg'].map(fn),
+  ...['autoName', 'apiVariants', 'detectFromUrl', 'stampRevision', 'purgeUrl', 'deriveKey', 'encryptWithKey', 'encryptToken', 'decryptToken', 'speedRank', 'buildSummary', 'fmtDur', 'pickApkLink', 'qrSvg'].map(fn),
 ].join('\n');
 const qrcodegen = new Function(scripts[0] + '\nreturn qrcodegen;')();
-const api = new Function('qrcodegen', env + '\nreturn { autoName, apiVariants, parseProbe, encryptToken, decryptToken, encryptWithKey, PBKDF2_ITER, b64d, speedRank, buildSummary, fmtDur, pickApkLink, qrSvg };')(qrcodegen);
+const api = new Function('qrcodegen', env + '\nreturn { autoName, apiVariants, detectFromUrl, stampRevision, purgeUrl, encryptToken, decryptToken, encryptWithKey, PBKDF2_ITER, b64d, speedRank, buildSummary, fmtDur, pickApkLink, qrSvg };')(qrcodegen);
 
 let passed = 0;
 async function t(name, f) { try { await f(); passed++; console.log('PASS', name) } catch (e) { console.log('FAIL', name, '\n ', e.stack || e.message); process.exitCode = 1 } }
@@ -77,11 +77,28 @@ await t('添加源：从域名自动起名、JSON / XML 两个地址', () => {
   assert.deepEqual(api.apiVariants('https://a.example/api.php/provide/vod/?ac=list&pg=2'), { json: 'https://a.example/api.php/provide/vod', xml: 'https://a.example/api.php/provide/vod/at/xml', preferXml: false });
   assert.deepEqual(api.apiVariants('https://a.example/api.php/provide/vod/at/xml/'), { json: 'https://a.example/api.php/provide/vod', xml: 'https://a.example/api.php/provide/vod/at/xml', preferXml: true });
   assert.deepEqual(api.apiVariants('https://a.example/api.php/provide/vod?key=1&ac=list'), { json: 'https://a.example/api.php/provide/vod?key=1', xml: 'https://a.example/api.php/provide/vod/at/xml?key=1', preferXml: false });
-  assert.deepEqual(api.parseProbe('\uFEFF{"class":[{"type_id":1},{"type_id":2}],"total":"88"}'), { fmt: 'json', cats: 2, total: 88 });
-  assert.deepEqual(api.parseProbe('<?xml version="1.0"?><rss><list page="1" recordcount="120"><video/></list><class><ty id="1">电影</ty><ty id="2">剧集</ty></class></rss>'), { fmt: 'xml', cats: 2, total: 120 });
-  assert.throws(() => api.parseProbe('<html>nope'.replace('<', 'x')));
+  // v1.4.1：不在浏览器里测，只按地址识别（不拦着添加）
+  assert.deepEqual(api.detectFromUrl('https://cj.lziapi.com/api.php/provide/vod/at/xml/?ac=list'), { api: 'https://cj.lziapi.com/api.php/provide/vod/at/xml', type: 'xml', name: 'lziapi' });
+  assert.deepEqual(api.detectFromUrl('https://your-api.example/api.php/provide/vod/'), { api: 'https://your-api.example/api.php/provide/vod', type: 'json', name: 'your-api' });
   assert.ok(api.speedRank({ ok: true, latency: 300 }) < api.speedRank(undefined));
-  assert.ok(api.speedRank({ unverified: true }) < api.speedRank({ ok: false }));
+  assert.ok(api.speedRank(undefined) < api.speedRank({ ok: false }));
+  assert.ok(!/probeOne|browserTest|浏览器测速|detectSource|modeSw|adv-only|vp_mode/.test(html), 'v1.4.1 已删除浏览器测速和普通 / 高级模式');
+});
+
+await t('v1.4.1 保存：revision +1、写 updatedAt；内容没变保留原值；旧配置从 configVersion 接着往上；purge 地址', () => {
+  const now = '2026-11-28T12:00:00.000Z';
+  const base = { configVersion: 5, sources: [{ name: 'a', api: 'https://your-api.example/api.php/provide/vod' }], parses: [] };
+  const a = api.stampRevision(base, { ...base, sources: [] }, now);
+  assert.equal(a.revision, 6, '旧配置没有 revision：从 configVersion 接着 +1（保证比旧 App 认的版本大）');
+  assert.equal(a.updatedAt, now);
+  const b = api.stampRevision({ ...base, revision: 9, updatedAt: 'x' }, { ...base, configVersion: 6, notice: { text: '新' } }, now);
+  assert.equal(b.revision, 10);
+  const same = api.stampRevision({ ...base, revision: 9, updatedAt: 'old' }, { ...base, configVersion: 7, revision: 1, updatedAt: 'whatever' }, now);
+  assert.deepEqual([same.revision, same.updatedAt], [9, 'old'], '只有 configVersion / revision / updatedAt 不同 = 没改');
+  const legacy = api.stampRevision(base, { ...base }, now);
+  assert.ok(!('revision' in legacy) && !('updatedAt' in legacy), '没改时不给旧配置凭空加字段');
+  assert.deepEqual([api.stampRevision(null, { sources: [] }, now).revision], [1]);
+  assert.equal(api.purgeUrl('o', 'r', 'main', 'config.json'), 'https://purge.jsdelivr.net/gh/o/r@main/config.json');
 });
 
 await t('编译进度：排队 / 进行中（当前步骤、x/y）/ 成功 / 失败在哪一步', () => {
@@ -133,4 +150,4 @@ await t('二维码：纯 JS 生成，结构正确，和已知向量一致', () =
   assert.equal((svg.match(/h1v1h-1z/g) || []).length, [...bits].filter(b => b === '1').length);
 });
 
-console.log(`\n${passed}/5 admin checks passed`);
+console.log(`\n${passed}/6 admin checks passed`);

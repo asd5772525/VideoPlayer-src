@@ -80,8 +80,9 @@ class HomeViewModel(val c: AppContainer) : ViewModel() {
     val continueWatching: StateFlow<List<HistoryEntity>> = c.db.playbackDao().observeHistoryList(20)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val notice: StateFlow<Notice?> = c.settings.state.map { s ->
-        val n = c.config.notice
+    // v1.4.1：公告跟着远程配置实时变化
+    val notice: StateFlow<Notice?> = combine(c.settings.state, c.remoteConfig.config) { s, cfg ->
+        val n = cfg.notice
         if (n.enabled && n.text.isNotBlank() && s.dismissedNotice != n.id + n.text.hashCode()) n else null
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -116,6 +117,8 @@ class HomeViewModel(val c: AppContainer) : ViewModel() {
     fun refresh() {
         refresh.value++
         viewModelScope.launch { c.health.checkAll(force = true) }
+        // v1.4.1 下拉刷新同时同步一次配置（不受 10 分钟节流限制；有新配置时弹「配置已更新」）
+        c.appScope.launch { runCatching { c.remoteConfig.sync(force = true) } }
     }
 
     fun prefetch(source: Source, vod: Vod) = c.cms.prefetch(source, vod.id)

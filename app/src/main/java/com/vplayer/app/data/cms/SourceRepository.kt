@@ -54,13 +54,24 @@ fun buildSourceItems(all: List<Source>, health: List<HealthEntity>): List<Source
 }
 
 class SourceRepository(
-    private val config: AppConfig,
+    config: StateFlow<AppConfig>,
     private val db: AppDatabase,
     private val settings: SettingsRepository,
     scope: CoroutineScope,
+    /** v1.4.1 App 内测速结果（比测速记录新时覆盖它） */
+    speed: StateFlow<Map<String, SpeedResult>> = MutableStateFlow(emptyMap()),
 ) {
-    val builtInSources: List<Source> = config.builtInSources()
-    val builtInParses: List<ParseApi> = config.builtInParses()
+    /** 固定配置（旧调用方式 / 测试） */
+    constructor(config: AppConfig, db: AppDatabase, settings: SettingsRepository, scope: CoroutineScope) :
+        this(MutableStateFlow(config), db, settings, scope)
+
+    /** v1.4.1：内置源 / 解析跟着远程配置实时变化 */
+    private val builtInSourcesFlow: StateFlow<List<Source>> = config.map { it.builtInSources() }
+        .stateIn(scope, SharingStarted.Eagerly, config.value.builtInSources())
+    private val builtInParsesFlow: StateFlow<List<ParseApi>> = config.map { it.builtInParses() }
+        .stateIn(scope, SharingStarted.Eagerly, config.value.builtInParses())
+    val builtInSources: List<Source> get() = builtInSourcesFlow.value
+    val builtInParses: List<ParseApi> get() = builtInParsesFlow.value
 
     private val localSources: Flow<List<Source>> = db.sourceDao().observeSources().map { list ->
         list.map { Source("l:${it.rowId}", it.name, it.api, it.type, false, it.enabled, false, it.sort) }
@@ -70,14 +81,15 @@ class SourceRepository(
     }
     private val health = db.healthDao().observeAll()
 
-    /** 可用的源（排除已自动移除 / 禁用），按测速排序 */
-    val sources: StateFlow<List<SourceItem>> = combine(localSources, health) { local, h ->
-        buildSourceItems(builtInSources + local, h)
+    /** 可用的源（排除已自动移除 / 禁用），按测速排序（App 内测速结果更新时用它） */
+    val sources: StateFlow<List<SourceItem>> = combine(builtInSourcesFlow, localSources, health, speed) { built, local, h, sp ->
+        val all = built + local
+        buildSourceItems(all, SpeedMerge.merge(h, sp, all))
     }.stateIn(scope, SharingStarted.Eagerly, builtInSources.filter { it.enabled }.map { SourceItem(it, -1, 0, 0) })
 
-    val parses: StateFlow<List<ParseItem>> = combine(localParses, health) { local, h ->
+    val parses: StateFlow<List<ParseItem>> = combine(builtInParsesFlow, localParses, health) { built, local, h ->
         val hm = h.associateBy { it.id }
-        (builtInParses + local)
+        (built + local)
             .filter { it.enabled && hm[it.id]?.removed != true }
             .map { p -> val e = hm[p.id]; ParseItem(p, e?.latencyMs ?: -1, e?.failCount ?: 0, e?.lastCheck ?: 0) }
             .sortedWith(compareBy({ rank(it.lastCheck, it.latencyMs) }, { it.parse.order }))

@@ -118,7 +118,7 @@ fun MeScreen(onHistory: () -> Unit, onFavorites: () -> Unit, onSettings: () -> U
             })
         }
         Text(
-            "内置配置版本 ${c.config.configVersion} · 内置源 ${c.sources.builtInSources.size} 个",
+            "配置版本 r${c.config.effectiveRevision} · 源 ${c.sources.builtInSources.size} 个",
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp),
         )
     }

@@ -80,7 +80,7 @@ private fun StatusDot(ok: Boolean?) {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, initialSection: Int = 0, openAdd: Boolean = false, runTest: Boolean = false) {
+fun SettingsScreen(onBack: () -> Unit, initialSection: Int = 0, openAdd: Boolean = false, runTest: Boolean = false, onSpeedTest: () -> Unit = {}) {
     val c = container()
     val s by c.settings.state.collectAsStateWithLifecycle()
     val sources by c.sources.sources.collectAsStateWithLifecycle()
@@ -116,8 +116,12 @@ fun SettingsScreen(onBack: () -> Unit, initialSection: Int = 0, openAdd: Boolean
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
           if (section == 1) {
+            ConfigSyncGroup()
+            Group("播放源测速") {
+                OptionRow("🚀 播放源测速", "在本机网络上测每个源的接口延迟、首包时间和下载速度，按速度排序；首页「⚡ 自动」用测出的最快源", onClick = onSpeedTest)
+            }
             Group("数据源（苹果CMS 兼容 JSON/XML 接口，按响应速度排序）") {
-                if (sources.isEmpty()) OptionRow("暂无数据源", "可添加本地源，或由管理员在后台配置并发布新版本")
+                if (sources.isEmpty()) OptionRow("暂无数据源", "可添加本地源，或由管理员在后台配置（保存后手机自动同步，不用更新 App）")
                 sources.forEach { item ->
                     val src = item.source
                     OptionRow(

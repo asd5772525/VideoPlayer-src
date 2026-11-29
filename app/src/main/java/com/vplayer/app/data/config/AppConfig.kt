@@ -12,8 +12,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * 构建时打包进 assets 的 config.json（由仓库根目录 config.json 复制而来）。
- * 运行时不联网拉取：内置源 / 解析 / 播放器默认值 / 公告 随版本固定，经 OTA 更新。
+ * config.json：构建时打包进 assets（离线兜底），v1.4.1 起运行时还会从仓库拉最新的（见 [RemoteConfigRepository]），
+ * 优先级：刚拉到的远程配置 → 上次成功的缓存 → 打包进 APK 的。
  */
 @Serializable
 data class AppConfig(
@@ -25,7 +25,14 @@ data class AppConfig(
     val updateUrl: String = "",
     /** v1.3：自有加速域名（Cloudflare Worker，如 https://gh.example.com），App 下载 update.json / 安装包时最先尝试；空 = 不用 */
     val mirror: String = "",
-)
+    /** v1.4.1：后台每次保存 +1（只增不减）。App 用它判断远程配置是不是更新的；旧配置没有这个字段时用 configVersion */
+    val revision: Long = 0,
+    /** v1.4.1：后台保存时间（ISO 8601，UTC），只用于显示 */
+    val updatedAt: String = "",
+) {
+    /** 用来比较新旧的版本号：有 revision 用 revision，否则用旧后台每次修改都 +1 的 configVersion */
+    val effectiveRevision: Long get() = if (revision > 0) revision else configVersion.toLong().coerceAtLeast(0)
+}
 
 @Serializable
 data class SourceCfg(

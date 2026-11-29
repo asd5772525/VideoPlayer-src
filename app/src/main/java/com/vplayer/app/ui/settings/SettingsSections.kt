@@ -18,6 +18,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vplayer.app.BuildConfig
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vplayer.app.data.config.ConfigSyncUi
+import com.vplayer.app.data.config.SyncResult
 import com.vplayer.app.data.net.DohMode
 import com.vplayer.app.data.prefs.AppSettings
 import com.vplayer.app.update.Mirrors
@@ -28,6 +31,29 @@ import com.vplayer.app.ui.components.container
 import com.vplayer.app.ui.theme.Accent
 import com.vplayer.app.util.CrashLog
 import kotlinx.coroutines.launch
+
+/** v1.4.1「立即同步配置」：管理员在后台保存后，App 运行时拉取最新 config.json，不用重新编译安装 */
+@Composable
+fun ConfigSyncGroup() {
+    val c = container()
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    val info by c.remoteConfig.info.collectAsStateWithLifecycle()
+    Group("配置同步") {
+        OptionRow(
+            "立即同步配置",
+            "管理员在后台「仅保存」后，手机约 1 分钟内自动同步（启动时 / 首页下拉刷新），不用更新 App\n" + ConfigSyncUi.line(info, System.currentTimeMillis()),
+            value = if (info.running) "同步中…" else "r${info.revision}",
+            onClick = {
+                if (!info.running) scope.launch {
+                    val r = c.remoteConfig.sync(force = true)
+                    // 更新了的话 MainActivity 会弹「配置已更新」，这里只提示其它结果
+                    if (r !is SyncResult.Updated) Toast.makeText(ctx, ConfigSyncUi.resultText(r), Toast.LENGTH_SHORT).show()
+                }
+            },
+        )
+    }
+}
 
 /** v1.3 网络（含大陆选项）：DNS 加速、自有加速域名、GitHub 加速前缀、更新地址 */
 @Composable
@@ -45,6 +71,7 @@ fun NetworkSection(s: AppSettings, onEdit: (title: String, value: String, hint: 
             }
         }
     }
+    ConfigSyncGroup()
     Group("在线更新（大陆网络）") {
         val baked = Mirrors.normDomain(c.config.mirror)
         OptionRow(
@@ -121,7 +148,9 @@ fun AboutSection() {
     val c = container()
     Group("关于") {
         OptionRow("版本", value = "v${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）")
-        OptionRow("内置配置", value = "版本 ${c.config.configVersion} · 内置源 ${c.sources.builtInSources.size} 个")
+        val cfg by c.remoteConfig.config.collectAsStateWithLifecycle()
+        OptionRow("当前配置", value = "r${cfg.effectiveRevision} · 源 ${c.sources.builtInSources.size} 个")
+        OptionRow("内置配置（离线兜底）", value = "r${c.bakedConfig.effectiveRevision} · 源 ${c.bakedConfig.sources.size} 个")
         OptionRow("说明", "本 App 不提供任何影视内容，所有内容来自你添加的苹果CMS 源；请遵守当地法律法规")
     }
 }

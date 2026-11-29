@@ -119,11 +119,11 @@ details.adv summary{cursor:pointer;color:var(--sub);font-size:13px}
 .presets label small{display:block;color:var(--sub);font-size:11px;margin-top:2px;line-height:1.4}
 .presets label:has(input:checked){border-color:var(--acc);background:#ff5c8a14}
 .presets input{accent-color:var(--acc)}
-/* v1.4 普通 / 高级 模式 */
-.mode{display:inline-flex;background:var(--card2);border-radius:9px;padding:2px}
-.mode button{background:none;border:0;color:var(--sub);font-size:12px;padding:4px 10px;border-radius:7px;cursor:pointer}
-.mode button.on{background:var(--acc);color:#fff}
-body.basic .adv-only{display:none!important}
+/* v1.4.1 折叠区：有非默认值时自动展开 */
+details.fold{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+details.fold>summary{cursor:pointer;color:var(--sub);font-size:13px}
+details.fold[open]>summary{margin-bottom:6px}
+.setmark{font-size:10px;color:#fff;background:var(--acc);border-radius:5px;padding:0 5px;margin-left:4px}
 .newtag{font-size:10px;color:#fff;background:var(--acc2);border-radius:5px;padding:0 5px;margin-left:4px}
 /* v1.4 编译进度 + 二维码 */
 .prog{height:6px;border-radius:3px;background:var(--card2);overflow:hidden;margin:8px 0}
@@ -146,13 +146,12 @@ body.basic .adv-only{display:none!important}
       <h1>影视 · 管理后台<small id="repoLabel">未连接仓库</small></h1>
       <button class="btn sm" onclick="reloadAll()" title="从 GitHub 重新读取配置">⟳<span class="lbl"> 刷新</span></button>
       <button class="btn sm" id="btnOffline" onclick="downloadOffline()" title="下载离线后台：把这个后台保存成一个本地 HTML 文件，打不开 GitHub Pages 时双击就能用">⬇<span class="lbl"> 下载离线后台</span></button>
-      <span class="mode" id="modeSw" title="普通：只显示源名称、地址和测试；高级：解析接口、内核、去广告、加速域名、通用解析"><button data-m="basic">普通</button><button data-m="adv">高级</button></span>
       <button class="btn sm" onclick="openSetup()" title="仓库、令牌、API 地址与管理密码">⚙ 连接</button>
     </div>
     <div id="netErr" class="res bad hidden" style="margin:0 0 8px"></div>
     <nav class="tabs" id="tabs">
       <button data-t="sources" class="on">播放源</button>
-      <button data-t="parses" class="adv-only">通用解析</button>
+      <button data-t="parses">通用解析</button>
       <button data-t="player">播放器设置</button>
       <button data-t="notice">公告</button>
       <button data-t="release">版本与发布</button>
@@ -166,8 +165,9 @@ body.basic .adv-only{display:none!important}
   <!-- 播放源 -->
   <section id="t-sources" class="hidden">
     <div class="hint">💡 <b>播放源</b>就是苹果CMS（v10）的采集接口地址，例如 <code>https://your-api.example/api.php/provide/vod</code>。
-      这里添加的源会在下次发布时<b>内置到 App 里</b>。拖动卡片（或点 ↑↓）调整顺序，排在前面、带「默认」标记的源会作为 App 首页的默认源。<br>
-      如果某个源的播放地址不是 m3u8 / mp4 直链，可以在添加或「编辑」这个源时，顺手填上它的<b>解析接口（可选）</b>，大多数源都不需要。</div>
+      改完点底部「仅保存」，<b>手机约 1 分钟内自动同步，不用编译</b>（下次「编译发布」时也会内置进 App，作为离线兜底）。拖动卡片（或点 ↑↓）调整顺序，带「默认」标记的源是用户还没测速时的首页默认源。<br>
+      如果某个源的播放地址不是 m3u8 / mp4 直链，可以在添加或「编辑」这个源时，顺手填上它的<b>解析接口（可选）</b>，大多数源都不需要。<br>
+      测速用「⚡ 一键测速」（在 GitHub 服务器上测，不受浏览器跨域限制）；App 里也有「播放源测速」，按用户自己的网络选最快的源。</div>
     <div class="row">
       <button class="btn pri big" onclick="openAdd('sources')">＋ 添加播放源</button>
       <button class="btn" onclick="openBulk('sources')">📋 批量添加</button>
@@ -175,13 +175,11 @@ body.basic .adv-only{display:none!important}
       <button class="btn" onclick="runSpeedTest()" title="在 GitHub 服务器上测试所有源，不受浏览器跨域限制">⚡ 一键测速</button>
     </div>
     <div class="row" style="margin-top:8px">
-      <button class="btn sm" onclick="browserTestAll()" title="在这个浏览器里测所有源（受跨域限制，测不了的会标「未验证」）">🌐 浏览器测速</button>
       <button class="btn sm" onclick="sortBySpeed()" title="按测速结果排序：快的在前，失败的在最后">⇅ 按速度排序</button>
       <button class="btn sm danger" onclick="cleanDead()" title="把测速失败的源移到「已移除」（可以恢复）">🧹 一键清理失效源</button>
-      <label class="meta" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="autoSort" onchange="LS.set('autoSort',this.checked?'1':'0')"> 测完自动按速度排序</label>
     </div>
-    <div id="speedBanner" class="banner hidden"><span>✅ <b>测速结果已保存</b>（排序 / 自动移除已写进仓库）。测速不会编译，点「编译发布」后 App 才会更新。</span><span class="sp"></span>
-      <button class="btn sm pri" onclick="save(true)">🚀 编译发布</button><button class="btn sm ghost" onclick="hideSpeedBanner()">知道了</button></div>
+    <div id="speedBanner" class="banner hidden"><span>✅ <b>测速结果已保存</b>（排序 / 自动移除已写进仓库）。测速不会编译，手机约 1 分钟内自动同步新的顺序。</span><span class="sp"></span>
+      <button class="btn sm ghost" onclick="hideSpeedBanner()">知道了</button></div>
     <div class="sec"><h2>播放源列表 <span class="tag" id="srcCount">0</span></h2><span class="meta" id="statusTime"></span></div>
     <div id="srcList"></div>
     <div id="srcRemovedWrap" class="hidden">
@@ -215,7 +213,7 @@ body.basic .adv-only{display:none!important}
 
   <!-- 播放器 -->
   <section id="t-player" class="hidden">
-    <div class="hint">💡 这些是 App 的<b>默认设置</b>。用户在 App 里自己改过的设置会保留，不会被覆盖。<br>
+    <div class="hint">💡 这些是 App 的<b>默认设置</b>（「仅保存」后约 1 分钟同步到手机）。用户在 App 里自己改过的设置会保留，不会被覆盖。<br>
       <b>播放内核</b>：「自动」= 先用 ExoPlayer（起播快、去广告最完整），遇到它不支持的格式自动换 IJK（FFmpeg，格式最全）。每个播放源也可以在「编辑」里单独指定首选内核。</div>
     <div class="card" id="playerForm"></div>
   </section>
@@ -234,15 +232,16 @@ body.basic .adv-only{display:none!important}
 
   <!-- 版本与发布 -->
   <section id="t-release" class="hidden">
-    <div class="hint">💡 <b>发布流程</b>：改好配置 → 点底部「保存并编译发布」→ GitHub 自动编译 APK（约 5~10 分钟）→ 自动创建 Release 并更新 update.json → 已安装的 App 下次检查时弹出更新。<br>
-      <b>只有点「编译发布」才会编译。</b>「仅保存」和「一键测速」都只把结果存进仓库，不会编译、不会推送更新。</div>
-    <div class="card adv-only" id="mirrorCard">
-      <div class="sec" style="margin-top:0"><h2>大陆网络加速</h2></div>
-      <div class="meta">填了自有加速域名（见 README「用自己的域名加速」部署 Cloudflare Worker）后，下次「编译发布」会打包进 App：
-        App 下载 update.json 和安装包时<b>最先</b>走这个域名，再走 jsDelivr、GitHub。不填也能用（jsDelivr / GitHub 兜底）。</div>
+    <div class="hint">💡 <b>改配置不用编译</b>：播放源、解析接口、播放器默认值、公告、加速域名，点底部「<b>仅保存</b>」就行——App 启动 / 下拉刷新时自动同步，手机约 1 分钟内生效（还没装上新版的旧 App 除外）。<br>
+      <b>「编译发布」只在需要更新 App 本身时用</b>（新版本的功能 / 修复、改图标等）：GitHub 编译 APK（约 5~10 分钟）→ 创建 Release 并更新 update.json → 已安装的 App 弹出更新。编译时也会把当前配置打包进 App，作为离线兜底。<br>
+      「一键测速」只把结果存进仓库，不会编译。</div>
+    <div class="card" id="mirrorCard">
+      <details class="fold" id="mirrorBox" style="margin-top:0"><summary>大陆网络加速：自有加速域名 <span class="opt-tag">可选</span><span class="setmark hidden" id="mirrorMark">已设置</span></summary>
+      <div class="meta">填了自有加速域名（见 README「用自己的域名加速」部署 Cloudflare Worker）并「仅保存」后，App 同步配置、下载 update.json 和安装包时<b>最先</b>走这个域名，再走 jsDelivr、GitHub。不填也能用（jsDelivr / GitHub 兜底）。</div>
       <label class="f">自有加速域名（写进 config.json 的 mirror，可留空）</label>
       <div class="row"><input type="url" id="mirrorInput" placeholder="https://gh.example.com" style="flex:1"><button class="btn" onclick="testMirror($('#mirrorInput').value)">测试加速域名</button></div>
       <div id="mirrorRes"></div>
+      </details>
     </div>
     <div class="card hidden" id="buildCard">
       <div class="sec" style="margin-top:0"><h2>编译进度</h2><span class="meta" id="buildElapsed"></span></div>
@@ -279,8 +278,8 @@ body.basic .adv-only{display:none!important}
   <div class="wrap">
     <div class="msg" id="dirtyMsg">配置已是最新</div>
     <button class="btn" id="btnPreview" onclick="openDiff()" disabled>预览修改</button>
-    <button class="btn" id="btnSave" onclick="save(false)" disabled title="只保存到仓库，不发布新版本">仅保存</button>
-    <button class="btn pri" id="btnPublish" onclick="save(true)" disabled>保存并编译发布</button>
+    <button class="btn" id="btnSave" onclick="save(false)" disabled title="保存到仓库，手机约 1 分钟内自动同步（不编译）">仅保存</button>
+    <button class="btn pri" id="btnPublish" onclick="save(true)" disabled title="需要更新 App 本身时才用：编译新的 APK 并推送更新">保存并编译发布</button>
   </div>
 </div>
 
@@ -480,10 +479,31 @@ function finalCfg() {
   if (!c.mirror) delete c.mirror;   // 不填就不写，config.json 保持干净（旧版 App 也忽略这个字段）
   return c;
 }
+/* v1.4.1：每次保存把 revision +1、写 updatedAt（App 运行时同步靠它判断新旧）。内容没变就保留原来的值（纯函数） */
+function stampRevision(oldBody, c, nowIso) {
+  const strip = o => { const x = { ...o }; delete x.configVersion; delete x.revision; delete x.updatedAt; return x };
+  if (!oldBody) { c.revision = 1; c.updatedAt = nowIso; return c }
+  if (JSON.stringify(strip(oldBody)) !== JSON.stringify(strip(c))) {
+    c.revision = Math.max(parseInt(oldBody.revision) || 0, parseInt(oldBody.configVersion) || 0) + 1; c.updatedAt = nowIso;
+  } else {
+    if (oldBody.revision) c.revision = oldBody.revision; else delete c.revision;
+    if (oldBody.updatedAt) c.updatedAt = oldBody.updatedAt; else delete c.updatedAt;
+  }
+  return c;
+}
+/** jsDelivr 缓存刷新地址（后台保存 config.json 后请求一次，手机走 jsDelivr 路线也能很快拿到新配置） */
+function purgeUrl(owner, repo, branch, path) { return `https://purge.jsdelivr.net/gh/${owner}/${repo}@${branch}/${path}` }
+async function purgeConfig() {
+  // no-cors：只需要把请求发出去，不读结果；失败不影响保存
+  try { await fetch(purgeUrl(conf.owner, conf.repo, conf.branch, 'config.json'), { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }) } catch (e) { /* 忽略 */ }
+}
+/* 修改时间：页面加载时定一次（对比「有没有修改」时保持不变），真正保存前才换成当前时间 */
+let stampNow = new Date().toISOString();
 function newCfgText() {
   const c = finalCfg();
   const oldBody = cfgOrig ? JSON.parse(cfgOrig) : null;
-  if (oldBody) { const a = { ...oldBody, configVersion: 0 }, b = { ...c, configVersion: 0 }; if (pretty(a) !== pretty(b)) c.configVersion = (oldBody.configVersion || 0) + 1; else c.configVersion = oldBody.configVersion || 1 }
+  if (oldBody) { const a = { ...oldBody, configVersion: 0, revision: 0, updatedAt: '' }, b = { ...c, configVersion: 0, revision: 0, updatedAt: '' }; if (pretty(a) !== pretty(b)) c.configVersion = (oldBody.configVersion || 0) + 1; else c.configVersion = oldBody.configVersion || 1 }
+  stampRevision(oldBody, c, stampNow);
   return pretty(c);
 }
 function isDirty() { return newCfgText() !== cfgBase || pretty(removed) !== removedOrig }
@@ -537,6 +557,8 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => switchT
 function isMirror(u) { return /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?\/?$/.test(String(u || '').trim()) }
 function renderMirror() {
   const el = $('#mirrorInput'); el.value = cfg.mirror || '';
+  // v1.4.1：有值时自动展开
+  $('#mirrorBox').open = !!cfg.mirror; $('#mirrorMark').classList.toggle('hidden', !cfg.mirror);
   el.oninput = () => { cfg.mirror = el.value.trim(); $('#mirrorRes').innerHTML = cfg.mirror && !isMirror(cfg.mirror) ? '<div class="res bad">格式：https://域名（不要带路径）</div>' : ''; refreshBar() };
 }
 /* 「测试加速域名」：分别检查 update.json / 网页后台（text/html）/ API 转发，全部由你的 Worker 返回。
@@ -577,16 +599,10 @@ async function testMirror(u) {
 }
 function renderAll() { renderList('sources'); renderList('parses'); renderPlayer(); renderNotice(); renderMirror(); refreshBar(); if (document.querySelector('main section:not(.hidden)') == null) switchTab('sources') }
 
-function statusOf(kind, url) {
-  // v1.4：浏览器测速结果（本次打开页面后测的）比仓库里的 status.json 新时优先显示
-  const b = (browserStatus[kind] || {})[url], g = (status[kind] || {})[url];
-  if (b && (!g || b.lastCheck >= (g.lastCheck || 0))) return b;
-  return g;
-}
+function statusOf(kind, url) { return (status[kind] || {})[url] }
 function statusHtml(kind, url) {
   const st = statusOf(kind, url);
   if (!st) return { dot: '', text: '尚未测速（点「一键测速」）' };
-  if (st.unverified) return { dot: '', text: `<span class="tag warn">未验证</span> · 浏览器测不了（多半是跨域限制），点「⚡ 一键测速」由 GitHub 服务器测` };
   const lat = st.ok ? `<span class="tag ${st.latency < 800 ? 'ok' : 'warn'}">${st.latency}ms</span>` : `<span class="tag bad">失败</span>`;
   const fail = st.failCount ? ` · <span style="color:var(--bad)">连续失败 ${st.failCount} 次</span>` : '';
   return { dot: st.ok ? 'ok' : 'bad', text: `${lat} · 上次检测 ${ago(st.lastCheck)}${fail}${st.error && !st.ok ? ' · ' + esc(st.error) : ''}` };
@@ -616,12 +632,11 @@ function renderList(kind) {
         <label class="sw" title="${it.enabled ? '已启用' : '已停用'}"><input type="checkbox" ${it.enabled ? 'checked' : ''} onchange="toggleEnabled('${kind}',${i},this.checked)"><span></span></label></div>
       <div class="url">${esc(it[field])}</div>
       <div class="meta">${st.text}</div>
-      ${advMode() ? (isSrc ? sourceChips(it) : parseChips(it)) : ''}
+      ${isSrc ? sourceChips(it) : parseChips(it)}
       <div class="acts">
         <button class="btn sm" onclick="move('${kind}',${i},-1)" ${neighbor(kind, i, -1) < 0 ? 'disabled' : ''}>↑</button>
         <button class="btn sm" onclick="move('${kind}',${i},1)" ${neighbor(kind, i, 1) < 0 ? 'disabled' : ''}>↓</button>
         ${isSrc && !it.default ? `<button class="btn sm" onclick="setDefault(${i})">设为默认</button>` : ''}
-        <button class="btn sm" onclick="testOne('${kind}',${i},this)">测试</button>
         <button class="btn sm" onclick="startEdit('${kind}',${i})">编辑</button>
         <button class="btn sm danger" onclick="del('${kind}',${i})">删除</button>
       </div><div class="tres"></div></div>`;
@@ -689,12 +704,13 @@ function addLineRow() { $('#e_lines').insertAdjacentHTML('beforeend', lineRow(''
 function parseRow(p, lines) {
   p = p || { key: '', name: '', url: '', type: 'json', headers: {}, timeout: 0, jsonPath: '' };
   const h = p.headers || {}, adv = h.Referer || h['User-Agent'] || p.timeout || p.jsonPath || (lines && lines.length);
+  // v1.4.1：高级项默认收起（有值时在标题上标「已设置」）
   return `<div class="prow" data-key="${esc(p.key)}">
     <div class="row"><input type="url" class="pr_url" value="${esc(p.url)}" placeholder="解析地址前缀，如 https://your-parse.example/?url=">
       <select class="pr_type" title="类型"><option value="json" ${p.type !== 'webview' ? 'selected' : ''}>JSON</option><option value="webview" ${p.type === 'webview' ? 'selected' : ''}>网页嗅探</option></select>
       <button class="btn sm ghost" onclick="this.closest('.prow').remove()" title="删除这个解析">✕</button></div>
     <div class="pr2"><input type="text" class="pr_name" value="${esc(p.name)}" placeholder="名称（可留空，自动用域名）"></div>
-    <details class="adv" ${adv ? 'open' : ''}><summary>高级（可不填）：请求头 / 超时 / 返回字段 / 只用于某些线路</summary>
+    <details class="adv pr_adv"><summary>高级（可不填）：请求头 / 超时 / 返回字段 / 只用于某些线路${adv ? '<span class="setmark">已设置</span>' : ''}</summary>
       <div class="pr2"><input type="text" class="pr_ref" value="${esc(h.Referer || '')}" placeholder="Referer（可选）"><input type="text" class="pr_ua" value="${esc(h['User-Agent'] || '')}" placeholder="User-Agent（可选）"></div>
       <div class="pr2"><input type="number" class="pr_to" min="0" max="60" value="${p.timeout || ''}" placeholder="超时秒数（可选）" title="超时秒数，空 = 默认"><input type="text" class="pr_jp" value="${esc(p.jsonPath || '')}" placeholder="JSON 字段，如 data.url（可选）"></div>
       <div class="pr2"><input type="text" class="pr_lines" value="${esc((lines || []).join(', '))}" placeholder="只用于这些线路（可选，逗号分隔，如 m3u8）"></div>
@@ -749,7 +765,7 @@ function kernelSelect(id, v) { return `<select id="${id}">${KERNELS.map(([k, l])
 function editCard(kind, it, i) {
   const isSrc = kind === 'sources', field = isSrc ? 'api' : 'url';
   let extra = '';
-  if (isSrc && advMode()) {
+  if (isSrc) {
     const a = it.adFilter || normAd({});
     const own = new Set(ownedOf(it).map(p => p.key));
     const gParses = it.parses.filter(k => !own.has(k));
@@ -762,10 +778,10 @@ function editCard(kind, it, i) {
       <div id="e_lines">${Object.entries(gLines).map(([n, ks]) => lineRow(n, ks)).join('')}</div>
       <button class="btn sm" style="margin-top:8px" onclick="addLineRow()">＋ 添加线路规则</button>
     </details>
-    <div class="box2"><label class="f">首选播放内核 <span class="opt-tag">可选</span></label>
+    <details class="fold" id="e_kbox" ${it.kernel ? 'open' : ''}><summary>首选播放内核 <span class="opt-tag">可选</span>${it.kernel ? `<span class="setmark">${esc(KERNEL_NAME[it.kernel] || it.kernel)}</span>` : ''}</summary>
       ${kernelSelect('e_kernel', it.kernel)}
-      <div class="meta">只在 App 里选「自动」内核时生效。这个源的视频 ExoPlayer 经常播不了（比如特殊编码）时，可以指定 IJK。</div></div>
-    <div class="box2">
+      <div class="meta">只在 App 里选「自动」内核时生效。这个源的视频 ExoPlayer 经常播不了（比如特殊编码）时，可以指定 IJK。</div></details>
+    <details class="fold" id="e_adfold" ${adIsDefault(it.adFilter) ? '' : 'open'}><summary>去除插播广告 <span class="opt-tag">可选</span>${adIsDefault(it.adFilter) ? '' : '<span class="setmark">已设置</span>'}</summary>
       <div class="opt"><div class="l">去除插播广告<small>App 会自动识别 M3U8 中间插的短广告（最多去掉 20%）。关闭 = 这个源完全不过滤。</small></div>
         <label class="sw"><input type="checkbox" id="e_ad" ${a.enabled ? 'checked' : ''} onchange="$('#e_adbox').classList.toggle('hidden',!this.checked)"><span></span></label></div>
       <div id="e_adbox" class="${a.enabled ? '' : 'hidden'}">
@@ -775,7 +791,7 @@ function editCard(kind, it, i) {
           <label class="f">正则表达式（可选，匹配分片地址）</label><input type="text" id="e_adre" value="${esc(a.regex)}" placeholder="例如 /adv?/\\d+\\.ts">
           <label class="f">单段广告最长秒数（超过的不算广告，默认 30）</label><input type="number" id="e_admax" min="5" max="300" value="${a.discontinuityMax}">
         </details>
-      </div></div>`;
+      </div></details>`;
   } else if (!isSrc) {
     const h = it.headers || {};
     extra = `<details class="adv" ${h.Referer || h['User-Agent'] || it.timeout || it.jsonPath ? 'open' : ''}><summary>高级设置（请求头 / 超时 / 返回字段）</summary>
@@ -808,10 +824,6 @@ function saveEdit(kind, i) {
   if (!isUrl(url)) { $('#e_err').textContent = '请填写以 http:// 或 https:// 开头的完整地址'; return }
   if (cfg[kind].some((x, j) => j !== i && x[field] === url)) { $('#e_err').textContent = '这个地址已经存在了'; return }
   const patch = { name: name || hostOf(url), [field]: url, type: $('#e_type').value };
-  if (isSrc && !$('#e_adkw')) {
-    // v1.4 普通模式：只改名称 / 地址 / 类型，解析 / 内核 / 去广告保持原样
-    Object.assign(cfg[kind][i], patch); editing = null; renderList(kind); renderList('parses'); refreshBar(); return;
-  }
   if (isSrc) {
     const checked = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(x => x.value);
     const pr = readParseRows($('#e_err').closest('.card'));
@@ -912,35 +924,6 @@ function bindDrag(box, kind) {
   });
 }
 
-/* ================= 测试（浏览器内，受跨域限制） ================= */
-async function browserTest(kind, url) {
-  if (kind === 'parses') return { cls: 'info', msg: 'ℹ️ 解析接口无法在浏览器中可靠测试，请点「一键测速」在 GitHub 上测试。' };
-  if (location.protocol === 'https:' && url.startsWith('http:'))
-    return { cls: 'warn', msg: '⚠️ 这是 http 地址，浏览器出于安全限制无法从本页面直接测试（不代表源不可用）。保存后点「⚡ 一键测速」由 GitHub 服务器测试。' };
-  const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 10000);
-  const t0 = performance.now();
-  try {
-    const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'ac=list', { signal: ctrl.signal });
-    const text = (await r.text()).replace(/^\uFEFF/, '').trim(); const ms = Math.round(performance.now() - t0);
-    if (!r.ok) return { cls: 'bad', msg: `❌ 失败：服务器返回 HTTP ${r.status}` };
-    let cats = 0, total = 0, fmt = 'JSON';
-    if (text.startsWith('<')) { fmt = 'XML'; const d = new DOMParser().parseFromString(text, 'text/xml'); cats = d.querySelectorAll('ty').length; total = +(d.querySelector('list')?.getAttribute('recordcount') || 0) }
-    else { const j = JSON.parse(text); cats = (j.class || []).length; total = +(j.total || 0) }
-    if (!cats && !total) return { cls: 'bad', msg: '❌ 失败：能访问，但没有读到分类或影片，地址可能不对（应以 /api.php/provide/vod 结尾）' };
-    return { cls: 'ok', msg: `✅ 成功：${fmt} 格式，${cats} 个分类${total ? '，共 ' + total + ' 部影片' : ''}，耗时 ${ms}ms`, type: fmt.toLowerCase() };
-  } catch (e) {
-    if (e.name === 'AbortError') return { cls: 'bad', msg: '❌ 失败：10 秒内没有响应' };
-    if (e instanceof SyntaxError) return { cls: 'bad', msg: '❌ 失败：返回的内容不是有效的 JSON / XML' };
-    return { cls: 'warn', msg: '⚠️ 浏览器无法直接访问（多半是跨域限制 CORS，不代表源不可用）。保存后点「⚡ 一键测速」由 GitHub 服务器测试。' };
-  } finally { clearTimeout(timer) }
-}
-async function testOne(kind, i, btn) {
-  const it = cfg[kind][i], out = btn.closest('.card').querySelector('.tres');
-  out.innerHTML = '<div class="res info">测试中…</div>';
-  const r = await browserTest(kind, it.api || it.url);
-  out.innerHTML = `<div class="res ${r.cls}">${r.msg}</div>`;
-}
-
 /* ================= 添加 / 批量添加 ================= */
 function modal(html, sticky) {
   const root = $('#modalRoot');
@@ -950,40 +933,24 @@ function modal(html, sticky) {
 function closeModal() { $('#modalRoot').innerHTML = '' }
 
 function openAdd(kind) {
-  const isSrc = kind === 'sources';
-  if (isSrc) return openAddSource();
-  modal(`<h3>${isSrc ? '添加播放源' : '添加解析接口'}</h3>
-    <div class="meta">${isSrc ? '只需要填地址，名称可以留空（自动用域名）。JSON / XML 格式会自动识别。' : '填写解析地址前缀，播放地址会拼接在它后面。'}</div>
-    <label class="f">名称（可留空）</label><input type="text" id="a_name" placeholder="${isSrc ? '例如：资源站A' : '例如：解析1'}">
-    <label class="f">${isSrc ? '接口地址' : '解析地址前缀'}</label>
-    <input type="url" id="a_url" placeholder="${isSrc ? 'https://your-api.example/api.php/provide/vod' : 'https://your-parse.example/?url='}">
+  if (kind === 'sources') return openAddSource();
+  modal(`<h3>添加通用解析</h3>
+    <div class="meta">填写解析地址前缀，播放地址会拼接在它后面。</div>
+    <label class="f">名称（可留空）</label><input type="text" id="a_name" placeholder="例如：解析1">
+    <label class="f">解析地址前缀</label>
+    <input type="url" id="a_url" placeholder="https://your-parse.example/?url=">
     <div class="err" id="a_err"></div>
-    ${isSrc ? '<div class="meta" id="a_type"></div>' : `<label class="f">类型</label><select id="a_ptype"><option value="json">JSON（接口返回 url 字段）</option><option value="webview">网页嗅探（接口返回网页）</option></select>`}
-    <div id="a_res"></div>
-    ${isSrc ? `<details class="adv" id="a_pbox"><summary>这个源需要解析接口吗？<span class="opt-tag">可选</span>（大多数不需要，点开添加）</summary>${parseRowsBox(null)}</details>` : ''}
-    <div class="foot">${isSrc ? '<button class="btn" id="a_test">测试</button>' : ''}<span class="sp"></span>
-      <button class="btn ghost" onclick="closeModal()">取消</button><button class="btn pri" id="a_ok">添加</button></div>`);
+    <label class="f">类型</label><select id="a_ptype"><option value="json">JSON（接口返回 url 字段）</option><option value="webview">网页嗅探（接口返回网页）</option></select>
+    <div class="foot"><span class="sp"></span><button class="btn ghost" onclick="closeModal()">取消</button><button class="btn pri" id="a_ok">添加</button></div>`);
   const u = $('#a_url'); u.focus();
   $('#modalRoot .mbox').addEventListener('input', () => { $('#a_err').textContent = '' });
-  u.oninput = () => { $('#a_err').textContent = ''; if (isSrc) $('#a_type').textContent = u.value ? '识别为：' + (detectType(u.value) === 'xml' ? 'XML 格式' : 'JSON 格式') : '' };
-  if (isSrc) $('#a_test').onclick = async () => {
-    const url = u.value.trim(); if (!isUrl(url)) { $('#a_err').textContent = '请先填写完整地址'; return }
-    $('#a_res').innerHTML = '<div class="res info">测试中…</div>';
-    const r = await browserTest(kind, url); $('#a_res').innerHTML = `<div class="res ${r.cls}">${r.msg}</div>`;
-  };
   $('#a_ok').onclick = () => {
-    const url = u.value.trim(), name = $('#a_name').value.trim(), field = isSrc ? 'api' : 'url';
+    const url = u.value.trim(), name = $('#a_name').value.trim();
     if (!isUrl(url)) { $('#a_err').textContent = '请填写以 http:// 或 https:// 开头的完整地址'; return }
-    if (cfg[kind].some(x => x[field] === url && (isSrc || isGlobal(x)))) { $('#a_err').textContent = '这个地址已经添加过了'; return }
-    const pr = isSrc ? readParseRows($('#a_pbox')) : { rows: [] };
-    if (pr.err) { $('#a_err').textContent = pr.err; $('#a_pbox').open = true; return }
-    if (isSrc) {
-      const src = { key: uid('s'), name: name || hostOf(url), api: cleanApi(url), type: detectType(url), enabled: true, order: 0, default: cfg.sources.length === 0, parses: [], lineParses: {}, adFilter: null, kernel: '' };
-      cfg.sources.push(src);
-      const { own, lineMap } = applyOwnedParses(src, pr.rows); src.parses = own; src.lineParses = lineMap;
-    } else cfg.parses.push({ key: uid('p'), name: name || hostOf(url), url, type: $('#a_ptype').value, enabled: true, order: 0, headers: {}, timeout: 0, jsonPath: '', owner: '' });
+    if (cfg.parses.some(x => x.url === url && isGlobal(x))) { $('#a_err').textContent = '这个地址已经添加过了'; return }
+    cfg.parses.push({ key: uid('p'), name: name || hostOf(url), url, type: $('#a_ptype').value, enabled: true, order: 0, headers: {}, timeout: 0, jsonPath: '', owner: '' });
     closeModal(); renderList('sources'); renderList('parses'); refreshBar();
-    toast(isSrc && pr.rows.length ? `已添加（含 ${pr.rows.length} 个解析接口），记得点底部「保存并编译发布」` : '已添加，记得点底部「保存并编译发布」');
+    toast('已添加，记得点底部「仅保存」');
   };
 }
 
@@ -1159,15 +1126,13 @@ function diffHtml() {
   return h || '<div class="empty">没有修改</div>';
 }
 function openDiff() {
-  modal(`<h3>预览修改</h3><div class="meta">确认无误后点「保存并编译发布」。</div>${diffHtml()}
+  modal(`<h3>预览修改</h3><div class="meta">确认无误后点「仅保存」：手机约 1 分钟内自动同步（无需编译）。只有需要更新 App 本身时才点「保存并编译发布」。</div>${diffHtml()}
     <div class="foot"><button class="btn ghost" onclick="closeModal()">关闭</button><button class="btn" onclick="closeModal();save(false)">仅保存</button><button class="btn pri" onclick="closeModal();save(true)">保存并编译发布</button></div>`);
 }
 
 let saving = false;
 async function save(publish) {
   if (saving) return;
-  // 普通模式看不到解析绑定：指向已删除解析的失效绑定（多半是手改 config.json 留下的）直接清掉，不拿看不见的问题拦住保存；有效的隐藏绑定保留
-  if (!advMode() && danglingBindings().length) { danglingBindings().forEach(({ keys }) => keys.forEach(unbind)); renderAll() }
   const errs = validate();
   if (errs.length) {
     const fix = danglingBindings().length ? '<button class="btn" onclick="cleanDangling()">🧹 一键清理失效绑定</button>' : '';
@@ -1179,10 +1144,14 @@ async function save(publish) {
   saving = true; $('#btnPublish').disabled = $('#btnSave').disabled = true;
   try {
     const skip = ' [skip ci]'; // 由下方 API 触发编译，避免 push 再触发一次
+    let cfgWritten = false;
     if (newCfgText() !== cfgBase) {
+      stampNow = new Date().toISOString();
       const text = newCfgText();
-      cfgSha = await putFile('config.json', text, cfgSha, `后台更新配置 v${JSON.parse(text).configVersion}${skip}`);
-      cfgOrig = text; cfg = normalize(JSON.parse(text)); cfgBase = newCfgText();
+      cfgSha = await putFile('config.json', text, cfgSha, `后台更新配置 r${JSON.parse(text).revision}${skip}`);
+      cfgOrig = text; cfg = normalize(JSON.parse(text)); cfgBase = newCfgText(); cfgWritten = true;
+      // v1.4.1：刷新 jsDelivr 缓存（不等结果）
+      purgeConfig();
     }
     if (pretty(removed) !== removedOrig) {
       const t = pretty(removed);
@@ -1192,7 +1161,7 @@ async function save(publish) {
       await dispatch('build.yml', { release: 'true', changelog: $('#relLog').value.split('\n').map(s => s.trim()).filter(Boolean).join('|'), force: $('#relForce').checked ? 'true' : 'false' });
       hideSpeedBanner();
       expectRun('build.yml'); trackBuild(Date.now()); toast('✅ 已保存，并已开始编译发布（约 5~10 分钟）', 4000); switchTab('release');
-    } else toast('✅ 已保存到仓库（不会编译；点「编译发布」后 App 才会更新）', 3600);
+    } else toast(cfgWritten ? '✅ 已保存，手机约 1 分钟内自动同步（无需编译）' : '✅ 已保存', 4000);
   } catch (e) {
     if (e.status === 409 || e.status === 422) toast('❌ 保存冲突：仓库里的配置已被其他地方修改，请点「刷新」后重试', 5000);
     else if (e.status === 403 || e.status === 404) toast('❌ 没有权限：请确认令牌有本仓库的 Contents 读写和 Actions 读写权限', 5000);
@@ -1210,7 +1179,7 @@ async function runSpeedTest() {
     await save(false);
     if (isDirty()) return; // 保存失败
   }
-  if (!confirm('在 GitHub 服务器上测试所有播放源和解析接口？\n约需 1~2 分钟。测速只会保存结果（按速度排序、连续 3 次失败的自动移除），不会编译。\n测完后点「编译发布」，App 才会用上新的顺序。')) return;
+  if (!confirm('在 GitHub 服务器上测试所有播放源和解析接口？\n约需 1~2 分钟。测速只会保存结果（按速度排序、连续 3 次失败的自动移除），不会编译。\n测完后手机约 1 分钟内自动同步新的顺序。')) return;
   // rebuild=false：测速只保存，不触发编译（编译只由「编译发布」按钮触发）
   try { await dispatch('source-check.yml', { rebuild: 'false' }); expectRun('source-check.yml'); toast('⚡ 已开始测速（约 1~2 分钟），完成后会自动刷新结果', 4000); switchTab('release') }
   catch (e) { toast('❌ 触发失败：' + esc(e.message) + '（令牌需要 Actions 读写权限）', 5000) }
@@ -1239,7 +1208,7 @@ async function loadRuns() {
     if (seenCheckRunning && !checkRunning) {
       // 测速刚结束：配置可能被自动排序 / 移除，没有未保存修改时自动重新读取
       showSpeedBanner();
-      if (cfg && !isDirty()) { toast('⚡ 测速完成，结果已保存。点「编译发布」后 App 才会更新', 5000); reloadAll() }
+      if (cfg && !isDirty()) { toast('⚡ 测速完成，结果已保存。手机约 1 分钟内自动同步新的顺序', 5000); purgeConfig(); reloadAll() }
       else toast('⚡ 测速完成。你有未保存的修改，保存前请先点「⟳ 刷新」获取最新测速结果', 5000);
     }
     seenCheckRunning = checkRunning;
@@ -1374,20 +1343,7 @@ async function checkLiveUpdate() {
   } finally { btn.disabled = false }
 }
 
-/* ================= v1.4 普通 / 高级 模式 ================= */
-const advMode = () => LS.get('mode') === 'adv';
-function applyMode() {
-  const adv = advMode();
-  document.body.classList.toggle('basic', !adv);
-  document.querySelectorAll('#modeSw button').forEach(b => b.classList.toggle('on', (b.dataset.m === 'adv') === adv));
-  const cur = document.querySelector('#tabs button.on');
-  if (!adv && cur && cur.dataset.t === 'parses') switchTab('sources');
-  if (cfg) { editing = null; renderList('sources'); renderList('parses') }
-}
-document.querySelectorAll('#modeSw button').forEach(b => b.onclick = () => { LS.set('mode', b.dataset.m); applyMode() });
-
-/* ================= v1.4 添加播放源：自动识别 JSON / XML、自动命名、自动测速 ================= */
-const browserStatus = { sources: {}, parses: {} };
+/* ================= v1.4.1 添加播放源：按地址识别 JSON / XML、自动命名（不在浏览器里测速，不拦着添加） ================= */
 /** 从域名起个名字：api.ffzyapi.com → ffzyapi；IP 原样 */
 function autoName(u) {
   const host = hostOf(u).replace(/:\d+$/, '').toLowerCase();
@@ -1407,157 +1363,70 @@ function apiVariants(u) {
   const jsonPath = path.replace(/\/at\/(xml|json)$/i, '');
   return { json: jsonPath + query, xml: jsonPath + '/at/xml' + query, preferXml: /\/at\/xml$/i.test(path) };
 }
-/** 解析 ac=list 的返回：{fmt, cats, total}（XML 不用 DOMParser，Node 测试里也能跑） */
-function parseProbe(text) {
-  text = String(text || '').replace(/^\uFEFF/, '').trim();
-  if (text.startsWith('<')) {
-    const cats = (text.match(/<ty\b/g) || []).length;
-    const m = text.match(/<list\b[^>]*recordcount="(\d+)"/);
-    return { fmt: 'xml', cats, total: m ? +m[1] : (text.match(/<video\b/g) || []).length };
-  }
-  const j = JSON.parse(text);
-  return { fmt: 'json', cats: (j.class || []).length, total: +(j.total || (j.list || []).length || 0) };
-}
-/** 测一个地址：{ok, latency, cats, total} / {ok:false, reason} / {unverified:true}（跨域 / http 页面限制，浏览器测不了） */
-async function probeOne(url, ms = 8000) {
-  if (location.protocol === 'https:' && url.startsWith('http:')) return { unverified: true, reason: 'http 地址浏览器不能从 https 页面测' };
-  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), ms), t0 = performance.now();
-  try {
-    const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'ac=list', { signal: ctrl.signal, credentials: 'omit' });
-    const body = await r.text(), latency = Math.round(performance.now() - t0);
-    if (!r.ok) return { ok: false, reason: 'HTTP ' + r.status };
-    let p; try { p = parseProbe(body) } catch (e) { return { ok: false, reason: '返回的不是有效的 JSON / XML' } }
-    if (!p.cats && !p.total) return { ok: false, reason: '能访问，但没有分类或影片' };
-    return { ok: true, latency, ...p };
-  } catch (e) {
-    if (e.name === 'AbortError') return { ok: false, reason: (ms / 1000) + ' 秒内没有响应' };
-    return { unverified: true, reason: '跨域限制（CORS）或网络错误' };
-  } finally { clearTimeout(timer) }
-}
-/** 自动识别：JSON 和 XML 两种格式同时试 ac=list，能用的那个胜出（都能用时按地址本来的格式，默认 JSON） */
-async function detectSource(u) {
+/** 按地址识别格式和名字（纯函数）：…/at/xml → XML，其它 JSON；名字用域名 */
+function detectFromUrl(u) {
   const v = apiVariants(u);
-  const [j, x] = await Promise.all([probeOne(v.json), probeOne(v.xml)]);
-  const pick = (a, b) => a.ok ? a : b.ok ? b : null;
-  const best = v.preferXml ? pick({ ...x, api: v.xml, type: 'xml' }, { ...j, api: v.json, type: 'json' }) : pick({ ...j, api: v.json, type: 'json' }, { ...x, api: v.xml, type: 'xml' });
-  if (best) return best;
-  if (j.unverified || x.unverified) return { unverified: true, api: v.preferXml ? v.xml : v.json, type: v.preferXml ? 'xml' : 'json', reason: j.reason || x.reason };
-  return { ok: false, api: v.preferXml ? v.xml : v.json, type: v.preferXml ? 'xml' : 'json', reason: j.reason || x.reason };
-}
-function noteBrowser(api, r) {
-  browserStatus.sources[api] = r.unverified ? { unverified: true, lastCheck: Math.floor(Date.now() / 1000) }
-    : { ok: !!r.ok, latency: r.latency || 0, lastCheck: Math.floor(Date.now() / 1000), failCount: 0, error: r.ok ? '' : r.reason };
+  return v.preferXml ? { api: v.xml, type: 'xml', name: autoName(u) } : { api: v.json, type: 'json', name: autoName(u) };
 }
 function newSource(name, api, type) {
   return { key: uid('s'), name, api, type, enabled: true, order: 0, default: cfg.sources.length === 0, parses: [], lineParses: {}, adFilter: null, kernel: '' };
 }
 function openAddSource() {
-  const adv = advMode();
   modal(`<h3>添加播放源</h3>
-    <div class="meta">只需要粘贴接口地址：自动识别 JSON / XML、自动用域名起名、自动测速。测不通的源不会添加（可以选「仍然添加」）。</div>
+    <div class="meta">只需要粘贴接口地址：按地址自动识别 JSON / XML、自动用域名起名。添加后点「⚡ 一键测速」由 GitHub 服务器测速（不受浏览器跨域限制）。</div>
     <label class="f">接口地址</label><input type="url" id="a_url" placeholder="https://your-api.example/api.php/provide/vod">
     <label class="f">名称（可留空，自动用域名）</label><input type="text" id="a_name" placeholder="">
-    <div class="err" id="a_err"></div><div id="a_res"></div>
-    ${adv ? `<details class="adv" id="a_pbox"><summary>这个源需要解析接口吗？<span class="opt-tag">可选</span>（大多数不需要，点开添加）</summary>${parseRowsBox(null)}</details>` : ''}
-    <div class="foot"><span class="sp"></span><button class="btn ghost" onclick="closeModal()">取消</button><button class="btn hidden" id="a_force">仍然添加</button><button class="btn pri" id="a_ok">识别并添加</button></div>`);
+    <div class="err" id="a_err"></div><div id="a_res" class="meta"></div>
+    <details class="fold" id="a_pbox"><summary>解析接口 <span class="opt-tag">可选</span>（播放地址不是 m3u8 / mp4 直链时才需要）</summary>${parseRowsBox(null)}</details>
+    <div class="foot"><span class="sp"></span><button class="btn ghost" onclick="closeModal()">取消</button><button class="btn pri" id="a_ok">添加</button></div>`);
   const u = $('#a_url'); u.focus();
-  let last = null, seq = 0;
-  const run = async () => {
-    if (!$('#a_url')) return null;
-    const url = u.value.trim(); last = null;
-    if (!isUrl(url)) { $('#a_res').innerHTML = ''; return null }
-    if (!$('#a_name').value.trim()) $('#a_name').placeholder = autoName(url);
-    const my = ++seq;
-    $('#a_res').innerHTML = '<div class="res info">正在识别（同时试 JSON 和 XML）…</div>';
-    const r = await detectSource(url);
-    if (my !== seq || !$('#a_res')) return null; // 又改了地址 / 弹窗已关
-    last = r;
-    $('#a_res').innerHTML = r.ok ? `<div class="res ok">✅ ${r.type === 'xml' ? 'XML' : 'JSON'} 格式，${r.cats} 个分类${r.total ? '，共 ' + r.total + ' 部' : ''}，${r.latency}ms</div>`
-      : r.unverified ? `<div class="res warn">⚠️ 浏览器测不了（${esc(r.reason)}），不代表源不可用。会先按 ${r.type === 'xml' ? 'XML' : 'JSON'} 添加，保存后点「⚡ 一键测速」由 GitHub 服务器测。</div>`
-      : `<div class="res bad">❌ 测不通：${esc(r.reason)}。这个源不会添加；确定要用的话点「仍然添加」。</div>`;
-    $('#a_force').classList.toggle('hidden', !(r && !r.ok && !r.unverified));
-    return r;
+  const show = () => {
+    const url = u.value.trim();
+    if (!isUrl(url)) { $('#a_res').textContent = ''; return }
+    const d = detectFromUrl(url);
+    if (!$('#a_name').value.trim()) $('#a_name').placeholder = d.name;
+    $('#a_res').textContent = `识别为：${d.type === 'xml' ? 'XML' : 'JSON'} 格式 · 名称「${$('#a_name').value.trim() || d.name}」`;
   };
-  let deb = null;
-  u.oninput = () => { $('#a_err').textContent = ''; clearTimeout(deb); deb = setTimeout(run, 700) };
-  u.onpaste = () => { clearTimeout(deb); setTimeout(run, 50) };
-  const add = force => {
-    const r = last, url = u.value.trim();
+  u.oninput = () => { $('#a_err').textContent = ''; show() };
+  $('#a_name').oninput = show;
+  $('#modalRoot .mbox').addEventListener('input', () => { $('#a_err').textContent = '' });
+  $('#a_ok').onclick = () => {
+    const url = u.value.trim();
     if (!isUrl(url)) { $('#a_err').textContent = '请填写以 http:// 或 https:// 开头的完整地址'; return }
-    const api = r ? r.api : cleanApi(url), type = r ? r.type : detectType(url);
-    if (cfg.sources.some(x => x.api === api || x.api === cleanApi(url))) { $('#a_err').textContent = '这个地址已经添加过了'; return }
-    if (r && !r.ok && !r.unverified && !force) { $('#a_err').textContent = '测不通的源不添加；确定要用请点「仍然添加」'; return }
-    const pr = adv && $('#a_pbox') ? readParseRows($('#a_pbox')) : { rows: [] };
+    const d = detectFromUrl(url), v = apiVariants(url);
+    if (cfg.sources.some(x => x.api === d.api || x.api === v.json || x.api === v.xml || x.api === cleanApi(url))) { $('#a_err').textContent = '这个地址已经添加过了'; return }
+    const pr = readParseRows($('#a_pbox'));
     if (pr.err) { $('#a_err').textContent = pr.err; $('#a_pbox').open = true; return }
-    const src = newSource($('#a_name').value.trim() || autoName(url), api, type);
+    const src = newSource($('#a_name').value.trim() || d.name || hostOf(url), d.api, d.type);
     cfg.sources.push(src);
     if (pr.rows.length) { const { own, lineMap } = applyOwnedParses(src, pr.rows); src.parses = own; src.lineParses = lineMap }
-    if (r) noteBrowser(api, r);
-    if ($('#autoSort').checked && r && r.ok) sortBySpeed(true);
     closeModal(); renderList('sources'); renderList('parses'); refreshBar();
-    toast(`已添加「${esc(src.name)}」${r && r.ok ? '（' + r.latency + 'ms）' : ''}，记得点底部「保存并编译发布」`);
+    toast(`已添加「${esc(src.name)}」${pr.rows.length ? `（含 ${pr.rows.length} 个解析接口）` : ''}，记得点底部「仅保存」`);
   };
-  $('#a_ok').onclick = async () => {
-    clearTimeout(deb);
-    if (!last || u.value.trim() && last.api !== apiVariants(u.value.trim())[last.type]) await run();
-    if ($('#a_url')) add(false);
-  };
-  $('#a_force').onclick = () => add(true);
 }
 function openBulkSources() {
   modal(`<h3>批量添加播放源</h3>
-    <div class="meta">每行一个，可以只写地址，也可以写「名称,地址」。会逐个自动识别格式并测速，测不通的先列出来，你决定要不要加。</div>
+    <div class="meta">每行一个，可以只写地址，也可以写「名称,地址」。按地址自动识别 JSON / XML 和名称；添加后点「⚡ 一键测速」由 GitHub 服务器测速。</div>
     <textarea id="b_text" style="min-height:160px;margin-top:10px" placeholder="资源站A,https://your-api.example/api.php/provide/vod&#10;https://another.example/api.php/provide/vod/at/xml"></textarea>
     <div id="b_res"></div>
-    <div class="foot"><button class="btn ghost" onclick="closeModal()">关闭</button><button class="btn hidden" id="b_force">仍然添加测不通的</button><button class="btn pri" id="b_ok">识别并添加</button></div>`);
-  let failed = [];
-  $('#b_ok').onclick = async () => {
+    <div class="foot"><button class="btn ghost" onclick="closeModal()">关闭</button><button class="btn pri" id="b_ok">添加</button></div>`);
+  $('#b_ok').onclick = () => {
     const lines = $('#b_text').value.split(/\n/).map(l => l.trim()).filter(Boolean);
-    const items = [], seen = new Set(); let bad = 0, skip = 0;
+    const seen = new Set(); let add = 0, bad = 0, skip = 0;
     for (const line of lines) {
       const m = line.match(/https?:\/\/\S+/i); if (!m) { bad++; continue }
       const url = m[0].replace(/[,，]$/, ''), name = line.replace(m[0], '').replace(/[,，$|\s]+/g, ' ').trim();
-      const v = apiVariants(url);
+      const v = apiVariants(url), d = detectFromUrl(url);
       if (seen.has(v.json) || cfg.sources.some(x => x.api === v.json || x.api === v.xml)) { skip++; continue }
-      seen.add(v.json); items.push({ url, name });
+      seen.add(v.json);
+      cfg.sources.push(newSource(name || d.name || hostOf(url), d.api, d.type)); add++;
     }
-    $('#b_ok').disabled = true; failed = [];
-    let add = 0, unv = 0, done = 0;
-    const work = items.slice();
-    const show = () => $('#b_res').innerHTML = `<div class="res info">识别中 ${done}/${items.length}…</div>`;
-    show();
-    await Promise.all([0, 1, 2, 3].map(async () => {
-      for (let it; (it = work.shift());) {
-        const r = await detectSource(it.url); done++; show();
-        if (r.ok || r.unverified) { cfg.sources.push(newSource(it.name || autoName(it.url), r.api, r.type)); noteBrowser(r.api, r); add++; if (r.unverified) unv++ }
-        else failed.push({ ...it, r });
-      }
-    }));
-    if ($('#autoSort').checked) sortBySpeed(true);
-    renderList('sources'); refreshBar(); $('#b_ok').disabled = false;
-    $('#b_res').innerHTML = `<div class="res ${add ? 'ok' : 'warn'}">新增 ${add} 个${unv ? `（其中 ${unv} 个浏览器测不了，标「未验证」）` : ''}${skip ? `，跳过重复 ${skip} 个` : ''}${bad ? `，${bad} 行没有找到地址` : ''}</div>`
-      + (failed.length ? `<div class="res bad">测不通、没有添加的 ${failed.length} 个：<br>${failed.map(f => esc((f.name || autoName(f.url)) + '：' + f.r.reason)).join('<br>')}</div>` : '');
-    $('#b_force').classList.toggle('hidden', !failed.length);
+    renderList('sources'); refreshBar();
+    $('#b_res').innerHTML = `<div class="res ${add ? 'ok' : 'warn'}">新增 ${add} 个${skip ? `，跳过重复 ${skip} 个` : ''}${bad ? `，${bad} 行没有找到地址` : ''}${add ? '。记得点「⚡ 一键测速」和底部「仅保存」' : ''}</div>`;
   };
-  $('#b_force').onclick = () => {
-    failed.forEach(f => { cfg.sources.push(newSource(f.name || autoName(f.url), f.r.api, f.r.type)); noteBrowser(f.r.api, f.r) });
-    toast(`已添加 ${failed.length} 个测不通的源`); failed = []; renderList('sources'); refreshBar(); closeModal();
-  };
-}
-/** 浏览器里测全部播放源（4 个并发） */
-async function browserTestAll() {
-  const list = cfg.sources.filter(s => s.enabled), work = list.slice();
-  if (!list.length) return toast('还没有播放源');
-  toast(`正在浏览器里测 ${list.length} 个源…`);
-  await Promise.all([0, 1, 2, 3].map(async () => {
-    for (let s; (s = work.shift());) { noteBrowser(s.api, await probeOne(s.api)); renderList('sources') }
-  }));
-  const ok = list.filter(s => (browserStatus.sources[s.api] || {}).ok).length, unv = list.filter(s => (browserStatus.sources[s.api] || {}).unverified).length;
-  if ($('#autoSort').checked) sortBySpeed(true);
-  toast(`浏览器测速完成：${ok} 个可用，${list.length - ok - unv} 个失败${unv ? `，${unv} 个测不了（跨域，请用「⚡ 一键测速」）` : ''}`, 4500);
 }
 /** 排序键：和 App 一样，能用的按耗时，未测 / 未验证居中，失败的最后 */
-function speedRank(st) { if (!st || st.unverified) return 1e6; return st.ok ? st.latency : 1e7 }
+function speedRank(st) { if (!st) return 1e6; return st.ok ? st.latency : 1e7 }
 function sortBySpeed(quiet) {
   const before = cfg.sources.map(s => s.key).join();
   cfg.sources = cfg.sources.map((s, i) => ({ s, i, k: speedRank(statusOf('sources', s.api)) })).sort((a, b) => a.k - b.k || a.i - b.i).map(x => x.s);
@@ -1566,8 +1435,8 @@ function sortBySpeed(quiet) {
 }
 /** 一键清理：测速失败的源移到「已移除」（可以恢复），它们的专属解析留着（恢复源后自动生效） */
 function cleanDead() {
-  const dead = cfg.sources.filter(s => { const st = statusOf('sources', s.api); return st && !st.unverified && st.ok === false });
-  if (!dead.length) return toast('没有测速失败的源（先点「⚡ 一键测速」或「🌐 浏览器测速」）', 3500);
+  const dead = cfg.sources.filter(s => { const st = statusOf('sources', s.api); return st && st.ok === false });
+  if (!dead.length) return toast('没有测速失败的源（先点「⚡ 一键测速」）', 3500);
   if (!confirm(`把这 ${dead.length} 个测速失败的源移到「已移除」？\n\n${dead.map(s => '· ' + (s.name || hostOf(s.api))).join('\n')}\n\n可以随时恢复；保存后生效。`)) return;
   const now = Math.floor(Date.now() / 1000);
   dead.forEach(s => removed.push({ kind: 'sources', item: s, removedAt: now, reason: '后台一键清理（测速失败）' }));
@@ -1822,8 +1691,8 @@ function logout() { ['token', 'tokenEnc'].forEach(LS.del); conf.token = ''; vaul
 
 /* ================= 启动 ================= */
 switchTab('sources');
-applyMode();
-$('#autoSort').checked = LS.get('autoSort') !== '0';
+// v1.4.1：没有「普通 / 高级」模式了，清掉旧版本存的设置
+['mode', 'autoSort'].forEach(k => LS.del(k));
 if (LS.get('speedPending')) $('#speedBanner').classList.remove('hidden');
 // v1.4：令牌用管理密码加密保存时，先输密码解锁
 if (LS.get('tokenEnc') && !conf.token) openUnlock(); else reloadAll();

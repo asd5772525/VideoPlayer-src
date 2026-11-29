@@ -42,6 +42,11 @@ class App : Application(), ImageLoaderFactory {
                 }
             }
         }
+        // v1.4.1 启动时在后台同步一次配置（10 分钟节流，不阻塞界面；有新配置时 MainActivity 弹「配置已更新」）
+        container.appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.delay(800)
+            runCatching { container.remoteConfig.sync(force = false) }
+        }
         container.appScope.launch {
             runCatching { container.downloads.resumePending() }
             runCatching { container.db.cacheDao().trim(System.currentTimeMillis() - 7L * 24 * 3600_000) }

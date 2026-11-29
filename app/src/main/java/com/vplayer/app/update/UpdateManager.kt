@@ -107,8 +107,10 @@ object UpdateLogic {
 class UpdateManager(
     private val context: Context,
     private val settings: SettingsRepository,
-    private val config: AppConfig,
+    /** v1.4.1：当前生效的配置（远程同步后会变） */
+    private val configOf: () -> AppConfig,
 ) {
+    private val config: AppConfig get() = configOf()
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state
 

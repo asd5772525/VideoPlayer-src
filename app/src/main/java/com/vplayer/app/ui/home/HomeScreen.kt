@@ -107,6 +107,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onAddSource: () -> Unit = onOpenSettings,
     onTestSources: () -> Unit = onOpenSettings,
+    onSpeedTest: () -> Unit = onOpenSettings,
 ) {
     val vm = appViewModel { HomeViewModel(it) }
     val source by vm.current.collectAsStateWithLifecycle()
@@ -158,6 +159,7 @@ fun HomeScreen(
                             onClick = { menu = false; vm.selectSource(item.source.id); tab = 0 },
                         )
                     }
+                    DropdownMenuItem(text = { Text("🚀 播放源测速（本机网络）") }, onClick = { menu = false; onSpeedTest() })
                     DropdownMenuItem(text = { Text("管理数据源…") }, onClick = { menu = false; onOpenSettings() })
                 }
             }

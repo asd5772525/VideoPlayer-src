@@ -38,6 +38,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.vplayer.app.ui.nav.AppNav
 import com.vplayer.app.ui.theme.Accent
 import com.vplayer.app.ui.theme.AppTheme
@@ -83,9 +84,18 @@ class MainActivity : ComponentActivity() {
                 lifecycleScope.launch(Dispatchers.IO) { runCatching { c.health.checkAll(force = false) } }
                 delay(2000)
                 lifecycleScope.launch(Dispatchers.IO) { runCatching { c.updates.check(manual = false) } }
+                // v1.4.1 轻量后台测速：距上次满 6 小时才测（4 个并发、每个源只下 256KB），首帧 8 秒后才开始，不影响启动
+                delay(3000)
+                c.appScope.launch(Dispatchers.IO) { runCatching { c.speedTest.maybeBackground() } }
             }
         }
         handleIntent(intent)
+        // v1.4.1 远程配置的 revision 变了：提示一下（界面已经自动用上新配置）
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                c.remoteConfig.changes.collect { rev -> Toast.makeText(this@MainActivity, "配置已更新（r$rev）", Toast.LENGTH_SHORT).show() }
+            }
+        }
 
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -114,6 +124,8 @@ class MainActivity : ComponentActivity() {
         // 回到前台：距上次成功检查超过 24 小时就再查一次（UpdatePolicy.shouldAutoCheck）
         val c = (application as App).container
         lifecycleScope.launch(Dispatchers.IO) { runCatching { c.updates.check(manual = false) } }
+        // v1.4.1 回到前台也同步一次配置（同样 10 分钟节流）
+        c.appScope.launch(Dispatchers.IO) { runCatching { c.remoteConfig.sync(force = false) } }
     }
 
     override fun onResume() {

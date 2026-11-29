@@ -45,6 +45,20 @@ def load(path, default):
         return default
 
 
+def bump_revision(cfg, now):
+    """v1.4.1：config.json 改了就把 revision +1、写 updatedAt，App 运行时同步才知道这是新配置（和后台保存同一规则）"""
+    try:
+        old = int(cfg.get("revision") or 0)
+    except (TypeError, ValueError):
+        old = 0
+    try:
+        cv = int(cfg.get("configVersion") or 0)
+    except (TypeError, ValueError):
+        cv = 0
+    cfg["revision"] = max(old, cv) + 1
+    cfg["updatedAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now if now < 10**11 else now / 1000))
+
+
 def save(path, data):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
@@ -183,6 +197,7 @@ def main():
     if changed:
         if cfg.get("sources") and not any(s.get("default") for s in cfg["sources"]):
             cfg["sources"][0]["default"] = True
+        bump_revision(cfg, now)
         save(CFG, cfg)
 
     out = os.environ.get("GITHUB_OUTPUT")

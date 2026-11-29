@@ -294,4 +294,100 @@ await t('v1.4 退出登录清掉 Cookie；OPTIONS 预检同域带 Credentials', 
   assert.equal(o.headers.get('Access-Control-Allow-Origin'), ORIGIN);
 });
 
-console.log(`\n${passed}/17 worker checks passed`);
+/* ================= v1.4.1 /config.json（App 运行时同步配置） ================= */
+const CFG_RAW = 'https://raw.githubusercontent.com/demo/VideoPlayer/main/config.json';
+const cfgBody = '{"configVersion":3,"revision":7,"sources":[{"name":"示例","api":"https://your-api.example/api.php/provide/vod"}]}';
+/** /config.json 的上游地址带 ?vpcb= 防缓存参数，按前缀匹配 */
+function cfgUpstream(make) {
+  globalThis.fetch = async (url, init = {}) => {
+    url = String(url); calls.push({ url, init });
+    if (url.startsWith(CFG_RAW + '?vpcb=')) return make(init);
+    return new Response('upstream 404', { status: 404 });
+  };
+}
+const realFetch = globalThis.fetch;
+
+await t('v1.4.1 /config.json：公开、max-age=30、转发 ETag、带防缓存参数和 30 秒边缘缓存', async () => {
+  cfgUpstream(() => new Response(cfgBody, { headers: { 'Content-Type': 'text/plain', ETag: '"abc123"' } }));
+  try {
+    const r = await handle(req('/config.json'), env);
+    assert.equal(r.status, 200);
+    assert.equal(await r.text(), cfgBody);
+    assert.equal(r.headers.get('Cache-Control'), 'public, max-age=30');
+    assert.equal(r.headers.get('ETag'), '"abc123"');
+    assert.match(r.headers.get('Content-Type'), /application\/json/);
+    assert.equal(r.headers.get('Access-Control-Allow-Origin'), '*');
+    assert.match(r.headers.get('Access-Control-Expose-Headers'), /ETag/);
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].url, /\?vpcb=\d+$/);
+    assert.equal(calls[0].init.cf.cacheTtl, 30);
+    assert.equal(calls[0].init.headers['If-None-Match'], undefined, '不把 If-None-Match 转给上游');
+  } finally { globalThis.fetch = realFetch }
+});
+
+await t('v1.4.1 /config.json：If-None-Match 一致 → 304（空 body，仍带 ETag / CORS）；不一致 → 200', async () => {
+  cfgUpstream(() => new Response(cfgBody, { headers: { ETag: 'W/"abc123"' } }));
+  try {
+    const r = await handle(req('/config.json', { headers: { 'If-None-Match': '"abc123"' } }), env);
+    assert.equal(r.status, 304);
+    assert.equal(await r.text(), '');
+    assert.equal(r.headers.get('ETag'), 'W/"abc123"');
+    assert.equal(r.headers.get('Access-Control-Allow-Origin'), '*');
+    const r2 = await handle(req('/config.json', { headers: { 'If-None-Match': '"old"' } }), env);
+    assert.equal(r2.status, 200);
+    assert.equal(await r2.text(), cfgBody);
+  } finally { globalThis.fetch = realFetch }
+});
+
+await t('v1.4.1 /config.json：上游没给 ETag 时用内容哈希生成，同内容同 ETag', async () => {
+  cfgUpstream(() => new Response(cfgBody));
+  try {
+    const a = await handle(req('/config.json'), env), b = await handle(req('/raw/config.json'), env);
+    assert.match(a.headers.get('ETag'), /^"[0-9a-f]{32}"$/);
+    assert.equal(a.headers.get('ETag'), b.headers.get('ETag'), '/raw/config.json 是同一个路由');
+    const c304 = await handle(req('/config.json', { headers: { 'If-None-Match': a.headers.get('ETag') } }), env);
+    assert.equal(c304.status, 304);
+  } finally { globalThis.fetch = realFetch }
+});
+
+await t('v1.4.1 /config.json：开了 ADMIN_PASSWORD 也不用登录', async () => {
+  cfgUpstream(() => new Response(cfgBody, { headers: { ETag: '"x"' } }));
+  try {
+    const r = await handle(req('/config.json'), penv);
+    assert.equal(r.status, 200);
+    assert.equal(await r.text(), cfgBody);
+    const h = await handle(req('/config.json', { method: 'HEAD' }), penv);
+    assert.equal(h.status, 200);
+    // 对照：/admin/ 和 /api 仍然要登录
+    assert.equal((await handle(req('/admin/'), penv)).status, 302);
+    assert.equal((await handle(req('/api/repos/demo/VideoPlayer'), penv)).status, 401);
+  } finally { globalThis.fetch = realFetch }
+});
+
+await t('v1.4.1 /config.json：上游错误 / 不是 JSON → 不缓存的错误；只服务根目录这一个文件', async () => {
+  cfgUpstream(() => new Response('<html>rate limited</html>', { status: 200 }));
+  try {
+    const r = await handle(req('/config.json'), env);
+    assert.equal(r.status, 502);
+    assert.equal(r.headers.get('Cache-Control'), 'no-store');
+  } finally { globalThis.fetch = realFetch }
+  cfgUpstream(() => new Response('nope', { status: 404 }));
+  try {
+    const r = await handle(req('/config.json'), env);
+    assert.equal(r.status, 404);
+    assert.equal(r.headers.get('Cache-Control'), 'no-store');
+  } finally { globalThis.fetch = realFetch }
+  cfgUpstream(() => new Response('oops', { status: 500 }));
+  try { assert.equal((await handle(req('/config.json'), env)).status, 502) } finally { globalThis.fetch = realFetch }
+  // 其它看起来像配置的路径不走这个路由
+  calls = [];
+  for (const p of ['/config.json/../x', '/docs/config.json', '/status.json', '/removed.json']) {
+    const r = await handle(req(p), env);
+    assert.ok(r.status === 404 || r.status === 400, p + ' → ' + r.status);
+  }
+  assert.ok(calls.every(c => !c.url.includes('config.json?vpcb')), '别的路径不会去读 config.json');
+  // 写方法不允许
+  assert.equal((await handle(req('/config.json', { method: 'POST', body: '{}' }), env)).status, 405);
+});
+
+console.log(`\n${passed}/22 worker checks passed`);
