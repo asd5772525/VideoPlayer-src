@@ -84,6 +84,13 @@ import com.vplayer.app.ui.components.LoadingBox
 import com.vplayer.app.ui.components.Poster
 import com.vplayer.app.ui.components.SectionHeader
 import com.vplayer.app.ui.components.VodCard
+import com.vplayer.app.ui.components.PosterMenuHost
+import com.vplayer.app.ui.components.PosterTarget
+import com.vplayer.app.ui.components.rememberPosterMenu
+import com.vplayer.app.ui.components.SkeletonGrid
+import com.vplayer.app.data.cms.PageSnapshot
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.combinedClickable
 import com.vplayer.app.ui.components.appViewModel
 import com.vplayer.app.ui.components.formatTime
 import com.vplayer.app.ui.theme.Accent
@@ -111,6 +118,13 @@ fun HomeScreen(
     val refreshing by vm.healthRunning.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val uri = LocalUriHandler.current
+    val autoPicked by vm.autoPicked.collectAsStateWithLifecycle()
+    val revalidating by vm.revalidating.collectAsStateWithLifecycle()
+    val lastSnap by vm.lastSnapshot.collectAsStateWithLifecycle()
+    val settingsLoaded by vm.settingsLoaded.collectAsStateWithLifecycle()
+    val posterMenu = rememberPosterMenu()
+    PosterMenuHost(posterMenu)
+    val longPress: (Source, Vod) -> Unit = { src, v -> vm.prefetch(src, v); posterMenu.show(PosterTarget(src.id, v.id, v.name, v.pic, v.year, v)) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         // 顶栏：Logo + 源切换
@@ -121,10 +135,16 @@ fun HomeScreen(
             var menu by remember { mutableStateOf(false) }
             Box {
                 Row(Modifier.clickable { menu = true }.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(source?.name ?: "未配置源", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text((if (autoPicked && source != null) "⚡ " else "") + (source?.name ?: lastSnap?.sourceName?.takeIf { it.isNotBlank() } ?: if (settingsLoaded) "未配置源" else ""),
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Icon(Icons.Default.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    // v1.4：不固定源时，每次启动按测速结果用最快的源
+                    DropdownMenuItem(
+                        text = { Text("⚡ 自动（用最快的源）", color = if (autoPicked) Accent else Color.Unspecified) },
+                        onClick = { menu = false; vm.selectSource(""); tab = 0 },
+                    )
                     sources.forEach { item ->
                         DropdownMenuItem(
                             text = {
@@ -154,7 +174,8 @@ fun HomeScreen(
             Text("搜索片名、演员", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // 分类 Tab
-        val tabs = listOf("推荐") + cats.map { it.name }
+        val catList = cats.ifEmpty { lastSnap?.takeIf { it.sourceId == source?.id || source == null }?.categories.orEmpty() }
+        val tabs = listOf("推荐") + catList.map { it.name }
         if (tab >= tabs.size) tab = 0
         ScrollableTabRow(
             selectedTabIndex = tab, edgePadding = 0.dp, containerColor = Color.Transparent,
@@ -173,9 +194,21 @@ fun HomeScreen(
 
         val s = source
         if (s == null) {
-            FirstRunGuide(onAddSource = onAddSource, onTest = onTestSources)
+            val snap = lastSnap
+            when {
+                // v1.4 秒开：还没读到设置 / 源列表时，先画上一次的首页
+                snap != null && (!settingsLoaded || sources.isNotEmpty()) -> SnapshotGrid(snap.list, onOpen = { v ->
+                    onOpen(Source(snap.sourceId, snap.sourceName, "", "json", false), v)
+                })
+                !settingsLoaded || sources.isNotEmpty() -> SkeletonGrid(rows = 4)
+                else -> FirstRunGuide(onAddSource = onAddSource, onTest = onTestSources)
+            }
             return@Column
         }
+        // v1.4 先显示缓存 / 快照，后台刷新时顶部一条细进度条
+        if (revalidating && (feed.banner.isNotEmpty() || lastSnap != null)) LinearProgressIndicator(
+            color = Accent.copy(alpha = 0.7f), trackColor = Color.Transparent, modifier = Modifier.fillMaxWidth().height(2.dp),
+        )
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
             if (tab == 0) {
                 val latest = vm.pager(s, null).collectAsLazyPagingItems()
@@ -205,6 +238,8 @@ fun HomeScreen(
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         when {
                             feed.banner.isNotEmpty() -> Banner(feed.banner) { onOpen(s, it) }
+                            lastSnap?.sourceId == s.id && lastSnap!!.list.any { it.pic.isNotBlank() } ->
+                                Banner(lastSnap!!.list.filter { it.pic.isNotBlank() }.take(6)) { onOpen(s, it) }
                             feed.loading -> SkeletonBlock(Modifier.fillMaxWidth().height(170.dp), 16.dp)
                             feed.error != null -> ErrorPanel(feed.error!!, onRetry = { vm.refresh() },
                                 onSwitch = if (sources.size > 1) ({ vm.switchToNextSource() }) else null, modifier = Modifier.fillMaxWidth())
@@ -215,18 +250,23 @@ fun HomeScreen(
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Column {
                                 SectionHeader("继续观看", "全部 ›", onAllHistory)
-                                ContinueRow(history, onPlayHistory)
+                                ContinueRow(history, onPlayHistory) { h ->
+                                    posterMenu.show(PosterTarget(h.sourceId, h.vodId, h.name, h.pic, inHistory = true))
+                                }
                             }
                         }
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("最新更新") }
                     pagingItems(latest, onOpen = { onOpen(s, it) }, onVisible = { vm.prefetch(s, it) },
-                        onSwitch = if (sources.size > 1) ({ vm.switchToNextSource() }) else null)
+                        onSwitch = if (sources.size > 1) ({ vm.switchToNextSource() }) else null,
+                        onLongPress = { longPress(s, it) },
+                        snapshot = lastSnap?.takeIf { it.sourceId == s.id }?.list)
                 }
             } else {
                 val cat = cats.getOrNull(tab - 1)
                 if (cat != null) {
                     val items = vm.pager(s, cat.id).collectAsLazyPagingItems()
+                    val snap by produceState<PageSnapshot?>(null, s.id, cat.id) { value = vm.snapshot(s.id, cat.id) }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(3),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -235,7 +275,8 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         pagingItems(items, onOpen = { onOpen(s, it) }, onVisible = { vm.prefetch(s, it) },
-                            onSwitch = if (sources.size > 1) ({ vm.switchToNextSource() }) else null)
+                            onSwitch = if (sources.size > 1) ({ vm.switchToNextSource() }) else null,
+                            onLongPress = { longPress(s, it) }, snapshot = snap?.list)
                     }
                 }
             }
@@ -244,10 +285,20 @@ fun HomeScreen(
 }
 
 /** 网格中的分页条目 + 加载状态（v1.3：首屏骨架、人话错误 + 重试 / 换个源） */
-fun LazyGridScope.pagingItems(items: LazyPagingItems<Vod>, onOpen: (Vod) -> Unit, onVisible: (Vod) -> Unit, onSwitch: (() -> Unit)? = null) {
+fun LazyGridScope.pagingItems(
+    items: LazyPagingItems<Vod>, onOpen: (Vod) -> Unit, onVisible: (Vod) -> Unit, onSwitch: (() -> Unit)? = null,
+    onLongPress: (Vod) -> Unit = onVisible,
+    /** v1.4：第一页还没加载出来时先显示的快照 */
+    snapshot: List<Vod>? = null,
+) {
+    val useSnap = items.itemCount == 0 && !snapshot.isNullOrEmpty() && items.loadState.refresh !is LoadState.NotLoading
+    if (useSnap) items(snapshot!!.size) { i ->
+        val v = snapshot[i]
+        VodCard(v, onClick = { onOpen(v) }, onLongClick = { onLongPress(v) })
+    }
     items(items.itemCount) { i ->
         val v = items[i]
-        if (v != null) VodCard(v, onClick = { onOpen(v) }, onLongClick = { onVisible(v) }, onVisible = { onVisible(v) })
+        if (v != null) VodCard(v, onClick = { onOpen(v) }, onLongClick = { onLongPress(v) }, onVisible = { onVisible(v) })
     }
     when (val st = items.loadState.append) {
         is LoadState.Loading -> items(3) { SkeletonCard() }
@@ -257,7 +308,7 @@ fun LazyGridScope.pagingItems(items: LazyPagingItems<Vod>, onOpen: (Vod) -> Unit
         else -> {}
     }
     when (val st = items.loadState.refresh) {
-        is LoadState.Loading -> if (items.itemCount == 0) items(9) { SkeletonCard() }
+        is LoadState.Loading -> if (items.itemCount == 0 && !useSnap) items(9) { SkeletonCard() }
         is LoadState.Error -> if (items.itemCount == 0) item(span = { GridItemSpan(maxLineSpan) }) {
             ErrorPanel(ErrorMapper.map(st.error), onRetry = { items.retry() }, onSwitch = onSwitch, modifier = Modifier.fillMaxWidth())
         }
@@ -314,7 +365,7 @@ private fun Banner(list: List<Vod>, onClick: (Vod) -> Unit) {
         HorizontalPager(state, Modifier.fillMaxSize()) { page ->
             val v = list[page]
             Box(Modifier.fillMaxSize().clickable { onClick(v) }) {
-                Poster(v.pic, v.name, Modifier.fillMaxSize(), widthPx = 720, heightPx = 400)
+                Poster(v.pic, v.name, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000)))))
                 Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                     Text(v.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
@@ -332,13 +383,14 @@ private fun Banner(list: List<Vod>, onClick: (Vod) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ContinueRow(list: List<HistoryEntity>, onClick: (HistoryEntity) -> Unit) {
+private fun ContinueRow(list: List<HistoryEntity>, onClick: (HistoryEntity) -> Unit, onLongClick: (HistoryEntity) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(list, key = { it.vodKey }) { h ->
-            Column(Modifier.width(110.dp).clickable { onClick(h) }) {
+            Column(Modifier.width(110.dp).combinedClickable(onClick = { onClick(h) }, onLongClick = { onLongClick(h) })) {
                 Box(Modifier.fillMaxWidth().height(70.dp).clip(RoundedCornerShape(10.dp))) {
-                    Poster(h.pic, h.name, Modifier.fillMaxSize(), widthPx = 300, heightPx = 190)
+                    Poster(h.pic, h.name, Modifier.fillMaxSize())
                     if (h.duration > 0) LinearProgressIndicator(
                         progress = { (h.position.toFloat() / h.duration).coerceIn(0f, 1f) },
                         color = Accent, trackColor = Color(0x552A2D36),
@@ -352,5 +404,19 @@ private fun ContinueRow(list: List<HistoryEntity>, onClick: (HistoryEntity) -> U
                 )
             }
         }
+    }
+}
+
+/** v1.4 秒开：还没确定当前源时，用上一次的首页快照画一个网格 */
+@Composable
+private fun SnapshotGrid(list: List<Vod>, onOpen: (Vod) -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        items(list.size) { i -> val v = list[i]; VodCard(v, onClick = { onOpen(v) }) }
     }
 }

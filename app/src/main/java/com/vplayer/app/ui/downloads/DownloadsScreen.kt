@@ -115,7 +115,7 @@ fun DownloadsScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.width(110.dp).height(64.dp).clip(RoundedCornerShape(8.dp))) {
-                        Poster(d.pic, d.name, Modifier.fillMaxSize(), widthPx = 300, heightPx = 180)
+                        Poster(d.pic, d.name, Modifier.fillMaxSize())
                         if (d.status == DownloadEntity.STATUS_DONE) Badge(formatBytes(d.totalBytes), Modifier.align(Alignment.BottomEnd).padding(4.dp))
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {

@@ -20,6 +20,8 @@ class VodPagingSource(
     private val typeId: String?,
     private val keyword: String?,
     private val scope: CoroutineScope,
+    /** v1.4：第一页存成快照，下次打开先画它 */
+    private val onFirstPage: ((List<Vod>) -> Unit)? = null,
 ) : PagingSource<Int, Vod>() {
 
     override fun getRefreshKey(state: PagingState<Int, Vod>): Int? = null
@@ -31,6 +33,7 @@ class VodPagingSource(
             if (stale) scope.launch {
                 if (cms.refreshPage(source, pg, typeId)) invalidate()
             }
+            if (pg == 1 && keyword.isNullOrBlank() && !stale) onFirstPage?.invoke(page.list)
             LoadResult.Page(
                 data = page.list,
                 prevKey = null,
@@ -42,7 +45,8 @@ class VodPagingSource(
     }
 }
 
-fun vodPager(cms: CmsRepository, source: Source, typeId: String?, keyword: String?, scope: CoroutineScope): Flow<PagingData<Vod>> =
+fun vodPager(cms: CmsRepository, source: Source, typeId: String?, keyword: String?, scope: CoroutineScope,
+             onFirstPage: ((List<Vod>) -> Unit)? = null): Flow<PagingData<Vod>> =
     Pager(PagingConfig(pageSize = 20, prefetchDistance = 12, initialLoadSize = 20, enablePlaceholders = false)) {
-        VodPagingSource(cms, source, typeId, keyword, scope)
+        VodPagingSource(cms, source, typeId, keyword, scope, onFirstPage)
     }.flow

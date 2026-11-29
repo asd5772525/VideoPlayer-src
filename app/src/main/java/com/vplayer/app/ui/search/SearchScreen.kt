@@ -2,6 +2,7 @@ package com.vplayer.app.ui.search
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -143,6 +144,8 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (Source, Vod) -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (keyword.isEmpty()) runCatching { focus.requestFocus() } }
     LaunchedEffect(keyword) { if (keyword.isNotBlank()) { filter = null; vm.search(keyword) } }
+    val posterMenu = com.vplayer.app.ui.components.rememberPosterMenu()
+    com.vplayer.app.ui.components.PosterMenuHost(posterMenu)
 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
@@ -198,7 +201,9 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (Source, Vod) -> Unit) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
             items(shown, key = { it.key + "|" + it.year + "|" + it.order }) { m ->
                 val hits = if (filter == null) m.hits else m.hits.sortedBy { if (it.source.id == filter) 0 else 1 }
-                MergedRow(m, hits) { h -> onOpen(h.source, h.vod) }
+                MergedRow(m, hits, onLong = { h ->
+                    posterMenu.show(com.vplayer.app.ui.components.PosterTarget(h.source.id, h.vod.id, h.vod.name, h.vod.pic.ifBlank { m.pic }, m.year, h.vod))
+                }) { h -> onOpen(h.source, h.vod) }
             }
             if (st.running && shown.isEmpty()) items(4) { SkeletonRow() }
             if (!st.running && shown.isEmpty()) item { EmptyBox("没有找到「${st.keyword}」，换个关键字试试") }
@@ -206,11 +211,11 @@ fun SearchScreen(onBack: () -> Unit, onOpen: (Source, Vod) -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun MergedRow(m: MergedVod, hits: List<SourceHit>, onOpen: (SourceHit) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onOpen(hits.first()) }.padding(vertical = 8.dp)) {
-        Poster(m.pic, m.title, Modifier.width(72.dp).height(100.dp).clip(RoundedCornerShape(8.dp)), widthPx = 200, heightPx = 280)
+private fun MergedRow(m: MergedVod, hits: List<SourceHit>, onLong: (SourceHit) -> Unit, onOpen: (SourceHit) -> Unit) {
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = { onOpen(hits.first()) }, onLongClick = { onLong(hits.first()) }).padding(vertical = 8.dp)) {
+        Poster(m.pic, m.title, Modifier.width(72.dp).height(100.dp).clip(RoundedCornerShape(8.dp)))
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(m.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val v = hits.first().vod

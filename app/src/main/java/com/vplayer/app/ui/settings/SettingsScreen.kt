@@ -250,13 +250,20 @@ fun SettingsScreen(onBack: () -> Unit, initialSection: Int = 0, openAdd: Boolean
           }
           if (section == 2) {
             Group("下载") {
-                OptionRow("下载线程数（每个任务）", value = "${s.downloadThreads}", onClick = {
+                SwitchRow("下载线程：自动", s.downloadAuto, "从 8 个开始，按实际速度、出错率和服务器限流（429 / 503）在 4–16 之间自动调整") { v ->
+                    scope.launch { c.settings.setDownloadAuto(v) }
+                }
+                if (!s.downloadAuto) OptionRow("下载线程数（每个任务）", value = "${s.downloadThreads}", onClick = {
                     dlg = Dlg.IntSlider("下载线程数", s.downloadThreads, 1..16, "") { v -> scope.launch { c.settings.setDownloadThreads(v) } }
                 })
                 OptionRow("最大同时下载任务", value = "${s.maxDownloadTasks}", onClick = {
                     dlg = Dlg.IntSlider("最大同时下载任务", s.maxDownloadTasks, 1..5, "") { v -> scope.launch { c.settings.setMaxDownloadTasks(v) } }
                 })
                 SwitchRow("仅 Wi-Fi 下载", s.wifiOnly) { v -> scope.launch { c.settings.setWifiOnly(v) } }
+                SwitchRow("下载完成后合并成一个 MP4（实验）", s.mergeMp4,
+                    "M3U8 下载完后用系统编码器无损转封装成单个 MP4，方便拷到电脑；不支持的格式（加密 / 部分音频编码）会保留原来的分片，照样能离线播放") { v ->
+                    scope.launch { c.settings.setMergeMp4(v) }
+                }
             }
           }
           if (section == 3) NetworkSection(s, onEdit = { title, value, hint, save -> dlg = Dlg.TextInput(title, value, hint, save) })

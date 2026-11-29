@@ -30,8 +30,11 @@ Lcom/vplayer/app/data/model/Source;
 Lcom/vplayer/app/data/cms/SourceRepository;
 Lcom/vplayer/app/data/cms/CmsRepository;
 
-# ---- 详情页：线路测速、播放器预热、地址解析 ----
-HSPLcom/vplayer/app/ui/detail/**->**(**)**
+# ---- v1.4 点封面直接播放：起播准备、线路测速、播放器预热、地址解析 ----
+HSPLcom/vplayer/app/player/PlayLauncher**->**(**)**
+HSPLcom/vplayer/app/player/StartPick**->**(**)**
+HSPLcom/vplayer/app/player/LineMemory**->**(**)**
+HSPLcom/vplayer/app/data/cms/SnapshotStore**->**(**)**
 HSPLcom/vplayer/app/player/UrlResolver**->**(**)**
 HSPLcom/vplayer/app/player/ParseOrder;->**(**)**
 HSPLcom/vplayer/app/player/JsonPick;->**(**)**

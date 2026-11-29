@@ -143,13 +143,13 @@ class V131Test {
     @Test
     fun versionCodeIsMonotonicAndAboveOldBuilds() {
         val ci = { run: Int -> 10000 + run }   // build.yml：VCODE = 10000 + github.run_number
-        assertTrue("CI 第 1 次运行也大于 r8(108) 和本地调试包 160 / 170", ci(1) > maxOf(108, 160, 170, BuildConfig.VERSION_CODE))
+        assertTrue("CI 第 1 次运行也大于 r8(108) 和本地调试包 160 / 170", ci(1) > maxOf(108, 160, 170, 180, BuildConfig.VERSION_CODE))
         assertTrue(ci(58) > ci(57))
         assertTrue("本地默认 versionCode 小于任何 CI 版本", BuildConfig.VERSION_CODE < ci(1))
         // 基础版本号只在 gradle.properties 里写一次，gradle 默认 versionName 就是它
         val props = File("../gradle.properties").takeIf { it.exists() } ?: File("gradle.properties")
         val base = Regex("(?m)^appVersionName=(\\d+\\.\\d+\\.\\d+)\\s*$").find(props.readText())?.groupValues?.get(1)
-        assertEquals("1.3.1", base)
+        assertTrue("基础版本号是 x.y.z 且 ≥ 1.3.1", base != null && base >= "1.3.1")
         assertTrue(BuildConfig.VERSION_NAME == base || BuildConfig.VERSION_NAME.startsWith("$base."))
         val vname = "$base.57"   // CI：appVersionName.run_number
         assertTrue(vname.matches(Regex("\\d+\\.\\d+\\.\\d+\\.\\d+")))

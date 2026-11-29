@@ -15,3 +15,8 @@ OWNER = "your-github-name"    # ← 改成你的 GitHub 用户名 / 组织
 REPO = "VideoPlayer"          # ← 改成仓库名
 BRANCH = "main"
 # PAGES_URL = "https://your-github-name.github.io/VideoPlayer"   # 可选：Pages 地址不是默认格式时再填
+
+# v1.4 可选：管理密码（开了以后 /admin/ 和 /api/ 要先登录；/update.json、/releases/download、/raw 仍然公开）
+# 不要写在这里（这里是明文）！用加密的 Secret：
+#   npx wrangler secret put ADMIN_PASSWORD
+# 或 Cloudflare 控制台 → Worker →「设置」→「变量和机密」→「添加」→ 类型选「机密」，名称 ADMIN_PASSWORD

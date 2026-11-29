@@ -1,6 +1,6 @@
 // 用法：node cloudflare/worker.test.mjs   （Node 18+；全程用假的 fetch，不访问任何网络）
 import assert from 'node:assert/strict';
-import { handle, safeHandle } from './worker.js';
+import { handle, safeHandle, makeToken, checkToken, safeEqual, _resetFails } from './worker.js';
 
 const env = { OWNER: 'demo', REPO: 'VideoPlayer', BRANCH: 'main' };
 const ORIGIN = 'https://gh.example.com';
@@ -178,4 +178,120 @@ await t('v1.3.1 API 写操作必须带令牌（不允许匿名经 Worker 改仓�
   assert.equal(r.status, 200);
 });
 
-console.log(`\n${passed}/11 worker checks passed`);
+
+/* ================= v1.4 管理密码（ADMIN_PASSWORD） ================= */
+const penv = { ...env, ADMIN_PASSWORD: 'correct horse 电池' };
+const form = (pw, next = '/admin/', ip = '1.1.1.1') => req('/admin/login', {
+  method: 'POST', body: new URLSearchParams({ password: pw, next }), headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': ip },
+});
+const cookieFrom = r => (r.headers.get('Set-Cookie') || '').split(';')[0];
+
+await t('v1.4 没设 ADMIN_PASSWORD：和以前一样，/admin/ 与 /api 不需要登录', async () => {
+  routes['https://demo.github.io/VideoPlayer/admin/'] = () => new Response('<meta name="robots" content="noindex">');
+  routes['https://api.github.com/rate_limit'] = () => new Response('{}');
+  assert.equal((await handle(req('/admin/'), env)).status, 200);
+  assert.equal((await handle(req('/api/rate_limit'), env)).status, 200);
+  const l = await handle(req('/admin/login'), env);
+  assert.equal(l.status, 302, '没开密码时 /admin/login 直接回后台');
+});
+
+await t('v1.4 设了密码：/admin/ 跳登录页，/api 401（不转发），公开路由照常', async () => {
+  _resetFails();
+  routes['https://raw.githubusercontent.com/demo/VideoPlayer/main/update.json'] = () => new Response('{"versionCode":1}');
+  routes['https://github.com/demo/VideoPlayer/releases/download/v1/x.apk'] = () => new Response('APK');
+  routes['https://raw.githubusercontent.com/demo/VideoPlayer/dist/a.apk'] = () => new Response('A');
+  const a = await handle(req('/admin/'), penv);
+  assert.equal(a.status, 302);
+  assert.equal(a.headers.get('Location'), ORIGIN + '/admin/login?next=/admin/');
+  calls = [];
+  const api = await handle(req('/api/repos/demo/VideoPlayer/contents/config.json', { headers: { Authorization: 'Bearer github_pat_X', Origin: ORIGIN } }), penv);
+  assert.equal(api.status, 401);
+  assert.equal((await api.json()).admin_login, true);
+  assert.equal(calls.length, 0, '未登录不转发到 GitHub');
+  assert.equal(api.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+  assert.equal(api.headers.get('Access-Control-Allow-Credentials'), 'true');
+  // App 要用的三个路由永远公开
+  assert.equal((await handle(req('/update.json'), penv)).status, 200);
+  assert.equal((await handle(req('/releases/download/v1/x.apk'), penv)).status, 200);
+  assert.equal((await handle(req('/raw/dist/a.apk'), penv)).status, 200);
+  const lp = await handle(req('/admin/login'), penv);
+  assert.equal(lp.status, 200);
+  assert.match(lp.headers.get('Content-Type'), /text\/html/);
+  assert.match(await lp.text(), /name="password"/);
+});
+
+await t('v1.4 登录成功：303 + HttpOnly / Secure / SameSite=Strict 的 7 天 Cookie，带 Cookie 能访问 /admin/ 与 /api', async () => {
+  _resetFails();
+  const r = await handle(form('correct horse 电池', '/admin/'), penv);
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get('Location'), ORIGIN + '/admin/');
+  const sc = r.headers.get('Set-Cookie');
+  for (const part of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/', 'Max-Age=604800']) assert.ok(sc.includes(part), 'Set-Cookie 缺少 ' + part + '：' + sc);
+  assert.ok(!sc.includes('correct horse'), 'Cookie 里不能有密码');
+  const ck = cookieFrom(r);
+  routes['https://demo.github.io/VideoPlayer/admin/'] = () => new Response('<meta name="robots" content="noindex">');
+  const adm = await handle(req('/admin/', { headers: { Cookie: 'x=1; ' + ck } }), penv);
+  assert.equal(adm.status, 200);
+  assert.match(await adm.text(), /vp-locked/);
+  assert.equal(adm.headers.get('Cache-Control'), 'no-store');
+  routes['https://api.github.com/repos/demo/VideoPlayer'] = init => new Response(JSON.stringify({ cookie: init.headers.get('Cookie'), auth: init.headers.get('Authorization') }));
+  const api = await handle(req('/api/repos/demo/VideoPlayer', { headers: { Cookie: ck, Authorization: 'Bearer github_pat_X', Origin: ORIGIN } }), penv);
+  assert.equal(api.status, 200);
+  const j = await api.json();
+  assert.equal(j.cookie, null, '管理 Cookie 不转发给 GitHub');
+  assert.equal(j.auth, 'Bearer github_pat_X');
+  assert.equal(api.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+  assert.equal(api.headers.get('Access-Control-Allow-Credentials'), 'true');
+  // 别的网站来的请求：不给 CORS（拿不到响应）
+  const evil = await handle(req('/api/repos/demo/VideoPlayer', { headers: { Cookie: ck, Origin: 'https://evil.example' } }), penv);
+  assert.equal(evil.headers.get('Access-Control-Allow-Origin'), null);
+  // next 只能是 /admin/ 下面的路径（不能跳到别的网站）
+  const r2 = await handle(form('correct horse 电池', 'https://evil.example/'), penv);
+  assert.equal(r2.headers.get('Location'), ORIGIN + '/admin/');
+});
+
+await t('v1.4 Cookie 校验：篡改 / 过期 / 换了密码 / 乱写 都无效', async () => {
+  const now = 1_800_000_000;
+  const tok = await makeToken(penv, now);
+  assert.equal(await checkToken(penv, tok, now + 10), true);
+  assert.equal(await checkToken(penv, tok, now + 7 * 24 * 3600 + 1), false, '7 天后过期');
+  const [exp, sig] = tok.split('.');
+  assert.equal(await checkToken(penv, (+exp + 3600) + '.' + sig, now), false, '改过期时间');
+  assert.equal(await checkToken(penv, exp + '.' + sig.slice(0, -1) + (sig.endsWith('A') ? 'B' : 'A'), now), false, '改签名');
+  assert.equal(await checkToken({ ...penv, ADMIN_PASSWORD: 'new-password' }, tok, now), false, '改密码后旧 Cookie 失效');
+  for (const bad of ['', 'x', '123.abc', exp + '.', '.' + sig, 'a'.repeat(200)]) assert.equal(await checkToken(penv, bad, now), false, bad);
+  const r = await handle(req('/api/repos/demo/VideoPlayer', { headers: { Cookie: 'vp_admin=' + exp + '.' + sig.replace(/./, 'Z') } }), penv);
+  assert.equal(r.status, 401);
+});
+
+await t('v1.4 常数时间比较 + 输错限流（5 次锁 10 分钟，按 IP）+ 固定延迟', async () => {
+  assert.equal(await safeEqual('abc', 'abc'), true);
+  assert.equal(await safeEqual('abc', 'abd'), false);
+  assert.equal(await safeEqual('abc', 'abcd'), false);
+  _resetFails();
+  const t0 = Date.now();
+  const w = await handle(form('wrong', '/admin/', '9.9.9.9'), penv);
+  assert.ok(Date.now() - t0 >= 500, '输错要固定延迟');
+  assert.equal(w.status, 401);
+  assert.match(await w.text(), /还能再试 4 次/);
+  for (let i = 0; i < 3; i++) await handle(form('wrong', '/admin/', '9.9.9.9'), penv);
+  const fifth = await handle(form('wrong', '/admin/', '9.9.9.9'), penv);
+  assert.equal(fifth.status, 429);
+  const locked = await handle(form('correct horse 电池', '/admin/', '9.9.9.9'), penv);
+  assert.equal(locked.status, 429, '锁定期间密码对了也不行');
+  assert.equal(locked.headers.get('Set-Cookie'), null);
+  const other = await handle(form('correct horse 电池', '/admin/', '8.8.8.8'), penv);
+  assert.equal(other.status, 303, '别的 IP 不受影响');
+});
+
+await t('v1.4 退出登录清掉 Cookie；OPTIONS 预检同域带 Credentials', async () => {
+  const r = await handle(req('/admin/logout'), penv);
+  assert.equal(r.status, 302);
+  assert.match(r.headers.get('Set-Cookie'), /vp_admin=; Path=\/; Max-Age=0; HttpOnly; Secure; SameSite=Strict/);
+  const o = await handle(req('/api/repos/demo/VideoPlayer', { method: 'OPTIONS', headers: { Origin: ORIGIN } }), penv);
+  assert.equal(o.status, 204);
+  assert.equal(o.headers.get('Access-Control-Allow-Credentials'), 'true');
+  assert.equal(o.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+});
+
+console.log(`\n${passed}/17 worker checks passed`);

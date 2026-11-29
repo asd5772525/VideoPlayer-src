@@ -119,6 +119,23 @@ details.adv summary{cursor:pointer;color:var(--sub);font-size:13px}
 .presets label small{display:block;color:var(--sub);font-size:11px;margin-top:2px;line-height:1.4}
 .presets label:has(input:checked){border-color:var(--acc);background:#ff5c8a14}
 .presets input{accent-color:var(--acc)}
+/* v1.4 普通 / 高级 模式 */
+.mode{display:inline-flex;background:var(--card2);border-radius:9px;padding:2px}
+.mode button{background:none;border:0;color:var(--sub);font-size:12px;padding:4px 10px;border-radius:7px;cursor:pointer}
+.mode button.on{background:var(--acc);color:#fff}
+body.basic .adv-only{display:none!important}
+.newtag{font-size:10px;color:#fff;background:var(--acc2);border-radius:5px;padding:0 5px;margin-left:4px}
+/* v1.4 编译进度 + 二维码 */
+.prog{height:6px;border-radius:3px;background:var(--card2);overflow:hidden;margin:8px 0}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .4s}
+.steplist{font-size:12px;color:var(--sub);margin-top:6px;max-height:180px;overflow:auto}
+.steplist div{padding:1px 0}
+.steplist .now{color:var(--txt);font-weight:600}
+.qrbox{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.qrbox .qr{background:#fff;border-radius:12px;padding:8px;width:184px;height:184px}
+.qrbox .qr svg{width:168px;height:168px;display:block}
+.qrbox .info{flex:1;min-width:200px;font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+.lockbar{font-size:12px;color:var(--sub)}
 </style>
 </head>
 <body>
@@ -129,12 +146,13 @@ details.adv summary{cursor:pointer;color:var(--sub);font-size:13px}
       <h1>影视 · 管理后台<small id="repoLabel">未连接仓库</small></h1>
       <button class="btn sm" onclick="reloadAll()" title="从 GitHub 重新读取配置">⟳<span class="lbl"> 刷新</span></button>
       <button class="btn sm" id="btnOffline" onclick="downloadOffline()" title="下载离线后台：把这个后台保存成一个本地 HTML 文件，打不开 GitHub Pages 时双击就能用">⬇<span class="lbl"> 下载离线后台</span></button>
-      <button class="btn sm" onclick="openSetup()" title="仓库、令牌与 API 地址设置">⚙ 连接</button>
+      <span class="mode" id="modeSw" title="普通：只显示源名称、地址和测试；高级：解析接口、内核、去广告、加速域名、通用解析"><button data-m="basic">普通</button><button data-m="adv">高级</button></span>
+      <button class="btn sm" onclick="openSetup()" title="仓库、令牌、API 地址与管理密码">⚙ 连接</button>
     </div>
     <div id="netErr" class="res bad hidden" style="margin:0 0 8px"></div>
     <nav class="tabs" id="tabs">
       <button data-t="sources" class="on">播放源</button>
-      <button data-t="parses">通用解析</button>
+      <button data-t="parses" class="adv-only">通用解析</button>
       <button data-t="player">播放器设置</button>
       <button data-t="notice">公告</button>
       <button data-t="release">版本与发布</button>
@@ -155,6 +173,12 @@ details.adv summary{cursor:pointer;color:var(--sub);font-size:13px}
       <button class="btn" onclick="openBulk('sources')">📋 批量添加</button>
       <span class="sp"></span>
       <button class="btn" onclick="runSpeedTest()" title="在 GitHub 服务器上测试所有源，不受浏览器跨域限制">⚡ 一键测速</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn sm" onclick="browserTestAll()" title="在这个浏览器里测所有源（受跨域限制，测不了的会标「未验证」）">🌐 浏览器测速</button>
+      <button class="btn sm" onclick="sortBySpeed()" title="按测速结果排序：快的在前，失败的在最后">⇅ 按速度排序</button>
+      <button class="btn sm danger" onclick="cleanDead()" title="把测速失败的源移到「已移除」（可以恢复）">🧹 一键清理失效源</button>
+      <label class="meta" style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="autoSort" onchange="LS.set('autoSort',this.checked?'1':'0')"> 测完自动按速度排序</label>
     </div>
     <div id="speedBanner" class="banner hidden"><span>✅ <b>测速结果已保存</b>（排序 / 自动移除已写进仓库）。测速不会编译，点「编译发布」后 App 才会更新。</span><span class="sp"></span>
       <button class="btn sm pri" onclick="save(true)">🚀 编译发布</button><button class="btn sm ghost" onclick="hideSpeedBanner()">知道了</button></div>
@@ -212,13 +236,20 @@ details.adv summary{cursor:pointer;color:var(--sub);font-size:13px}
   <section id="t-release" class="hidden">
     <div class="hint">💡 <b>发布流程</b>：改好配置 → 点底部「保存并编译发布」→ GitHub 自动编译 APK（约 5~10 分钟）→ 自动创建 Release 并更新 update.json → 已安装的 App 下次检查时弹出更新。<br>
       <b>只有点「编译发布」才会编译。</b>「仅保存」和「一键测速」都只把结果存进仓库，不会编译、不会推送更新。</div>
-    <div class="card" id="mirrorCard">
+    <div class="card adv-only" id="mirrorCard">
       <div class="sec" style="margin-top:0"><h2>大陆网络加速</h2></div>
       <div class="meta">填了自有加速域名（见 README「用自己的域名加速」部署 Cloudflare Worker）后，下次「编译发布」会打包进 App：
         App 下载 update.json 和安装包时<b>最先</b>走这个域名，再走 jsDelivr、GitHub。不填也能用（jsDelivr / GitHub 兜底）。</div>
       <label class="f">自有加速域名（写进 config.json 的 mirror，可留空）</label>
       <div class="row"><input type="url" id="mirrorInput" placeholder="https://gh.example.com" style="flex:1"><button class="btn" onclick="testMirror($('#mirrorInput').value)">测试加速域名</button></div>
       <div id="mirrorRes"></div>
+    </div>
+    <div class="card hidden" id="buildCard">
+      <div class="sec" style="margin-top:0"><h2>编译进度</h2><span class="meta" id="buildElapsed"></span></div>
+      <div id="buildState" class="meta">等待 GitHub 开始运行…</div>
+      <div class="prog"><i id="buildBar" style="width:3%"></i></div>
+      <div class="steplist" id="buildSteps"></div>
+      <div id="buildDone"></div>
     </div>
     <div class="card">
       <div class="sec" style="margin-top:0"><h2>下一次发布</h2></div>
@@ -256,6 +287,32 @@ details.adv summary{cursor:pointer;color:var(--sub);font-size:13px}
 <div id="modalRoot"></div>
 
 <script>
+/* v1.4 编译完成后显示 APK 下载二维码。下面是 Project Nayuki 的 QR Code generator（MIT 许可，原样压缩，许可声明保留），没有任何外部请求。 */
+/*
+ * QR Code generator library (TypeScript)
+ *
+ * Copyright (c) Project Nayuki. (MIT License)
+ * https://www.nayuki.io/page/qr-code-generator-library
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of
+ * this software and associated documentation files (the "Software"), to deal in
+ * the Software without restriction, including without limitation the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+ * the Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ * - The above copyright notice and this permission notice shall be included in
+ *   all copies or substantial portions of the Software.
+ * - The Software is provided "as is", without warranty of any kind, express or
+ *   implied, including but not limited to the warranties of merchantability,
+ *   fitness for a particular purpose and noninfringement. In no event shall the
+ *   authors or copyright holders be liable for any claim, damages or other
+ *   liability, whether in an action of contract, tort or otherwise, arising from,
+ *   out of or in connection with the Software or the use or other dealings in the
+ *   Software.
+ */
+"use strict";var qrcodegen;!function(t){class e{static encodeText(r,n){const o=t.QrSegment.makeSegments(r);return e.encodeSegments(o,n)}static encodeBinary(r,n){const o=t.QrSegment.makeBytes(r);return e.encodeSegments([o],n)}static encodeSegments(t,n,i=1,a=40,h=-1,l=!0){if(!(e.MIN_VERSION<=i&&i<=a&&a<=e.MAX_VERSION)||h<-1||h>7)throw new RangeError("Invalid value");let u,c;for(u=i;;u++){const r=8*e.getNumDataCodewords(u,n),o=s.getTotalBits(t,u);if(o<=r){c=o;break}if(u>=a)throw new RangeError("Data too long")}for(const t of[e.Ecc.MEDIUM,e.Ecc.QUARTILE,e.Ecc.HIGH])l&&c<=8*e.getNumDataCodewords(u,t)&&(n=t);let d=[];for(const e of t){r(e.mode.modeBits,4,d),r(e.numChars,e.mode.numCharCountBits(u),d);for(const t of e.getData())d.push(t)}o(d.length==c);const f=8*e.getNumDataCodewords(u,n);o(d.length<=f),r(0,Math.min(4,f-d.length),d),r(0,(8-d.length%8)%8,d),o(d.length%8==0);for(let t=236;d.length<f;t^=253)r(t,8,d);let m=[];for(;8*m.length<d.length;)m.push(0);return d.forEach((t,e)=>m[e>>>3]|=t<<7-(7&e)),new e(u,n,m,h)}constructor(t,r,n,s){if(this.version=t,this.errorCorrectionLevel=r,this.modules=[],this.isFunction=[],t<e.MIN_VERSION||t>e.MAX_VERSION)throw new RangeError("Version value out of range");if(s<-1||s>7)throw new RangeError("Mask value out of range");this.size=4*t+17;let i=[];for(let t=0;t<this.size;t++)i.push(!1);for(let t=0;t<this.size;t++)this.modules.push(i.slice()),this.isFunction.push(i.slice());this.drawFunctionPatterns();const a=this.addEccAndInterleave(n);if(this.drawCodewords(a),-1==s){let t=1e9;for(let e=0;e<8;e++){this.applyMask(e),this.drawFormatBits(e);const r=this.getPenaltyScore();r<t&&(s=e,t=r),this.applyMask(e)}}o(0<=s&&s<=7),this.mask=s,this.applyMask(s),this.drawFormatBits(s),this.isFunction=[]}getModule(t,e){return 0<=t&&t<this.size&&0<=e&&e<this.size&&this.modules[e][t]}drawFunctionPatterns(){for(let t=0;t<this.size;t++)this.setFunctionModule(6,t,t%2==0),this.setFunctionModule(t,6,t%2==0);this.drawFinderPattern(3,3),this.drawFinderPattern(this.size-4,3),this.drawFinderPattern(3,this.size-4);const t=this.getAlignmentPatternPositions();t.forEach((e,r)=>{t.forEach((n,o)=>{0==r&&0==o||0==r&&o==t.length-1||r==t.length-1&&0==o||this.drawAlignmentPattern(e,n)})}),this.drawFormatBits(0),this.drawVersion()}drawFormatBits(t){const e=this.errorCorrectionLevel.formatBits<<3|t;let r=e;for(let t=0;t<10;t++)r=r<<1^1335*(r>>>9);const s=21522^(e<<10|r);o(s>>>15==0);for(let t=0;t<=5;t++)this.setFunctionModule(8,t,n(s,t));this.setFunctionModule(8,7,n(s,6)),this.setFunctionModule(8,8,n(s,7)),this.setFunctionModule(7,8,n(s,8));for(let t=9;t<15;t++)this.setFunctionModule(14-t,8,n(s,t));for(let t=0;t<8;t++)this.setFunctionModule(this.size-1-t,8,n(s,t));for(let t=8;t<15;t++)this.setFunctionModule(8,this.size-15+t,n(s,t));this.setFunctionModule(8,this.size-8,!0)}drawVersion(){if(this.version<7)return;let t=this.version;for(let e=0;e<12;e++)t=t<<1^7973*(t>>>11);const e=this.version<<12|t;o(e>>>18==0);for(let t=0;t<18;t++){const r=n(e,t),o=this.size-11+t%3,s=Math.floor(t/3);this.setFunctionModule(o,s,r),this.setFunctionModule(s,o,r)}}drawFinderPattern(t,e){for(let r=-4;r<=4;r++)for(let n=-4;n<=4;n++){const o=Math.max(Math.abs(n),Math.abs(r)),s=t+n,i=e+r;0<=s&&s<this.size&&0<=i&&i<this.size&&this.setFunctionModule(s,i,2!=o&&4!=o)}}drawAlignmentPattern(t,e){for(let r=-2;r<=2;r++)for(let n=-2;n<=2;n++)this.setFunctionModule(t+n,e+r,1!=Math.max(Math.abs(n),Math.abs(r)))}setFunctionModule(t,e,r){this.modules[e][t]=r,this.isFunction[e][t]=!0}addEccAndInterleave(t){const r=this.version,n=this.errorCorrectionLevel;if(t.length!=e.getNumDataCodewords(r,n))throw new RangeError("Invalid argument");const s=e.NUM_ERROR_CORRECTION_BLOCKS[n.ordinal][r],i=e.ECC_CODEWORDS_PER_BLOCK[n.ordinal][r],a=Math.floor(e.getNumRawDataModules(r)/8),h=s-a%s,l=Math.floor(a/s);let u=[];const c=e.reedSolomonComputeDivisor(i);for(let r=0,n=0;r<s;r++){let o=t.slice(n,n+l-i+(r<h?0:1));n+=o.length;const s=e.reedSolomonComputeRemainder(o,c);r<h&&o.push(0),u.push(o.concat(s))}let d=[];for(let t=0;t<u[0].length;t++)u.forEach((e,r)=>{(t!=l-i||r>=h)&&d.push(e[t])});return o(d.length==a),d}drawCodewords(t){if(t.length!=Math.floor(e.getNumRawDataModules(this.version)/8))throw new RangeError("Invalid argument");let r=0;for(let e=this.size-1;e>=1;e-=2){6==e&&(e=5);for(let o=0;o<this.size;o++)for(let s=0;s<2;s++){const i=e-s,a=!(e+1&2)?this.size-1-o:o;!this.isFunction[a][i]&&r<8*t.length&&(this.modules[a][i]=n(t[r>>>3],7-(7&r)),r++)}}o(r==8*t.length)}applyMask(t){if(t<0||t>7)throw new RangeError("Mask value out of range");for(let e=0;e<this.size;e++)for(let r=0;r<this.size;r++){let n;switch(t){case 0:n=(r+e)%2==0;break;case 1:n=e%2==0;break;case 2:n=r%3==0;break;case 3:n=(r+e)%3==0;break;case 4:n=(Math.floor(r/3)+Math.floor(e/2))%2==0;break;case 5:n=r*e%2+r*e%3==0;break;case 6:n=(r*e%2+r*e%3)%2==0;break;case 7:n=((r+e)%2+r*e%3)%2==0;break;default:throw new Error("Unreachable")}!this.isFunction[e][r]&&n&&(this.modules[e][r]=!this.modules[e][r])}}getPenaltyScore(){let t=0;for(let r=0;r<this.size;r++){let n=!1,o=0,s=[0,0,0,0,0,0,0];for(let i=0;i<this.size;i++)this.modules[r][i]==n?(o++,5==o?t+=e.PENALTY_N1:o>5&&t++):(this.finderPenaltyAddHistory(o,s),n||(t+=this.finderPenaltyCountPatterns(s)*e.PENALTY_N3),n=this.modules[r][i],o=1);t+=this.finderPenaltyTerminateAndCount(n,o,s)*e.PENALTY_N3}for(let r=0;r<this.size;r++){let n=!1,o=0,s=[0,0,0,0,0,0,0];for(let i=0;i<this.size;i++)this.modules[i][r]==n?(o++,5==o?t+=e.PENALTY_N1:o>5&&t++):(this.finderPenaltyAddHistory(o,s),n||(t+=this.finderPenaltyCountPatterns(s)*e.PENALTY_N3),n=this.modules[i][r],o=1);t+=this.finderPenaltyTerminateAndCount(n,o,s)*e.PENALTY_N3}for(let r=0;r<this.size-1;r++)for(let n=0;n<this.size-1;n++){const o=this.modules[r][n];o==this.modules[r][n+1]&&o==this.modules[r+1][n]&&o==this.modules[r+1][n+1]&&(t+=e.PENALTY_N2)}let r=0;for(const t of this.modules)r=t.reduce((t,e)=>t+(e?1:0),r);const n=this.size*this.size,s=Math.ceil(Math.abs(20*r-10*n)/n)-1;return o(0<=s&&s<=9),t+=s*e.PENALTY_N4,o(0<=t&&t<=2568888),t}getAlignmentPatternPositions(){if(1==this.version)return[];{const t=Math.floor(this.version/7)+2,e=2*Math.floor((8*this.version+3*t+5)/(4*t-4));let r=[6];for(let n=this.size-7;r.length<t;n-=e)r.splice(1,0,n);return r}}static getNumRawDataModules(t){if(t<e.MIN_VERSION||t>e.MAX_VERSION)throw new RangeError("Version number out of range");let r=(16*t+128)*t+64;if(t>=2){const e=Math.floor(t/7)+2;r-=(25*e-10)*e-55,t>=7&&(r-=36)}return o(208<=r&&r<=29648),r}static getNumDataCodewords(t,r){return Math.floor(e.getNumRawDataModules(t)/8)-e.ECC_CODEWORDS_PER_BLOCK[r.ordinal][t]*e.NUM_ERROR_CORRECTION_BLOCKS[r.ordinal][t]}static reedSolomonComputeDivisor(t){if(t<1||t>255)throw new RangeError("Degree out of range");let r=[];for(let e=0;e<t-1;e++)r.push(0);r.push(1);let n=1;for(let o=0;o<t;o++){for(let t=0;t<r.length;t++)r[t]=e.reedSolomonMultiply(r[t],n),t+1<r.length&&(r[t]^=r[t+1]);n=e.reedSolomonMultiply(n,2)}return r}static reedSolomonComputeRemainder(t,r){let n=r.map(t=>0);for(const o of t){const t=o^n.shift();n.push(0),r.forEach((r,o)=>n[o]^=e.reedSolomonMultiply(r,t))}return n}static reedSolomonMultiply(t,e){if(t>>>8!=0||e>>>8!=0)throw new RangeError("Byte out of range");let r=0;for(let n=7;n>=0;n--)r=r<<1^285*(r>>>7),r^=(e>>>n&1)*t;return o(r>>>8==0),r}finderPenaltyCountPatterns(t){const e=t[1];o(e<=3*this.size);const r=e>0&&t[2]==e&&t[3]==3*e&&t[4]==e&&t[5]==e;return(r&&t[0]>=4*e&&t[6]>=e?1:0)+(r&&t[6]>=4*e&&t[0]>=e?1:0)}finderPenaltyTerminateAndCount(t,e,r){return t&&(this.finderPenaltyAddHistory(e,r),e=0),e+=this.size,this.finderPenaltyAddHistory(e,r),this.finderPenaltyCountPatterns(r)}finderPenaltyAddHistory(t,e){0==e[0]&&(t+=this.size),e.pop(),e.unshift(t)}}function r(t,e,r){if(e<0||e>31||t>>>e!=0)throw new RangeError("Value out of range");for(let n=e-1;n>=0;n--)r.push(t>>>n&1)}function n(t,e){return!!(t>>>e&1)}function o(t){if(!t)throw new Error("Assertion error")}e.MIN_VERSION=1,e.MAX_VERSION=40,e.PENALTY_N1=3,e.PENALTY_N2=3,e.PENALTY_N3=40,e.PENALTY_N4=10,e.ECC_CODEWORDS_PER_BLOCK=[[-1,7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],[-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28],[-1,13,22,18,26,18,24,18,22,20,24,28,26,24,20,30,24,28,28,26,30,28,30,30,30,30,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],[-1,17,28,22,16,22,28,26,26,24,28,24,28,22,24,24,30,28,28,26,28,30,24,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30,30]],e.NUM_ERROR_CORRECTION_BLOCKS=[[-1,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25],[-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49],[-1,1,1,2,2,4,4,6,6,8,8,8,10,12,16,12,17,16,18,21,20,23,23,25,27,29,34,34,35,38,40,43,45,48,51,53,56,59,62,65,68],[-1,1,1,2,4,4,4,5,6,8,8,11,11,16,16,18,16,19,21,25,25,25,34,30,32,35,37,40,42,45,48,51,54,57,60,63,66,70,74,77,81]],t.QrCode=e;class s{static makeBytes(t){let e=[];for(const n of t)r(n,8,e);return new s(s.Mode.BYTE,t.length,e)}static makeNumeric(t){if(!s.isNumeric(t))throw new RangeError("String contains non-numeric characters");let e=[];for(let n=0;n<t.length;){const o=Math.min(t.length-n,3);r(parseInt(t.substring(n,n+o),10),3*o+1,e),n+=o}return new s(s.Mode.NUMERIC,t.length,e)}static makeAlphanumeric(t){if(!s.isAlphanumeric(t))throw new RangeError("String contains unencodable characters in alphanumeric mode");let e,n=[];for(e=0;e+2<=t.length;e+=2){let o=45*s.ALPHANUMERIC_CHARSET.indexOf(t.charAt(e));o+=s.ALPHANUMERIC_CHARSET.indexOf(t.charAt(e+1)),r(o,11,n)}return e<t.length&&r(s.ALPHANUMERIC_CHARSET.indexOf(t.charAt(e)),6,n),new s(s.Mode.ALPHANUMERIC,t.length,n)}static makeSegments(t){return""==t?[]:s.isNumeric(t)?[s.makeNumeric(t)]:s.isAlphanumeric(t)?[s.makeAlphanumeric(t)]:[s.makeBytes(s.toUtf8ByteArray(t))]}static makeEci(t){let e=[];if(t<0)throw new RangeError("ECI assignment value out of range");if(t<128)r(t,8,e);else if(t<16384)r(2,2,e),r(t,14,e);else{if(!(t<1e6))throw new RangeError("ECI assignment value out of range");r(6,3,e),r(t,21,e)}return new s(s.Mode.ECI,0,e)}static isNumeric(t){return s.NUMERIC_REGEX.test(t)}static isAlphanumeric(t){return s.ALPHANUMERIC_REGEX.test(t)}constructor(t,e,r){if(this.mode=t,this.numChars=e,this.bitData=r,e<0)throw new RangeError("Invalid argument");this.bitData=r.slice()}getData(){return this.bitData.slice()}static getTotalBits(t,e){let r=0;for(const n of t){const t=n.mode.numCharCountBits(e);if(n.numChars>=1<<t)return 1/0;r+=4+t+n.bitData.length}return r}static toUtf8ByteArray(t){t=encodeURI(t);let e=[];for(let r=0;r<t.length;r++)"%"!=t.charAt(r)?e.push(t.charCodeAt(r)):(e.push(parseInt(t.substring(r+1,r+3),16)),r+=2);return e}}s.NUMERIC_REGEX=/^[0-9]*$/,s.ALPHANUMERIC_REGEX=/^[A-Z0-9 $%*+.\/:-]*$/,s.ALPHANUMERIC_CHARSET="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:",t.QrSegment=s}(qrcodegen||(qrcodegen={})),function(t){!function(t){class e{constructor(t,e){this.ordinal=t,this.formatBits=e}}e.LOW=new e(0,1),e.MEDIUM=new e(1,0),e.QUARTILE=new e(2,3),e.HIGH=new e(3,2),t.Ecc=e}(t.QrCode||(t.QrCode={}))}(qrcodegen||(qrcodegen={})),function(t){!function(t){class e{constructor(t,e){this.modeBits=t,this.numBitsCharCount=e}numCharCountBits(t){return this.numBitsCharCount[Math.floor((t+7)/17)]}}e.NUMERIC=new e(1,[10,12,14]),e.ALPHANUMERIC=new e(2,[9,11,13]),e.BYTE=new e(4,[8,16,16]),e.KANJI=new e(8,[8,10,12]),e.ECI=new e(7,[0,0,0]),t.Mode=e}(t.QrSegment||(t.QrSegment={}))}(qrcodegen||(qrcodegen={}));
+</script>
+<script>
 /* ================= 基础工具 ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -277,7 +334,7 @@ const OFFLINE = location.protocol === 'file:';
 const VIA_WORKER = !!META('repo') && /^https?:$/.test(location.protocol);
 const DEFAULT_API = VIA_WORKER ? location.origin + '/api' : 'https://api.github.com';
 let conf = { owner: LS.get('owner') || META('repo').split('/')[0] || '', repo: LS.get('repo') || META('repo').split('/')[1] || '',
-  branch: LS.get('branch') || META('branch') || 'main', token: LS.get('token'), api: LS.get('api') || DEFAULT_API };
+  branch: LS.get('branch') || META('branch') || 'main', token: LS.get('tokenEnc') ? '' : LS.get('token'), api: LS.get('api') || DEFAULT_API };
 const apiBase = () => String(conf.api || 'https://api.github.com').trim().replace(/\/+$/, '');
 const NET_HINT = '连接 GitHub 失败：大陆网络可尝试 离线后台 / 设置 API 代理 / 换网络';
 function showNetErr(on) {
@@ -319,6 +376,8 @@ async function gh(path, opts = {}) {
   try {
     r = await fetch(apiBase() + path, {
       ...opts,
+      // v1.4：经自有域名（同一个域名）打开时带上管理密码的登录 Cookie；跨域（api.github.com 等）不带
+      credentials: sameOriginApi() ? 'include' : 'omit',
       headers: { 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Authorization': 'Bearer ' + conf.token, ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
     });
   } catch (e) {
@@ -329,6 +388,7 @@ async function gh(path, opts = {}) {
   showNetErr(false);
   if (r.status === 204) return null;
   const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && j.admin_login) { adminLoginExpired(); const e = new Error('管理密码登录已过期，请重新登录'); e.status = 401; e.adminLogin = true; throw e }
   if (!r.ok) { const e = new Error(j.message || ('HTTP ' + r.status)); e.status = r.status; throw e }
   return j;
 }
@@ -517,10 +577,16 @@ async function testMirror(u) {
 }
 function renderAll() { renderList('sources'); renderList('parses'); renderPlayer(); renderNotice(); renderMirror(); refreshBar(); if (document.querySelector('main section:not(.hidden)') == null) switchTab('sources') }
 
-function statusOf(kind, url) { return (status[kind] || {})[url] }
+function statusOf(kind, url) {
+  // v1.4：浏览器测速结果（本次打开页面后测的）比仓库里的 status.json 新时优先显示
+  const b = (browserStatus[kind] || {})[url], g = (status[kind] || {})[url];
+  if (b && (!g || b.lastCheck >= (g.lastCheck || 0))) return b;
+  return g;
+}
 function statusHtml(kind, url) {
   const st = statusOf(kind, url);
   if (!st) return { dot: '', text: '尚未测速（点「一键测速」）' };
+  if (st.unverified) return { dot: '', text: `<span class="tag warn">未验证</span> · 浏览器测不了（多半是跨域限制），点「⚡ 一键测速」由 GitHub 服务器测` };
   const lat = st.ok ? `<span class="tag ${st.latency < 800 ? 'ok' : 'warn'}">${st.latency}ms</span>` : `<span class="tag bad">失败</span>`;
   const fail = st.failCount ? ` · <span style="color:var(--bad)">连续失败 ${st.failCount} 次</span>` : '';
   return { dot: st.ok ? 'ok' : 'bad', text: `${lat} · 上次检测 ${ago(st.lastCheck)}${fail}${st.error && !st.ok ? ' · ' + esc(st.error) : ''}` };
@@ -550,7 +616,7 @@ function renderList(kind) {
         <label class="sw" title="${it.enabled ? '已启用' : '已停用'}"><input type="checkbox" ${it.enabled ? 'checked' : ''} onchange="toggleEnabled('${kind}',${i},this.checked)"><span></span></label></div>
       <div class="url">${esc(it[field])}</div>
       <div class="meta">${st.text}</div>
-      ${isSrc ? sourceChips(it) : parseChips(it)}
+      ${advMode() ? (isSrc ? sourceChips(it) : parseChips(it)) : ''}
       <div class="acts">
         <button class="btn sm" onclick="move('${kind}',${i},-1)" ${neighbor(kind, i, -1) < 0 ? 'disabled' : ''}>↑</button>
         <button class="btn sm" onclick="move('${kind}',${i},1)" ${neighbor(kind, i, 1) < 0 ? 'disabled' : ''}>↓</button>
@@ -683,7 +749,7 @@ function kernelSelect(id, v) { return `<select id="${id}">${KERNELS.map(([k, l])
 function editCard(kind, it, i) {
   const isSrc = kind === 'sources', field = isSrc ? 'api' : 'url';
   let extra = '';
-  if (isSrc) {
+  if (isSrc && advMode()) {
     const a = it.adFilter || normAd({});
     const own = new Set(ownedOf(it).map(p => p.key));
     const gParses = it.parses.filter(k => !own.has(k));
@@ -710,7 +776,7 @@ function editCard(kind, it, i) {
           <label class="f">单段广告最长秒数（超过的不算广告，默认 30）</label><input type="number" id="e_admax" min="5" max="300" value="${a.discontinuityMax}">
         </details>
       </div></div>`;
-  } else {
+  } else if (!isSrc) {
     const h = it.headers || {};
     extra = `<details class="adv" ${h.Referer || h['User-Agent'] || it.timeout || it.jsonPath ? 'open' : ''}><summary>高级设置（请求头 / 超时 / 返回字段）</summary>
       <label class="f">Referer（可选，有些解析要求带来源页）</label><input type="text" id="e_ref" value="${esc(h.Referer || '')}" placeholder="https://">
@@ -742,6 +808,10 @@ function saveEdit(kind, i) {
   if (!isUrl(url)) { $('#e_err').textContent = '请填写以 http:// 或 https:// 开头的完整地址'; return }
   if (cfg[kind].some((x, j) => j !== i && x[field] === url)) { $('#e_err').textContent = '这个地址已经存在了'; return }
   const patch = { name: name || hostOf(url), [field]: url, type: $('#e_type').value };
+  if (isSrc && !$('#e_adkw')) {
+    // v1.4 普通模式：只改名称 / 地址 / 类型，解析 / 内核 / 去广告保持原样
+    Object.assign(cfg[kind][i], patch); editing = null; renderList(kind); renderList('parses'); refreshBar(); return;
+  }
   if (isSrc) {
     const checked = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(x => x.value);
     const pr = readParseRows($('#e_err').closest('.card'));
@@ -881,6 +951,7 @@ function closeModal() { $('#modalRoot').innerHTML = '' }
 
 function openAdd(kind) {
   const isSrc = kind === 'sources';
+  if (isSrc) return openAddSource();
   modal(`<h3>${isSrc ? '添加播放源' : '添加解析接口'}</h3>
     <div class="meta">${isSrc ? '只需要填地址，名称可以留空（自动用域名）。JSON / XML 格式会自动识别。' : '填写解析地址前缀，播放地址会拼接在它后面。'}</div>
     <label class="f">名称（可留空）</label><input type="text" id="a_name" placeholder="${isSrc ? '例如：资源站A' : '例如：解析1'}">
@@ -918,6 +989,7 @@ function openAdd(kind) {
 
 function openBulk(kind) {
   const isSrc = kind === 'sources';
+  if (isSrc) return openBulkSources();
   modal(`<h3>批量添加${isSrc ? '播放源' : '解析接口'}</h3>
     <div class="meta">每行一个。可以只写地址，也可以写成「名称,地址」或「名称 地址」。重复的地址会自动跳过。</div>
     <textarea id="b_text" style="min-height:180px;margin-top:10px" placeholder="${isSrc ? '资源站A,https://your-api.example/api.php/provide/vod\nhttps://another.example/api.php/provide/vod/at/xml' : '解析1,https://your-parse.example/?url='}"></textarea>
@@ -1094,6 +1166,8 @@ function openDiff() {
 let saving = false;
 async function save(publish) {
   if (saving) return;
+  // 普通模式看不到解析绑定：指向已删除解析的失效绑定（多半是手改 config.json 留下的）直接清掉，不拿看不见的问题拦住保存；有效的隐藏绑定保留
+  if (!advMode() && danglingBindings().length) { danglingBindings().forEach(({ keys }) => keys.forEach(unbind)); renderAll() }
   const errs = validate();
   if (errs.length) {
     const fix = danglingBindings().length ? '<button class="btn" onclick="cleanDangling()">🧹 一键清理失效绑定</button>' : '';
@@ -1117,7 +1191,7 @@ async function save(publish) {
     if (publish) {
       await dispatch('build.yml', { release: 'true', changelog: $('#relLog').value.split('\n').map(s => s.trim()).filter(Boolean).join('|'), force: $('#relForce').checked ? 'true' : 'false' });
       hideSpeedBanner();
-      expectRun('build.yml'); toast('✅ 已保存，并已开始编译发布（约 5~10 分钟）', 4000); switchTab('release');
+      expectRun('build.yml'); trackBuild(Date.now()); toast('✅ 已保存，并已开始编译发布（约 5~10 分钟）', 4000); switchTab('release');
     } else toast('✅ 已保存到仓库（不会编译；点「编译发布」后 App 才会更新）', 3600);
   } catch (e) {
     if (e.status === 409 || e.status === 422) toast('❌ 保存冲突：仓库里的配置已被其他地方修改，请点「刷新」后重试', 5000);
@@ -1300,6 +1374,404 @@ async function checkLiveUpdate() {
   } finally { btn.disabled = false }
 }
 
+/* ================= v1.4 普通 / 高级 模式 ================= */
+const advMode = () => LS.get('mode') === 'adv';
+function applyMode() {
+  const adv = advMode();
+  document.body.classList.toggle('basic', !adv);
+  document.querySelectorAll('#modeSw button').forEach(b => b.classList.toggle('on', (b.dataset.m === 'adv') === adv));
+  const cur = document.querySelector('#tabs button.on');
+  if (!adv && cur && cur.dataset.t === 'parses') switchTab('sources');
+  if (cfg) { editing = null; renderList('sources'); renderList('parses') }
+}
+document.querySelectorAll('#modeSw button').forEach(b => b.onclick = () => { LS.set('mode', b.dataset.m); applyMode() });
+
+/* ================= v1.4 添加播放源：自动识别 JSON / XML、自动命名、自动测速 ================= */
+const browserStatus = { sources: {}, parses: {} };
+/** 从域名起个名字：api.ffzyapi.com → ffzyapi；IP 原样 */
+function autoName(u) {
+  const host = hostOf(u).replace(/:\d+$/, '').toLowerCase();
+  if (!host) return '';
+  if (/^\d+(\.\d+){3}$/.test(host) || host.includes(':')) return host;
+  let parts = host.split('.').filter(Boolean);
+  const two = parts.slice(-2).join('.');
+  if (parts.length > 2 && /^(com|net|org|gov|edu)\.(cn|hk|tw)$/.test(two)) parts = parts.slice(0, -2);
+  else if (parts.length > 1) parts = parts.slice(0, -1);
+  while (parts.length > 1 && /^(www|api|m|v|vod|cj|caiji|zy|zyapi|collect|data)$/.test(parts[0])) parts.shift();
+  return parts[parts.length - 1] || host;
+}
+/** 同一个接口的 JSON 地址和 XML 地址（苹果CMS v10：…/provide/vod 与 …/provide/vod/at/xml） */
+function apiVariants(u) {
+  const full = cleanApi(u), q = full.indexOf('?');
+  const path = (q < 0 ? full : full.slice(0, q)).replace(/\/+$/, ''), query = q < 0 ? '' : full.slice(q);
+  const jsonPath = path.replace(/\/at\/(xml|json)$/i, '');
+  return { json: jsonPath + query, xml: jsonPath + '/at/xml' + query, preferXml: /\/at\/xml$/i.test(path) };
+}
+/** 解析 ac=list 的返回：{fmt, cats, total}（XML 不用 DOMParser，Node 测试里也能跑） */
+function parseProbe(text) {
+  text = String(text || '').replace(/^\uFEFF/, '').trim();
+  if (text.startsWith('<')) {
+    const cats = (text.match(/<ty\b/g) || []).length;
+    const m = text.match(/<list\b[^>]*recordcount="(\d+)"/);
+    return { fmt: 'xml', cats, total: m ? +m[1] : (text.match(/<video\b/g) || []).length };
+  }
+  const j = JSON.parse(text);
+  return { fmt: 'json', cats: (j.class || []).length, total: +(j.total || (j.list || []).length || 0) };
+}
+/** 测一个地址：{ok, latency, cats, total} / {ok:false, reason} / {unverified:true}（跨域 / http 页面限制，浏览器测不了） */
+async function probeOne(url, ms = 8000) {
+  if (location.protocol === 'https:' && url.startsWith('http:')) return { unverified: true, reason: 'http 地址浏览器不能从 https 页面测' };
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), ms), t0 = performance.now();
+  try {
+    const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'ac=list', { signal: ctrl.signal, credentials: 'omit' });
+    const body = await r.text(), latency = Math.round(performance.now() - t0);
+    if (!r.ok) return { ok: false, reason: 'HTTP ' + r.status };
+    let p; try { p = parseProbe(body) } catch (e) { return { ok: false, reason: '返回的不是有效的 JSON / XML' } }
+    if (!p.cats && !p.total) return { ok: false, reason: '能访问，但没有分类或影片' };
+    return { ok: true, latency, ...p };
+  } catch (e) {
+    if (e.name === 'AbortError') return { ok: false, reason: (ms / 1000) + ' 秒内没有响应' };
+    return { unverified: true, reason: '跨域限制（CORS）或网络错误' };
+  } finally { clearTimeout(timer) }
+}
+/** 自动识别：JSON 和 XML 两种格式同时试 ac=list，能用的那个胜出（都能用时按地址本来的格式，默认 JSON） */
+async function detectSource(u) {
+  const v = apiVariants(u);
+  const [j, x] = await Promise.all([probeOne(v.json), probeOne(v.xml)]);
+  const pick = (a, b) => a.ok ? a : b.ok ? b : null;
+  const best = v.preferXml ? pick({ ...x, api: v.xml, type: 'xml' }, { ...j, api: v.json, type: 'json' }) : pick({ ...j, api: v.json, type: 'json' }, { ...x, api: v.xml, type: 'xml' });
+  if (best) return best;
+  if (j.unverified || x.unverified) return { unverified: true, api: v.preferXml ? v.xml : v.json, type: v.preferXml ? 'xml' : 'json', reason: j.reason || x.reason };
+  return { ok: false, api: v.preferXml ? v.xml : v.json, type: v.preferXml ? 'xml' : 'json', reason: j.reason || x.reason };
+}
+function noteBrowser(api, r) {
+  browserStatus.sources[api] = r.unverified ? { unverified: true, lastCheck: Math.floor(Date.now() / 1000) }
+    : { ok: !!r.ok, latency: r.latency || 0, lastCheck: Math.floor(Date.now() / 1000), failCount: 0, error: r.ok ? '' : r.reason };
+}
+function newSource(name, api, type) {
+  return { key: uid('s'), name, api, type, enabled: true, order: 0, default: cfg.sources.length === 0, parses: [], lineParses: {}, adFilter: null, kernel: '' };
+}
+function openAddSource() {
+  const adv = advMode();
+  modal(`<h3>添加播放源</h3>
+    <div class="meta">只需要粘贴接口地址：自动识别 JSON / XML、自动用域名起名、自动测速。测不通的源不会添加（可以选「仍然添加」）。</div>
+    <label class="f">接口地址</label><input type="url" id="a_url" placeholder="https://your-api.example/api.php/provide/vod">
+    <label class="f">名称（可留空，自动用域名）</label><input type="text" id="a_name" placeholder="">
+    <div class="err" id="a_err"></div><div id="a_res"></div>
+    ${adv ? `<details class="adv" id="a_pbox"><summary>这个源需要解析接口吗？<span class="opt-tag">可选</span>（大多数不需要，点开添加）</summary>${parseRowsBox(null)}</details>` : ''}
+    <div class="foot"><span class="sp"></span><button class="btn ghost" onclick="closeModal()">取消</button><button class="btn hidden" id="a_force">仍然添加</button><button class="btn pri" id="a_ok">识别并添加</button></div>`);
+  const u = $('#a_url'); u.focus();
+  let last = null, seq = 0;
+  const run = async () => {
+    if (!$('#a_url')) return null;
+    const url = u.value.trim(); last = null;
+    if (!isUrl(url)) { $('#a_res').innerHTML = ''; return null }
+    if (!$('#a_name').value.trim()) $('#a_name').placeholder = autoName(url);
+    const my = ++seq;
+    $('#a_res').innerHTML = '<div class="res info">正在识别（同时试 JSON 和 XML）…</div>';
+    const r = await detectSource(url);
+    if (my !== seq || !$('#a_res')) return null; // 又改了地址 / 弹窗已关
+    last = r;
+    $('#a_res').innerHTML = r.ok ? `<div class="res ok">✅ ${r.type === 'xml' ? 'XML' : 'JSON'} 格式，${r.cats} 个分类${r.total ? '，共 ' + r.total + ' 部' : ''}，${r.latency}ms</div>`
+      : r.unverified ? `<div class="res warn">⚠️ 浏览器测不了（${esc(r.reason)}），不代表源不可用。会先按 ${r.type === 'xml' ? 'XML' : 'JSON'} 添加，保存后点「⚡ 一键测速」由 GitHub 服务器测。</div>`
+      : `<div class="res bad">❌ 测不通：${esc(r.reason)}。这个源不会添加；确定要用的话点「仍然添加」。</div>`;
+    $('#a_force').classList.toggle('hidden', !(r && !r.ok && !r.unverified));
+    return r;
+  };
+  let deb = null;
+  u.oninput = () => { $('#a_err').textContent = ''; clearTimeout(deb); deb = setTimeout(run, 700) };
+  u.onpaste = () => { clearTimeout(deb); setTimeout(run, 50) };
+  const add = force => {
+    const r = last, url = u.value.trim();
+    if (!isUrl(url)) { $('#a_err').textContent = '请填写以 http:// 或 https:// 开头的完整地址'; return }
+    const api = r ? r.api : cleanApi(url), type = r ? r.type : detectType(url);
+    if (cfg.sources.some(x => x.api === api || x.api === cleanApi(url))) { $('#a_err').textContent = '这个地址已经添加过了'; return }
+    if (r && !r.ok && !r.unverified && !force) { $('#a_err').textContent = '测不通的源不添加；确定要用请点「仍然添加」'; return }
+    const pr = adv && $('#a_pbox') ? readParseRows($('#a_pbox')) : { rows: [] };
+    if (pr.err) { $('#a_err').textContent = pr.err; $('#a_pbox').open = true; return }
+    const src = newSource($('#a_name').value.trim() || autoName(url), api, type);
+    cfg.sources.push(src);
+    if (pr.rows.length) { const { own, lineMap } = applyOwnedParses(src, pr.rows); src.parses = own; src.lineParses = lineMap }
+    if (r) noteBrowser(api, r);
+    if ($('#autoSort').checked && r && r.ok) sortBySpeed(true);
+    closeModal(); renderList('sources'); renderList('parses'); refreshBar();
+    toast(`已添加「${esc(src.name)}」${r && r.ok ? '（' + r.latency + 'ms）' : ''}，记得点底部「保存并编译发布」`);
+  };
+  $('#a_ok').onclick = async () => {
+    clearTimeout(deb);
+    if (!last || u.value.trim() && last.api !== apiVariants(u.value.trim())[last.type]) await run();
+    if ($('#a_url')) add(false);
+  };
+  $('#a_force').onclick = () => add(true);
+}
+function openBulkSources() {
+  modal(`<h3>批量添加播放源</h3>
+    <div class="meta">每行一个，可以只写地址，也可以写「名称,地址」。会逐个自动识别格式并测速，测不通的先列出来，你决定要不要加。</div>
+    <textarea id="b_text" style="min-height:160px;margin-top:10px" placeholder="资源站A,https://your-api.example/api.php/provide/vod&#10;https://another.example/api.php/provide/vod/at/xml"></textarea>
+    <div id="b_res"></div>
+    <div class="foot"><button class="btn ghost" onclick="closeModal()">关闭</button><button class="btn hidden" id="b_force">仍然添加测不通的</button><button class="btn pri" id="b_ok">识别并添加</button></div>`);
+  let failed = [];
+  $('#b_ok').onclick = async () => {
+    const lines = $('#b_text').value.split(/\n/).map(l => l.trim()).filter(Boolean);
+    const items = [], seen = new Set(); let bad = 0, skip = 0;
+    for (const line of lines) {
+      const m = line.match(/https?:\/\/\S+/i); if (!m) { bad++; continue }
+      const url = m[0].replace(/[,，]$/, ''), name = line.replace(m[0], '').replace(/[,，$|\s]+/g, ' ').trim();
+      const v = apiVariants(url);
+      if (seen.has(v.json) || cfg.sources.some(x => x.api === v.json || x.api === v.xml)) { skip++; continue }
+      seen.add(v.json); items.push({ url, name });
+    }
+    $('#b_ok').disabled = true; failed = [];
+    let add = 0, unv = 0, done = 0;
+    const work = items.slice();
+    const show = () => $('#b_res').innerHTML = `<div class="res info">识别中 ${done}/${items.length}…</div>`;
+    show();
+    await Promise.all([0, 1, 2, 3].map(async () => {
+      for (let it; (it = work.shift());) {
+        const r = await detectSource(it.url); done++; show();
+        if (r.ok || r.unverified) { cfg.sources.push(newSource(it.name || autoName(it.url), r.api, r.type)); noteBrowser(r.api, r); add++; if (r.unverified) unv++ }
+        else failed.push({ ...it, r });
+      }
+    }));
+    if ($('#autoSort').checked) sortBySpeed(true);
+    renderList('sources'); refreshBar(); $('#b_ok').disabled = false;
+    $('#b_res').innerHTML = `<div class="res ${add ? 'ok' : 'warn'}">新增 ${add} 个${unv ? `（其中 ${unv} 个浏览器测不了，标「未验证」）` : ''}${skip ? `，跳过重复 ${skip} 个` : ''}${bad ? `，${bad} 行没有找到地址` : ''}</div>`
+      + (failed.length ? `<div class="res bad">测不通、没有添加的 ${failed.length} 个：<br>${failed.map(f => esc((f.name || autoName(f.url)) + '：' + f.r.reason)).join('<br>')}</div>` : '');
+    $('#b_force').classList.toggle('hidden', !failed.length);
+  };
+  $('#b_force').onclick = () => {
+    failed.forEach(f => { cfg.sources.push(newSource(f.name || autoName(f.url), f.r.api, f.r.type)); noteBrowser(f.r.api, f.r) });
+    toast(`已添加 ${failed.length} 个测不通的源`); failed = []; renderList('sources'); refreshBar(); closeModal();
+  };
+}
+/** 浏览器里测全部播放源（4 个并发） */
+async function browserTestAll() {
+  const list = cfg.sources.filter(s => s.enabled), work = list.slice();
+  if (!list.length) return toast('还没有播放源');
+  toast(`正在浏览器里测 ${list.length} 个源…`);
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    for (let s; (s = work.shift());) { noteBrowser(s.api, await probeOne(s.api)); renderList('sources') }
+  }));
+  const ok = list.filter(s => (browserStatus.sources[s.api] || {}).ok).length, unv = list.filter(s => (browserStatus.sources[s.api] || {}).unverified).length;
+  if ($('#autoSort').checked) sortBySpeed(true);
+  toast(`浏览器测速完成：${ok} 个可用，${list.length - ok - unv} 个失败${unv ? `，${unv} 个测不了（跨域，请用「⚡ 一键测速」）` : ''}`, 4500);
+}
+/** 排序键：和 App 一样，能用的按耗时，未测 / 未验证居中，失败的最后 */
+function speedRank(st) { if (!st || st.unverified) return 1e6; return st.ok ? st.latency : 1e7 }
+function sortBySpeed(quiet) {
+  const before = cfg.sources.map(s => s.key).join();
+  cfg.sources = cfg.sources.map((s, i) => ({ s, i, k: speedRank(statusOf('sources', s.api)) })).sort((a, b) => a.k - b.k || a.i - b.i).map(x => x.s);
+  renderList('sources'); refreshBar();
+  if (!quiet) toast(before === cfg.sources.map(s => s.key).join() ? '已经是按速度排好的' : '已按速度排序（快的在前），记得保存');
+}
+/** 一键清理：测速失败的源移到「已移除」（可以恢复），它们的专属解析留着（恢复源后自动生效） */
+function cleanDead() {
+  const dead = cfg.sources.filter(s => { const st = statusOf('sources', s.api); return st && !st.unverified && st.ok === false });
+  if (!dead.length) return toast('没有测速失败的源（先点「⚡ 一键测速」或「🌐 浏览器测速」）', 3500);
+  if (!confirm(`把这 ${dead.length} 个测速失败的源移到「已移除」？\n\n${dead.map(s => '· ' + (s.name || hostOf(s.api))).join('\n')}\n\n可以随时恢复；保存后生效。`)) return;
+  const now = Math.floor(Date.now() / 1000);
+  dead.forEach(s => removed.push({ kind: 'sources', item: s, removedAt: now, reason: '后台一键清理（测速失败）' }));
+  const keys = new Set(dead.map(s => s.key));
+  cfg.sources = cfg.sources.filter(s => !keys.has(s.key));
+  if (cfg.sources.length && !cfg.sources.some(s => s.default)) cfg.sources[0].default = true;
+  renderList('sources'); renderList('parses'); refreshBar(); toast(`已清理 ${dead.length} 个失效源，记得保存`);
+}
+
+/* ================= v1.4 经自有域名打开 + 管理密码登录（Worker 层） ================= */
+function sameOriginApi() { try { return /^https?:$/.test(location.protocol) && new URL(apiBase()).origin === location.origin } catch (e) { return false } }
+function adminLoginExpired() {
+  const el = $('#netErr'); if (!el) return;
+  el.classList.remove('hidden');
+  el.innerHTML = `🔒 加速域名的管理密码登录已过期（或还没登录）。<div class="row" style="margin-top:8px"><a class="btn sm pri" href="${location.origin}/admin/login?next=/admin/">重新登录</a></div>`;
+}
+
+/* ================= v1.4 管理密码（浏览器层）：令牌用 AES-GCM 加密保存 ================= */
+const PBKDF2_ITER = 250000;
+const vault = { key: null, salt: null, iter: PBKDF2_ITER };
+const b64e = u8 => { let s = ''; u8.forEach(b => s += String.fromCharCode(b)); return btoa(s) };
+const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function deriveKey(pw, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function encryptWithKey(key, salt, iter, token) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(token)));
+  return { v: 1, alg: 'AES-GCM', kdf: 'PBKDF2-SHA256', iter, salt: b64e(salt), iv: b64e(iv), ct: b64e(ct) };
+}
+/** 加密令牌：随机 16 字节盐 + 12 字节 IV，PBKDF2-SHA256 25 万次派生 AES-256-GCM 密钥；密码本身不保存 */
+async function encryptToken(token, pw, iter = PBKDF2_ITER) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await deriveKey(pw, salt, iter);
+  return { blob: await encryptWithKey(key, salt, iter, token), key, salt, iter };
+}
+/** 解密；密码不对时 AES-GCM 校验失败会抛异常 */
+async function decryptToken(blob, pw) {
+  const salt = b64d(blob.salt), iter = Math.max(100000, +blob.iter || PBKDF2_ITER);
+  const key = await deriveKey(pw, salt, iter);
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(blob.iv) }, key, b64d(blob.ct));
+  return { token: new TextDecoder().decode(pt), key, salt, iter };
+}
+const tokenBlob = () => { try { return JSON.parse(LS.get('tokenEnc') || 'null') } catch (e) { return null } };
+/** 保存令牌：开了管理密码就加密保存（并删掉明文），没开就照旧 */
+async function saveToken(token) {
+  if (tokenBlob() && vault.key) { LS.set('tokenEnc', JSON.stringify(await encryptWithKey(vault.key, vault.salt, vault.iter, token))); LS.del('token') }
+  else if (tokenBlob() && !vault.key) { LS.del('tokenEnc'); LS.set('token', token) }
+  else LS.set('token', token);
+}
+function openUnlock(msg) {
+  modal(`<h3>🔒 输入管理密码</h3>
+    <div class="meta">这个浏览器里的 GitHub 令牌是用管理密码加密保存的，解锁后才能读写仓库。密码不会保存，也不会发到任何地方。</div>
+    <label class="f">管理密码</label><input type="password" id="u_pw" autocomplete="current-password">
+    <div class="err" id="u_err">${esc(msg || '')}</div>
+    <div class="foot"><button class="btn ghost" id="u_forget">忘记密码</button><span class="sp"></span><button class="btn pri" id="u_ok">解锁</button></div>`, true);
+  const go = async () => {
+    const pw = $('#u_pw').value; if (!pw) return;
+    $('#u_ok').disabled = true; $('#u_err').textContent = '解锁中…';
+    try {
+      const r = await decryptToken(tokenBlob(), pw);
+      Object.assign(vault, { key: r.key, salt: r.salt, iter: r.iter }); conf.token = r.token;
+      closeModal(); reloadAll();
+    } catch (e) { $('#u_err').textContent = '密码不对'; $('#u_ok').disabled = false; $('#u_pw').select() }
+  };
+  $('#u_ok').onclick = go; $('#u_pw').onkeydown = e => { if (e.key === 'Enter') go() }; $('#u_pw').focus();
+  $('#u_forget').onclick = () => {
+    if (!confirm('忘记管理密码只能清除这个浏览器里保存的令牌，然后重新填一次令牌（可以在 GitHub 重新生成一个，旧的可以顺手删掉）。\n仓库、配置都不受影响。确定清除吗？')) return;
+    LS.del('tokenEnc'); LS.del('token'); conf.token = ''; vault.key = null;
+    closeModal(); toast('已清除保存的令牌，请重新填写', 4000); openSetup(true);
+  };
+}
+function passwordSection() {
+  const on = !!tokenBlob();
+  const worker = META('locked') ? `<div class="meta" style="margin-top:6px">加速域名也开了管理密码（ADMIN_PASSWORD）。<a href="${location.origin}/admin/logout">退出这个域名的登录</a></div>` : '';
+  return `<details class="adv box2" id="pwBox" ${on ? '' : ''}><summary>🔒 管理密码（${on ? '<b style="color:var(--ok)">已开启</b>' : '可选，未开启'}）</summary>
+    <div class="meta" style="margin-top:6px">开启后令牌在这个浏览器里<b>加密保存</b>（AES-GCM，密钥由密码经 PBKDF2-SHA256 ${PBKDF2_ITER / 10000} 万次派生，随机盐），每次打开后台先输密码解锁。密码本身不保存；忘了只能清除令牌重新填。</div>
+    ${on ? `<label class="f">当前密码</label><input type="password" id="pw_cur" autocomplete="current-password">
+      <label class="f">新密码（修改时填）</label><input type="password" id="pw_new" autocomplete="new-password"><input type="password" id="pw_new2" placeholder="再输一次" autocomplete="new-password" style="margin-top:6px">
+      <div class="row" style="margin-top:8px"><button class="btn sm" onclick="changePassword()">修改密码</button><button class="btn sm danger" onclick="removePassword()">移除密码</button></div>`
+    : `<label class="f">设置密码（至少 6 位）</label><input type="password" id="pw_new" autocomplete="new-password"><input type="password" id="pw_new2" placeholder="再输一次" autocomplete="new-password" style="margin-top:6px">
+      <div class="row" style="margin-top:8px"><button class="btn sm pri" onclick="setPassword()">设置管理密码</button></div>`}
+    <div class="err" id="pw_err"></div>${worker}</details>`;
+}
+function pwErr(m, ok) { const e = $('#pw_err'); e.style.color = ok ? 'var(--ok)' : ''; e.textContent = m }
+function newPw() {
+  const a = $('#pw_new').value, b = $('#pw_new2').value;
+  if (a.length < 6) { pwErr('密码至少 6 位'); return null }
+  if (a !== b) { pwErr('两次输入的密码不一样'); return null }
+  return a;
+}
+async function setPassword() {
+  if (!conf.token) return pwErr('先填好令牌并「验证并连接」，再设置管理密码');
+  const pw = newPw(); if (!pw) return;
+  const r = await encryptToken(conf.token, pw);
+  LS.set('tokenEnc', JSON.stringify(r.blob)); LS.del('token'); // 明文令牌迁移成密文
+  Object.assign(vault, { key: r.key, salt: r.salt, iter: r.iter });
+  closeModal(); toast('🔒 已开启管理密码：令牌已加密保存，下次打开后台要先输密码', 4500);
+}
+async function changePassword() {
+  const pw = newPw(); if (!pw) return;
+  try { await decryptToken(tokenBlob(), $('#pw_cur').value) } catch (e) { return pwErr('当前密码不对') }
+  const r = await encryptToken(conf.token, pw);
+  LS.set('tokenEnc', JSON.stringify(r.blob)); Object.assign(vault, { key: r.key, salt: r.salt, iter: r.iter });
+  closeModal(); toast('🔒 管理密码已修改');
+}
+async function removePassword() {
+  let r; try { r = await decryptToken(tokenBlob(), $('#pw_cur').value) } catch (e) { return pwErr('当前密码不对') }
+  if (!confirm('移除管理密码后，令牌会以明文保存在这个浏览器里。确定吗？')) return;
+  LS.set('token', r.token); LS.del('tokenEnc'); vault.key = null;
+  closeModal(); toast('已移除管理密码');
+}
+
+/* ================= v1.4 编译进度 + 下载二维码 ================= */
+let build = null;
+/** 把 run + jobs 整理成进度（纯函数）：{phase, step, done, total, pct, failed} */
+function buildSummary(run, jobs) {
+  const steps = (jobs || []).flatMap(j => (j.steps || []).map(s => ({ ...s, job: j.name })));
+  const total = steps.length, done = steps.filter(s => s.status === 'completed').length;
+  const now = steps.find(s => s.status === 'in_progress') || steps.find(s => s.status === 'queued' && done > 0);
+  const failed = steps.find(s => s.conclusion === 'failure');
+  const phase = !run ? 'waiting' : run.status === 'completed' ? (run.conclusion === 'success' ? 'success' : 'failure') : run.status === 'in_progress' && total ? 'running' : 'queued';
+  const pct = phase === 'success' ? 100 : total ? Math.max(3, Math.round(done * 100 / total)) : 3;
+  return { phase, step: now ? now.name : '', done, total, pct, failed: failed ? failed.name : '', steps };
+}
+function fmtDur(sec) { sec = Math.max(0, Math.floor(sec)); const m = Math.floor(sec / 60), s = sec % 60; return m ? `${m} 分 ${String(s).padStart(2, '0')} 秒` : `${s} 秒` }
+/** APK 下载地址：自有加速域名 → jsDelivr（dist 分支，< 20MB 的包）→ GitHub（纯函数） */
+function pickApkLink(rel, mirror, owner, repo) {
+  const apks = ((rel && rel.assets) || []).filter(a => /\.apk$/i.test(a.name));
+  if (!apks.length) return null;
+  const uni = apks.find(a => /universal/i.test(a.name)) || apks.find(a => !/(arm64-v8a|armeabi-v7a|x86_64|x86)\.apk$/i.test(a.name)) || apks[0];
+  const arm = apks.find(a => /arm64-v8a\.apk$/i.test(a.name));
+  const dom = isMirror(mirror) ? String(mirror).trim().replace(/\/+$/, '') : '';
+  if (dom) return { kind: 'domain', name: uni.name, size: uni.size, url: `${dom}/releases/download/${encodeURIComponent(rel.tag_name)}/${encodeURIComponent(uni.name)}` };
+  const small = [uni, arm].filter(Boolean).find(a => a.size < 20000000);
+  if (small) return { kind: 'jsdelivr', name: small.name, size: small.size, url: `https://fastly.jsdelivr.net/gh/${owner}/${repo}@dist/${encodeURIComponent(small.name)}` };
+  return { kind: 'github', name: uni.name, size: uni.size, url: uni.browser_download_url };
+}
+/** 二维码 SVG（Nayuki QR Code generator，纠错等级 M） */
+function qrSvg(text, border = 2) {
+  const q = qrcodegen.QrCode.encodeText(text, qrcodegen.QrCode.Ecc.MEDIUM), n = q.size + border * 2;
+  let d = '';
+  for (let y = 0; y < q.size; y++) for (let x = 0; x < q.size; x++) if (q.getModule(x, y)) d += `M${x + border},${y + border}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" data-version="${q.version}"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy') } catch (e2) { } ta.remove(); return ok;
+  }
+}
+function trackBuild(t0) {
+  if (build && build.timer) clearTimeout(build.timer);
+  if (build && build.tick) clearInterval(build.tick);
+  build = { t0, runId: null, started: null, timer: null, tick: null };
+  $('#buildCard').classList.remove('hidden');
+  $('#buildState').textContent = '已触发，等待 GitHub 开始运行…'; $('#buildBar').style.width = '3%'; $('#buildSteps').innerHTML = ''; $('#buildDone').innerHTML = '';
+  build.tick = setInterval(() => { const st = build.started || build.t0; $('#buildElapsed').textContent = '已用时 ' + fmtDur((Date.now() - st) / 1000) }, 1000);
+  pollBuild();
+}
+async function pollBuild() {
+  const b = build; if (!b) return;
+  const again = ms => { if (build === b) b.timer = setTimeout(pollBuild, window.VP_POLL_MS || ms) }; // VP_POLL_MS：测试用
+  try {
+    if (!b.runId) {
+      const runs = await gh(`${R()}/actions/workflows/build.yml/runs?per_page=5&event=workflow_dispatch`);
+      const r = (runs.workflow_runs || []).find(x => new Date(x.created_at).getTime() >= b.t0 - 60000);
+      if (!r) { if (Date.now() - b.t0 > 180000) { $('#buildState').textContent = '3 分钟内没看到新的编译任务，请在下面「最近的编译」里查看'; clearInterval(b.tick); return } return again(4000) }
+      b.runId = r.id; b.url = r.html_url;
+    }
+    const [run, jobs] = await Promise.all([gh(`${R()}/actions/runs/${b.runId}`), gh(`${R()}/actions/runs/${b.runId}/jobs`).catch(() => ({ jobs: [] }))]);
+    if (run.run_started_at) b.started = new Date(run.run_started_at).getTime();
+    const s = buildSummary(run, jobs.jobs);
+    $('#buildBar').style.width = s.pct + '%';
+    $('#buildState').innerHTML = s.phase === 'queued' ? '⏳ 排队中（等 GitHub 分配机器，通常几十秒）'
+      : s.phase === 'running' ? `🔨 进行中：<b>${esc(s.step || '准备中')}</b>（${s.done}/${s.total} 步）`
+      : s.phase === 'success' ? `✅ 编译成功（${s.total} 步全部完成）` : `❌ 编译失败${s.failed ? '：卡在「' + esc(s.failed) + '」' : ''}`;
+    $('#buildSteps').innerHTML = s.steps.map(x => `<div class="${x.status === 'in_progress' ? 'now' : ''}">${x.status === 'completed' ? (x.conclusion === 'success' ? '✓' : x.conclusion === 'skipped' ? '–' : '✗') : x.status === 'in_progress' ? '▶' : '·'} ${esc(x.name)}</div>`).join('');
+    if (run.status !== 'completed') return again(5000);
+    clearInterval(b.tick);
+    const total = ((new Date(run.updated_at).getTime() || Date.now()) - (b.started || b.t0)) / 1000;
+    $('#buildElapsed').textContent = '共用时 ' + fmtDur(total);
+    if (s.phase !== 'success') { $('#buildDone').innerHTML = `<div class="row" style="margin-top:8px"><a class="btn sm" href="${b.url}" target="_blank">查看日志</a></div>`; return }
+    await showApkQr(b);
+    loadRelease(true);
+  } catch (e) {
+    $('#buildState').textContent = '读取进度失败：' + e.message + '（稍后自动重试）';
+    again(10000);
+  }
+}
+async function showApkQr(b) {
+  let rel = null;
+  for (let i = 0; i < 4 && !rel; i++) { rel = await gh(`${R()}/releases/latest`).catch(() => null); if (!rel) await new Promise(r => setTimeout(r, 3000)) }
+  const link = rel && pickApkLink(rel, cfg && cfg.mirror, conf.owner, conf.repo);
+  if (!link) { $('#buildDone').innerHTML = '<div class="res warn">编译成功，但没找到 Release 里的 APK</div>'; return }
+  const via = { domain: '自有加速域名', jsdelivr: 'jsDelivr 加速（dist 分支）', github: 'GitHub（大陆可能较慢）' }[link.kind];
+  $('#buildDone').innerHTML = `<div class="qrbox"><div class="qr" title="手机扫码下载">${qrSvg(link.url)}</div>
+    <div class="info"><b style="color:var(--txt)">手机扫码下载 / 安装</b><br>${esc(link.name)}（${(link.size / 1048576).toFixed(1)} MB）· ${via}<br>
+    <span id="apkLink">${esc(link.url)}</span>
+    <div class="row" style="margin-top:8px"><button class="btn sm pri" id="copyApk">复制链接</button><a class="btn sm" href="${esc(link.url)}" target="_blank">下载</a><a class="btn sm ghost" href="${b.url}" target="_blank">编译日志</a></div></div></div>`;
+  $('#copyApk').onclick = async () => toast(await copyText(link.url) ? '✅ 已复制下载链接' : '复制失败，请长按链接手动复制');
+}
+
 /* ================= 首次设置向导 ================= */
 function openSetup(first) {
   modal(`<h3>${first ? '👋 欢迎，先连接你的 GitHub 仓库' : '仓库与令牌设置'}</h3>
@@ -1316,6 +1788,7 @@ function openSetup(first) {
     <label class="f">API 地址（默认 https://api.github.com；大陆网络可填自有加速域名 https://你的域名/api 或其它代理）</label>
     <div class="row"><input type="url" id="s_api" value="${esc(conf.api)}" placeholder="https://api.github.com" style="flex:1"><button class="btn sm" onclick="$('#s_api').value='https://api.github.com'">恢复默认</button></div>
     <div class="meta" style="margin-top:6px">${OFFLINE ? '📄 当前是<b>离线后台</b>（本地文件），只需要能连上上面的 API 地址。' : '打不开这个网页时：点右上角「⬇ 下载离线后台」保存成本地文件，双击就能用。'}令牌只发给这个 API 地址；用第三方代理请确认可信。</div>
+    ${passwordSection()}
     <div id="s_res"></div>
     <div class="foot">${conf.token ? '<button class="btn danger" onclick="logout()">清除令牌</button>' : ''}<span class="sp"></span>
       ${first ? '' : '<button class="btn ghost" onclick="closeModal()">取消</button>'}<button class="btn pri" id="s_ok">验证并连接</button></div>`, first);
@@ -1336,7 +1809,8 @@ function openSetup(first) {
       const repo = await gh(`/repos/${c.owner}/${c.repo}`);
       if (repo.permissions && !repo.permissions.push) throw new Error('令牌没有这个仓库的写入权限');
       await gh(`/repos/${c.owner}/${c.repo}/branches/${encodeURIComponent(c.branch)}`);
-      Object.entries(c).forEach(([k, v]) => LS.set(k, v));
+      Object.entries(c).forEach(([k, v]) => { if (k !== 'token') LS.set(k, v) });
+      await saveToken(c.token);
       closeModal(); toast('✅ 已连接 ' + esc(c.owner + '/' + c.repo)); cfg = null; reloadAll();
     } catch (e) {
       conf = old;
@@ -1344,12 +1818,15 @@ function openSetup(first) {
     }
   };
 }
-function logout() { ['token'].forEach(LS.del); conf.token = ''; closeModal(); location.reload() }
+function logout() { ['token', 'tokenEnc'].forEach(LS.del); conf.token = ''; vault.key = null; closeModal(); location.reload() }
 
 /* ================= 启动 ================= */
 switchTab('sources');
+applyMode();
+$('#autoSort').checked = LS.get('autoSort') !== '0';
 if (LS.get('speedPending')) $('#speedBanner').classList.remove('hidden');
-reloadAll();
+// v1.4：令牌用管理密码加密保存时，先输密码解锁
+if (LS.get('tokenEnc') && !conf.token) openUnlock(); else reloadAll();
 </script>
 </body>
 </html>

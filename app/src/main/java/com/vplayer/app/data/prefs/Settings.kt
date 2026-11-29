@@ -72,6 +72,9 @@ data class AppSettings(
     val bgAudio: Boolean = false,       // 退到后台继续播放（只放声音）
     val netOverlay: Boolean = false,    // 播放器上显示网速 / 缓冲
     val nextCountdown: Boolean = true,  // 片尾「5 秒后播放下一集」倒计时
+    // ---- v1.4 ----
+    val downloadAuto: Boolean = true,   // 下载线程「自动」（4–16 之间按吞吐 / 错误 / 限流调整）
+    val mergeMp4: Boolean = false,      // 下载完成后合并成一个 MP4（实验）
 )
 
 /**
@@ -124,6 +127,8 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, pr
         val bgAudio = booleanPreferencesKey("bg_audio")
         val netOverlay = booleanPreferencesKey("net_overlay")
         val nextCountdown = booleanPreferencesKey("next_countdown")
+        val downloadAuto = booleanPreferencesKey("download_auto")
+        val mergeMp4 = booleanPreferencesKey("merge_mp4")
     }
 
     private val d = defaults
@@ -174,6 +179,9 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, pr
             bgAudio = p[K.bgAudio] ?: false,
             netOverlay = p[K.netOverlay] ?: false,
             nextCountdown = p[K.nextCountdown] ?: true,
+            // 以前手动设过线程数的用户保留手动值；其他人默认「自动」
+            downloadAuto = p[K.downloadAuto] ?: (p[K.downloadThreads] == null),
+            mergeMp4 = p[K.mergeMp4] ?: false,
         )
     }
 
@@ -212,7 +220,11 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, pr
     suspend fun setLongPressSpeed(v: Float) = set(K.longPressSpeed, v)
     suspend fun setSkipIntro(v: Int) = set(K.skipIntro, v)
     suspend fun setSkipOutro(v: Int) = set(K.skipOutro, v)
-    suspend fun setDownloadThreads(v: Int) = set(K.downloadThreads, v.coerceIn(1, 16))
+    suspend fun setDownloadThreads(v: Int) {
+        context.dataStore.edit { it[K.downloadThreads] = v.coerceIn(1, 16); it[K.downloadAuto] = false }
+    }
+    suspend fun setDownloadAuto(v: Boolean) = set(K.downloadAuto, v)
+    suspend fun setMergeMp4(v: Boolean) = set(K.mergeMp4, v)
     suspend fun setMaxDownloadTasks(v: Int) = set(K.maxDownloadTasks, v.coerceIn(1, 5))
     suspend fun setWifiOnly(v: Boolean) = set(K.wifiOnly, v)
     suspend fun setCacheSizeMb(v: Int) = set(K.cacheSizeMb, v)

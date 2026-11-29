@@ -36,4 +36,7 @@ class AppContainer(context: Context) {
     val downloads = DownloadRepository(context, db, settings)
     val updates = UpdateManager(context, settings, config)
     val kernelStats = KernelStats(context)
+    // ---- v1.4 ----
+    val launcher = com.vplayer.app.player.PlayLauncher(this, context)
+    val snapshots = com.vplayer.app.data.cms.SnapshotStore(java.io.File(context.filesDir, "snapshots"))
 }

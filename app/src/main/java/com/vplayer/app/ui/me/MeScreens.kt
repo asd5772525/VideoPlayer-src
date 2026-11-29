@@ -57,6 +57,9 @@ import com.vplayer.app.ui.components.EmptyBox
 import com.vplayer.app.ui.components.Group
 import com.vplayer.app.ui.components.OptionRow
 import com.vplayer.app.ui.components.Poster
+import com.vplayer.app.ui.components.PosterMenuHost
+import com.vplayer.app.ui.components.PosterTarget
+import com.vplayer.app.ui.components.rememberPosterMenu
 import com.vplayer.app.ui.components.SwitchRow
 import com.vplayer.app.ui.components.container
 import com.vplayer.app.ui.components.formatTime
@@ -201,6 +204,8 @@ fun HistoryScreen(onBack: () -> Unit) {
     var editing by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
     var confirmDelete by remember { mutableStateOf(false) }
+    val posterMenu = rememberPosterMenu()
+    PosterMenuHost(posterMenu)
     Column(Modifier.fillMaxSize()) {
         BackTitle("观看历史", onBack) {
             if (list.isNotEmpty()) TextButton(onClick = { editing = !editing; selected.clear() }) { Text(if (editing) "完成" else "编辑", color = Accent) }
@@ -217,16 +222,16 @@ fun HistoryScreen(onBack: () -> Unit) {
                     Modifier.fillMaxWidth().combinedClickable(
                         onClick = {
                             if (editing) { if (on) selected.remove(h.vodKey) else selected.add(h.vodKey) }
-                            else PlayerActivity.start(ctx, h.sourceId, h.vodId, h.lineIndex, h.epIndex)
+                            else PlayerActivity.start(ctx, h.sourceId, h.vodId, h.lineIndex, h.epIndex, title = h.name, pic = h.pic)
                         },
-                        onLongClick = { if (!editing) scope.launch { c.db.playbackDao().deleteHistory(h.vodKey) } },
+                        onLongClick = { if (!editing) posterMenu.show(PosterTarget(h.sourceId, h.vodId, h.name, h.pic, inHistory = true)) },
                     ).padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (editing) Checkbox(on, { if (on) selected.remove(h.vodKey) else selected.add(h.vodKey) },
                         colors = CheckboxDefaults.colors(checkedColor = Accent))
                     Box(Modifier.width(110.dp).height(64.dp).clip(RoundedCornerShape(8.dp))) {
-                        Poster(h.pic, h.name, Modifier.fillMaxSize(), widthPx = 300, heightPx = 180)
+                        Poster(h.pic, h.name, Modifier.fillMaxSize())
                         if (h.duration > 0) LinearProgressIndicator(
                             progress = { (h.position.toFloat() / h.duration).coerceIn(0f, 1f) }, color = Accent, trackColor = Color(0x552A2D36),
                             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp),
@@ -238,7 +243,7 @@ fun HistoryScreen(onBack: () -> Unit) {
                             ContinueLabel.of(h.epIndex, h.epCount, h.position, h.duration) + " · ${formatTime(h.position)} / ${formatTime(h.duration)}",
                             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
                         )
-                        if (!editing) Text("长按删除 · 右上角「编辑」可多选", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                        if (!editing) Text("长按：收藏 / 下载 / 换源 / 从历史移除 · 右上角「编辑」可多选", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
                     }
                 }
             }
@@ -274,6 +279,8 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (FavoriteEntity) -> Unit) {
     var editing by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
     var confirmDelete by remember { mutableStateOf(false) }
+    val posterMenu = rememberPosterMenu()
+    PosterMenuHost(posterMenu)
 
     // 打开收藏页时检查更新：批量请求详情，集数变多则显示“更新”角标
     LaunchedEffect(Unit) {
@@ -301,7 +308,7 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (FavoriteEntity) -> Unit) {
         if (editing) EditBar(selected.size, list.size, onSelectAll = {
             if (selected.size == list.size) selected.clear() else { selected.clear(); selected.addAll(list.map { it.vodKey }) }
         }, onDelete = { confirmDelete = true })
-        if (list.isEmpty()) EmptyBox("还没有收藏，在详情页点 ♡ 收藏")
+        if (list.isEmpty()) EmptyBox("还没有收藏：播放页点 ♡ 收藏，或者长按封面选「收藏」")
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -314,7 +321,7 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (FavoriteEntity) -> Unit) {
                     if (editing) { if (on) selected.remove(f.vodKey) else selected.add(f.vodKey); return@combinedClickable }
                     if (f.hasUpdate) scope.launch { c.db.favoriteDao().upsert(f.copy(hasUpdate = false, epCount = f.latestEpCount)) }
                     onOpen(f)
-                }, onLongClick = { if (!editing) remove = f })) {
+                }, onLongClick = { if (!editing) posterMenu.show(PosterTarget(f.sourceId, f.vodId, f.name, f.pic)) })) {
                     Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(8.dp))) {
                         Poster(f.pic, f.name, Modifier.fillMaxSize())
                         if (editing) Checkbox(on, { if (on) selected.remove(f.vodKey) else selected.add(f.vodKey) },

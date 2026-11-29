@@ -14,6 +14,9 @@ import com.vplayer.app.data.net.getString
 import com.vplayer.app.data.prefs.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -83,12 +86,28 @@ class SourceRepository(
     /** 已自动移除的源 / 解析（可在设置中恢复） */
     val removed: Flow<List<HealthEntity>> = health.map { l -> l.filter { it.removed } }
 
-    /** 当前源：用户选择 → 配置的默认源 → 测速最快 */
-    val current: StateFlow<Source?> = combine(sources, settings.state) { list, s ->
-        list.firstOrNull { it.source.id == s.currentSourceId }?.source
-            ?: list.firstOrNull { it.source.isDefault }?.source
-            ?: list.firstOrNull()?.source
+    /** Room 里的源 / 测速结果是否已经读到（之前 [sources] 只是没有测速信息的内置源） */
+    private val itemsLoaded = MutableStateFlow(false)
+    @Volatile private var stickyAuto: String? = null
+
+    /**
+     * v1.4 当前源：用户固定的源 → 本次启动选定的自动源 → 测速最快 → 配置的默认源 → 第一个。
+     * 自动源在设置和测速记录都读到之后才定下来，同一次运行里不会因为后台测速而来回跳。
+     */
+    val current: StateFlow<Source?> = combine(sources, settings.state, settings.loaded, itemsLoaded) { list, s, sLoaded, iLoaded ->
+        if (!sLoaded) return@combine null
+        val pick = SourcePick.choose(list, s.currentSourceId, stickyAuto)
+        if (iLoaded && pick != null && !SourcePick.isPinned(s.currentSourceId, list)) stickyAuto = pick.id
+        pick
     }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** 用户没有固定源（首页显示「自动 · 最快」） */
+    val autoPicked: StateFlow<Boolean> = combine(sources, settings.state) { list, s -> !SourcePick.isPinned(s.currentSourceId, list) }
+        .stateIn(scope, SharingStarted.Eagerly, true)
+
+    init {
+        scope.launch { combine(localSources, health) { _, _ -> true }.first(); itemsLoaded.value = true }
+    }
 
     /** 按 id 查找（包括已移除的，便于历史 / 收藏继续使用） */
     suspend fun byId(id: String): Source? {
@@ -101,7 +120,11 @@ class SourceRepository(
         return null
     }
 
-    suspend fun select(id: String) = settings.setCurrentSource(id)
+    /** 固定一个源；传空字符串 = 改回「自动（最快的源）」 */
+    suspend fun select(id: String) {
+        if (id.isEmpty()) stickyAuto = null
+        settings.setCurrentSource(id)
+    }
 
     // ---- 本地源管理 ----
     suspend fun addLocalSource(name: String, api: String, type: String = detectType(api)): Boolean {

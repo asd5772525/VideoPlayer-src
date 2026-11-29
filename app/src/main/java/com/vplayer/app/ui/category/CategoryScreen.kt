@@ -71,6 +71,8 @@ fun CategoryScreen(onOpen: (Source, Vod) -> Unit) {
     var sel by rememberSaveable { mutableIntStateOf(-1) }
     var year by rememberSaveable { mutableStateOf<String?>(null) }
     var area by rememberSaveable { mutableStateOf<String?>(null) }
+    val posterMenu = com.vplayer.app.ui.components.rememberPosterMenu()
+    com.vplayer.app.ui.components.PosterMenuHost(posterMenu)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Text("分类", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 10.dp))
         val s = source ?: run { EmptyBox("还没有可用的数据源"); return@Column }
@@ -86,6 +88,7 @@ fun CategoryScreen(onOpen: (Source, Vod) -> Unit) {
             base.map { pd -> pd.map { v -> facets.record(v); v }.filter { CategoryFilter.matches(it, year, area) } }
         }
         val items = flow.collectAsLazyPagingItems()
+        val snap by androidx.compose.runtime.produceState<com.vplayer.app.data.cms.PageSnapshot?>(null, s.id, typeId) { value = vm.snapshot(s.id, typeId) }
         // 苹果CMS 没有标准的年份 / 地区筛选参数：只在已加载的页面里本地筛选，源没返回这些字段就不显示
         val years = remember(seen) { CategoryFilter.years(seen.values) }
         val areas = remember(seen) { CategoryFilter.areas(seen.values) }
@@ -108,7 +111,9 @@ fun CategoryScreen(onOpen: (Source, Vod) -> Unit) {
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
             pagingItems(items, onOpen = { onOpen(s, it) }, onVisible = { vm.prefetch(s, it) },
-                onSwitch = if (sources.size > 1) ({ vm.switchToNextSource() }) else null)
+                onSwitch = if (sources.size > 1) ({ vm.switchToNextSource() }) else null,
+                onLongPress = { v -> vm.prefetch(s, v); posterMenu.show(com.vplayer.app.ui.components.PosterTarget(s.id, v.id, v.name, v.pic, v.year, v)) },
+                snapshot = if (year == null && area == null) snap?.list else null)
         }
     }
 }

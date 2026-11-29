@@ -1,6 +1,5 @@
 package com.vplayer.app.ui.nav
 
-import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -33,7 +32,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.vplayer.app.ui.category.CategoryScreen
-import com.vplayer.app.ui.detail.DetailScreen
 import com.vplayer.app.ui.downloads.DownloadsScreen
 import com.vplayer.app.ui.home.HomeScreen
 import com.vplayer.app.ui.me.FavoritesScreen
@@ -53,8 +51,6 @@ private val TABS = listOf(
     Tab("me", "我的", Icons.Default.Person),
 )
 
-fun NavHostController.openDetail(sourceId: String, vodId: String, name: String = "") =
-    navigate("detail/${Uri.encode(sourceId)}/${Uri.encode(vodId)}?name=${Uri.encode(name)}")
 
 @Composable
 fun AppNav() {
@@ -63,6 +59,9 @@ fun AppNav() {
     val route = entry?.destination?.route
     val showBar = TABS.any { it.route == route }
     val ctx = LocalContext.current
+    val c = com.vplayer.app.ui.components.container()
+    // v1.4：没有详情页了，点封面直接进播放页开始播放
+    val play: (com.vplayer.app.data.model.Source, com.vplayer.app.data.model.Vod) -> Unit = { s, v -> c.launcher.open(ctx, s, v) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -92,9 +91,9 @@ fun AppNav() {
             composable("home") {
                 Box(Modifier.fillMaxSize().statusBarsPadding()) {
                     HomeScreen(
-                        onOpen = { s, v -> nav.openDetail(s.id, v.id, v.name) },
+                        onOpen = play,
                         onSearch = { nav.navigate("search") },
-                        onPlayHistory = { h -> PlayerActivity.start(ctx, h.sourceId, h.vodId, h.lineIndex, h.epIndex) },
+                        onPlayHistory = { h -> PlayerActivity.start(ctx, h.sourceId, h.vodId, h.lineIndex, h.epIndex, title = h.name, pic = h.pic) },
                         onAllHistory = { nav.navigate("history") },
                         onOpenSettings = { nav.navigate("settings") },
                         onAddSource = { nav.navigate("settings?section=1&add=true") },
@@ -103,7 +102,7 @@ fun AppNav() {
                 }
             }
             composable("category") {
-                Box(Modifier.fillMaxSize().statusBarsPadding()) { CategoryScreen(onOpen = { s, v -> nav.openDetail(s.id, v.id, v.name) }) }
+                Box(Modifier.fillMaxSize().statusBarsPadding()) { CategoryScreen(onOpen = play) }
             }
             composable("downloads") { Box(Modifier.fillMaxSize().statusBarsPadding()) { DownloadsScreen() } }
             composable("me") {
@@ -117,33 +116,12 @@ fun AppNav() {
             }
             composable("search") {
                 Box(Modifier.fillMaxSize().statusBarsPadding()) {
-                    SearchScreen(onBack = { nav.popBackStack() }, onOpen = { s, v -> nav.openDetail(s.id, v.id, v.name) })
+                    SearchScreen(onBack = { nav.popBackStack() }, onOpen = play)
                 }
-            }
-            composable(
-                "detail/{sid}/{vid}?name={name}",
-                arguments = listOf(
-                    navArgument("sid") { type = NavType.StringType }, navArgument("vid") { type = NavType.StringType },
-                    navArgument("name") { type = NavType.StringType; defaultValue = "" },
-                ),
-            ) { e ->
-                DetailScreen(
-                    sourceId = e.arguments?.getString("sid") ?: "",
-                    vodId = e.arguments?.getString("vid") ?: "",
-                    onBack = { nav.popBackStack() },
-                    hintName = e.arguments?.getString("name") ?: "",
-                    // 换源：用新源的详情页替换当前页（返回时不会回到旧源）
-                    onSwitchSource = { sid, vid, name ->
-                        val cur = e.destination.id
-                        nav.navigate("detail/${Uri.encode(sid)}/${Uri.encode(vid)}?name=${Uri.encode(name)}") {
-                            popUpTo(cur) { inclusive = true }
-                        }
-                    },
-                )
             }
             composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
             composable("favorites") {
-                FavoritesScreen(onBack = { nav.popBackStack() }, onOpen = { f -> nav.openDetail(f.sourceId, f.vodId, f.name) })
+                FavoritesScreen(onBack = { nav.popBackStack() }, onOpen = { f -> c.launcher.open(ctx, f.sourceId, f.vodId, f.name, f.pic) })
             }
             composable(
                 "settings?section={section}&add={add}&test={test}",

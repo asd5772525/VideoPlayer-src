@@ -13,12 +13,27 @@
  * 其它一律 404。
  *
  * 环境变量（wrangler.toml 的 [vars]）：OWNER、REPO（必填），BRANCH（默认 main），
- *   PAGES_URL（可选，默认 https://OWNER.github.io/REPO）。不需要任何密钥：后台的 GitHub 令牌只在请求头里经过，不落盘、不记录。
+ *   PAGES_URL（可选，默认 https://OWNER.github.io/REPO）。后台的 GitHub 令牌只在请求头里经过，不落盘、不记录。
+ *
+ * v1.4 管理密码（可选）：ADMIN_PASSWORD —— 用 Cloudflare 后台「Settings → Variables and Secrets → Add → Type: Secret」
+ *   或 `npx wrangler secret put ADMIN_PASSWORD` 设置（加密保存，不要写进 wrangler.toml）。设置后：
+ *   - /admin/ 和 /api/* 需要先在 /admin/login 输入密码；成功后发一个 7 天有效的 Cookie
+ *     （HttpOnly; Secure; SameSite=Strict；内容 = 过期时间 + HMAC-SHA256 签名，签名密钥由 ADMIN_PASSWORD 派生，改密码后旧 Cookie 全部失效）
+ *   - 密码比较是常数时间的；同一 IP 连续输错 5 次锁 10 分钟（每个 Worker 实例内存里记，尽力而为），每次输错固定多等 0.6 秒
+ *   - /update.json、/releases/download/…、/raw/… 永远公开（App 要用）
+ *   - 开了密码后 /api 的 CORS 只允许同一个域名带 Cookie 访问（Access-Control-Allow-Credentials），别的网站拿不到
  */
 
 const RELEASE_HOSTS = new Set(['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']);
 const API_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']);
 const MAX_REDIRECTS = 5;
+const COOKIE = 'vp_admin';
+const SESSION_SEC = 7 * 24 * 3600;
+const MAX_FAILS = 5;
+const LOCK_MS = 10 * 60 * 1000;
+const FAIL_DELAY_MS = 600;
+/** 每个 Worker 实例内存里的失败计数：ip -> {n, first, until}（实例重启就清空，尽力而为） */
+const fails = new Map();
 
 function cors(h = new Headers()) {
   h.set('Access-Control-Allow-Origin', '*');
@@ -40,6 +55,128 @@ function cfgOf(env) {
   const branch = String(env.BRANCH || 'main').trim() || 'main';
   const pages = String(env.PAGES_URL || (owner && repo ? `https://${owner.toLowerCase()}.github.io/${repo}` : '')).replace(/\/+$/, '');
   return { owner, repo, branch, pages };
+}
+
+/* ================= v1.4 管理密码 ================= */
+const te = new TextEncoder();
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hasPassword = env => typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length > 0;
+
+/** 常数时间比较：先各自 SHA-256（长度固定），再逐字节异或 */
+export async function safeEqual(a, b) {
+  const [x, y] = await Promise.all([crypto.subtle.digest('SHA-256', te.encode(String(a))), crypto.subtle.digest('SHA-256', te.encode(String(b)))]);
+  const u = new Uint8Array(x), v = new Uint8Array(y);
+  let d = 0;
+  for (let i = 0; i < u.length; i++) d |= u[i] ^ v[i];
+  return d === 0;
+}
+
+/** Cookie 签名密钥：HKDF-SHA256(ADMIN_PASSWORD) → HMAC-SHA256，改密码后旧 Cookie 全部失效 */
+async function signKey(env) {
+  const base = await crypto.subtle.importKey('raw', te.encode(env.ADMIN_PASSWORD), 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: te.encode('vp-admin-cookie-v1'), info: te.encode(String(env.OWNER || '') + '/' + String(env.REPO || '')) },
+    base, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign', 'verify']);
+}
+
+export async function makeToken(env, nowSec = Math.floor(Date.now() / 1000)) {
+  const exp = nowSec + SESSION_SEC;
+  const sig = await crypto.subtle.sign('HMAC', await signKey(env), te.encode('vp-admin|' + exp));
+  return exp + '.' + b64url(sig);
+}
+
+export async function checkToken(env, token, nowSec = Math.floor(Date.now() / 1000)) {
+  const m = /^(\d{9,11})\.([A-Za-z0-9_-]{43})$/.exec(String(token || ''));
+  if (!m) return false;
+  const exp = +m[1];
+  if (exp <= nowSec || exp > nowSec + SESSION_SEC + 60) return false;
+  let sig;
+  try { sig = Uint8Array.from(atob(m[2].replace(/-/g, '+').replace(/_/g, '/') + '='), c => c.charCodeAt(0)) } catch (e) { return false }
+  // crypto.subtle.verify 本身是常数时间比较
+  return crypto.subtle.verify('HMAC', await signKey(env), sig, te.encode('vp-admin|' + exp));
+}
+
+function cookieOf(req, name) {
+  for (const part of (req.headers.get('Cookie') || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return '';
+}
+
+const authed = async (req, env) => !hasPassword(env) || checkToken(env, cookieOf(req, COOKIE));
+const clientIp = req => req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || 'unknown';
+
+function lockedFor(ip, now) {
+  const f = fails.get(ip);
+  if (!f) return 0;
+  if (f.until && f.until > now) return f.until - now;
+  if (now - f.first > LOCK_MS) fails.delete(ip);
+  return 0;
+}
+function noteFail(ip, now) {
+  const f = fails.get(ip);
+  const n = f && now - f.first <= LOCK_MS ? f.n + 1 : 1;
+  const rec = { n, first: f && now - f.first <= LOCK_MS ? f.first : now, until: n >= MAX_FAILS ? now + LOCK_MS : 0 };
+  fails.set(ip, rec);
+  if (fails.size > 5000) fails.delete(fails.keys().next().value); // 防止内存无限增长
+  return rec;
+}
+export function _resetFails() { fails.clear() }
+
+const safeNext = n => (typeof n === 'string' && /^\/admin\/[\w\-./]*$/.test(n) && !n.includes('..')) ? n : '/admin/';
+
+function loginPage(msg, next, status = 200) {
+  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>管理后台 · 登录</title><style>body{margin:0;background:#0d0f14;color:#e8eaf0;font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
+form{background:#151821;border:1px solid #262a35;border-radius:16px;padding:24px;width:min(340px,90vw)}h1{font-size:18px;margin:0 0 6px}p{color:#8a8d9c;font-size:13px;margin:0 0 14px}
+input{width:100%;box-sizing:border-box;background:#0f1117;border:1px solid #262a35;color:#e8eaf0;border-radius:10px;padding:11px 12px;font-size:15px}
+button{width:100%;margin-top:12px;background:#ff5c8a;color:#fff;border:0;border-radius:10px;padding:11px;font-size:15px;cursor:pointer}.e{color:#ff5a5a;font-size:13px;margin-top:10px}</style></head>
+<body><form method="post" action="/admin/login"><h1>影视 · 管理后台</h1><p>这个加速域名开启了管理密码（ADMIN_PASSWORD）。登录后 7 天内免输。</p>
+<input type="password" name="password" placeholder="管理密码" autofocus autocomplete="current-password" required>
+<input type="hidden" name="next" value="${String(next).replace(/[^\w\-./]/g, '')}">
+<button type="submit">登录</button>${msg ? `<div class="e">${msg}</div>` : ''}</form></body></html>`;
+  return new Response(html, { status, headers: cors(new Headers({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' })) });
+}
+
+async function login(req, env, url) {
+  if (!hasPassword(env)) return new Response(null, { status: 302, headers: cors(new Headers({ Location: url.origin + '/admin/' })) });
+  if (req.method === 'GET' || req.method === 'HEAD') return loginPage('', safeNext(url.searchParams.get('next')));
+  if (req.method !== 'POST') return text(405, 'method not allowed');
+  const ip = clientIp(req), now = Date.now();
+  const wait = lockedFor(ip, now);
+  if (wait > 0) return loginPage(`输错次数太多，请 ${Math.ceil(wait / 60000)} 分钟后再试`, '/admin/', 429);
+  let form;
+  try { form = await req.formData() } catch (e) { form = new FormData() }
+  const pw = String(form.get('password') || ''), next = safeNext(form.get('next'));
+  if (pw && await safeEqual(pw, env.ADMIN_PASSWORD)) {
+    fails.delete(ip);
+    const h = cors(new Headers({ Location: url.origin + next, 'Cache-Control': 'no-store' }));
+    h.append('Set-Cookie', `${COOKIE}=${await makeToken(env)}; Path=/; Max-Age=${SESSION_SEC}; HttpOnly; Secure; SameSite=Strict`);
+    return new Response(null, { status: 303, headers: h });
+  }
+  const f = noteFail(ip, now);
+  await sleep(FAIL_DELAY_MS); // 固定延迟，拖慢暴力猜测
+  return loginPage(f.until ? '输错次数太多，已锁定 10 分钟' : `密码不对（还能再试 ${MAX_FAILS - f.n} 次）`, next, f.until ? 429 : 401);
+}
+
+function logout(url) {
+  const h = cors(new Headers({ Location: url.origin + '/admin/login', 'Cache-Control': 'no-store' }));
+  h.append('Set-Cookie', `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict`);
+  return new Response(null, { status: 302, headers: h });
+}
+
+/** 开了管理密码时 /api 的 CORS：只给同一个域名，允许带 Cookie */
+function apiCors(h, req, env, url) {
+  if (!hasPassword(env)) return cors(h);
+  cors(h);
+  const origin = req.headers.get('Origin');
+  if (origin && origin === url.origin) {
+    h.set('Access-Control-Allow-Origin', origin);
+    h.set('Access-Control-Allow-Credentials', 'true');
+  } else h.delete('Access-Control-Allow-Origin');
+  h.append('Vary', 'Origin');
+  return h;
 }
 
 const safeSeg = s => /^[\w.\-]+$/.test(s) && !s.includes('..') && s !== '.';
@@ -86,8 +223,8 @@ async function raw(c, req, branch, path, extra) {
   return passthrough(r, extra);
 }
 
-async function admin(c, req) {
-  const inject = html => html.replace('<meta name="robots"', `<meta name="vp-repo" content="${c.owner}/${c.repo}"><meta name="vp-branch" content="${c.branch}"><meta name="robots"`);
+async function admin(c, req, locked = false) {
+  const inject = html => html.replace('<meta name="robots"', `<meta name="vp-repo" content="${c.owner}/${c.repo}"><meta name="vp-branch" content="${c.branch}">${locked ? '<meta name="vp-locked" content="1">' : ''}<meta name="robots"`);
   let html = null;
   if (c.pages) {
     try {
@@ -104,7 +241,7 @@ async function admin(c, req) {
   // v1.3.1：带 CORS 头，后台网页「测试加速域名」从 github.io 跨域读取 /admin/ 时浏览器才不会拦截
   return new Response(inject(html), {
     status: 200,
-    headers: cors(new Headers({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })),
+    headers: cors(new Headers({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': locked ? 'no-store' : 'no-cache', 'X-Content-Type-Options': 'nosniff' })),
   });
 }
 
@@ -114,7 +251,7 @@ function apiAllowed(c, path) {
   return p === base || p.startsWith(base + '/') || p === '/user' || p === '/rate_limit';
 }
 
-async function api(c, req, path, search) {
+async function api(c, req, path, search, env = {}, url = new URL(req.url)) {
   if (!safePath(path) || !apiAllowed(c, path)) return text(403, 'only /repos/' + c.owner + '/' + c.repo + ' is allowed');
   if (!API_METHODS.has(req.method)) return text(405, 'method not allowed');
   // v1.3.1：写操作必须带令牌（Worker 的出口 IP 是共享的，绝不能匿名改仓库，也不该消耗共享的匿名额度）
@@ -124,7 +261,7 @@ async function api(c, req, path, search) {
   const r = await fetch('https://api.github.com' + path + search, { method: req.method, headers: h, body, redirect: 'follow' });
   const out = new Headers(r.headers);
   out.delete('Set-Cookie');
-  cors(out);
+  apiCors(out, req, env, url);
   return new Response(r.body, { status: r.status, headers: out });
 }
 
@@ -133,16 +270,29 @@ export async function handle(req, env) {
   if (!c.owner || !c.repo || !safeSeg(c.owner) || !safeSeg(c.repo)) return text(500, 'set OWNER and REPO in wrangler.toml [vars]');
   const url = new URL(req.url);
   const path = url.pathname;
-  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: path.startsWith('/api/') ? apiCors(new Headers(), req, env, url) : cors() });
 
-  if (path.startsWith('/api/')) return api(c, req, path.slice(4), url.search);
+  // v1.4 管理密码：登录 / 退出（公开），/admin/ 与 /api/* 需要登录
+  if (path === '/admin/login') return login(req, env, url);
+  if (path === '/admin/logout') return logout(url);
+  if (path.startsWith('/api/')) {
+    if (!(await authed(req, env))) {
+      return new Response(JSON.stringify({ message: '需要先登录管理后台（' + url.origin + '/admin/login）', admin_login: true }), {
+        status: 401, headers: apiCors(new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }), req, env, url),
+      });
+    }
+    return api(c, req, path.slice(4), url.search, env, url);
+  }
 
   if (!['GET', 'HEAD'].includes(req.method)) return text(405, 'method not allowed');
 
-  if (path === '/' ) return text(200, `影视 App 加速节点：${c.owner}/${c.repo}\n/update.json  /admin/  /releases/download/<tag>/<file>  /raw/<branch>/<path>  /api/…\n`);
+  if (path === '/' ) return text(200, `影视 App 加速节点：${c.owner}/${c.repo}\n/update.json  /admin/  /releases/download/<tag>/<file>  /raw/<branch>/<path>  /api/…\n` + (hasPassword(env) ? '管理后台已开启管理密码\n' : ''));
   if (path === '/update.json') return raw(c, req, c.branch, 'update.json', { 'Cache-Control': 'public, max-age=60' });
   if (path === '/admin') return new Response(null, { status: 301, headers: cors(new Headers({ Location: url.origin + '/admin/' })) });
-  if (path === '/admin/' || path === '/admin/index.html') return admin(c, req);
+  if (path === '/admin/' || path === '/admin/index.html') {
+    if (!(await authed(req, env))) return new Response(null, { status: 302, headers: cors(new Headers({ Location: url.origin + '/admin/login?next=/admin/', 'Cache-Control': 'no-store' })) });
+    return admin(c, req, hasPassword(env));
+  }
 
   let m = path.match(/^\/raw\/([^/]+)\/(.+)$/);
   if (m) return raw(c, req, decodeURIComponent(m[1]), m[2], { 'Cache-Control': 'public, max-age=300' });

@@ -24,6 +24,10 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.vplayer.app.data.cms.PageSnapshot
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import com.vplayer.app.util.AppLog
@@ -45,11 +49,28 @@ class HomeViewModel(val c: AppContainer) : ViewModel() {
         if (s == null) flowOf(emptyList()) else c.cms.categories(s).catch { emit(emptyList()) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** v1.4 后台刷新中（已经先显示了缓存 / 快照）：顶部显示一条细进度条 */
+    private val _revalidating = MutableStateFlow(false)
+    val revalidating: StateFlow<Boolean> = _revalidating
+
+    /** v1.4 上一次的首页快照：还不知道当前源 / 网络还没回来时先画它 */
+    private val _lastSnapshot = MutableStateFlow<PageSnapshot?>(null)
+    val lastSnapshot: StateFlow<PageSnapshot?> = _lastSnapshot
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) { if (_lastSnapshot.value == null) _lastSnapshot.value = c.snapshots.readLast() }
+    }
+
+    /** 某个源 / 分类的快照（IO 线程读文件） */
+    suspend fun snapshot(sourceId: String, typeId: String?): PageSnapshot? =
+        withContext(Dispatchers.IO) { c.snapshots.read(sourceId, typeId ?: "") }
+
     val feed: StateFlow<HomeFeed> = sourceAndRefresh.flatMapLatest { (s, _) ->
         if (s == null) flowOf(HomeFeed(loading = false))
         else c.cms.pageFlow(s, 1)
             .map { HomeFeed(loading = false, banner = it.list.filter { v -> v.pic.isNotBlank() }.take(6)) }
-            .onStart { emit(HomeFeed(loading = true)) }
+            .onStart { _revalidating.value = true; emit(HomeFeed(loading = true)) }
+            .onCompletion { _revalidating.value = false }
             .catch {
                 AppLog.w("home", "首页加载失败「${s.name}」：${ErrorMapper.describe(it)}")
                 emit(HomeFeed(loading = false, error = ErrorMapper.map(it)))
@@ -69,10 +90,20 @@ class HomeViewModel(val c: AppContainer) : ViewModel() {
     /** 每个 (源, 分类) 一个缓存的 Pager；typeId=null 表示“最新” */
     fun pager(source: Source, typeId: String?): Flow<PagingData<Vod>> =
         pagers.getOrPut("${source.id}|$typeId|${refresh.value}") {
-            vodPager(c.cms, source, typeId, null, c.appScope).cachedIn(viewModelScope)
+            vodPager(c.cms, source, typeId, null, c.appScope) { list ->
+                val cats = categories.value
+                c.appScope.launch(Dispatchers.IO) {
+                    val snap = c.snapshots.write(source.id, source.name, typeId ?: "", list, cats)
+                    if (typeId == null && snap != null) _lastSnapshot.value = snap
+                }
+            }.cachedIn(viewModelScope)
         }
 
     fun selectSource(id: String) = viewModelScope.launch { c.sources.select(id) }
+
+    /** 用户没有固定源：首页显示「自动 · 最快」 */
+    val autoPicked: StateFlow<Boolean> = c.sources.autoPicked
+    val settingsLoaded = c.settings.loaded
 
     /** 「换个源」：切到测速排序里当前源的下一个（排在后面的都是更慢 / 失败的，循环一圈） */
     fun switchToNextSource() {

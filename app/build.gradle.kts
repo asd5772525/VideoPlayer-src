@@ -10,9 +10,9 @@ plugins {
 fun prop(name: String): String? = (project.findProperty(name) as String?)?.takeIf { it.isNotBlank() }
 
 // v1.3.1：基础版本号只写在 gradle.properties 的 appVersionName（CI 也读它）。
-// CI：versionCode = 10000 + 运行编号，versionName = appVersionName + "." + 运行编号（例如 1.3.1.57）。
-// 本地默认 versionCode 171，永远小于 CI 的 10000+N，所以本地包能被正式版在线更新覆盖（签名相同时）。
-val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 171
+// CI：versionCode = 10000 + 运行编号，versionName = appVersionName + "." + 运行编号（例如 1.4.0.57）。
+// 本地默认 versionCode 180，永远小于 CI 的 10000+N，所以本地包能被正式版在线更新覆盖（签名相同时）。
+val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 180
 val appVersionName = prop("versionName") ?: prop("appVersionName") ?: error("gradle.properties 缺少 appVersionName")
 // update.json 地址，多个用英文逗号分隔，按顺序作为镜像兜底（CI 自动注入 raw.githubusercontent + jsDelivr）
 val updateUrls = prop("updateUrls") ?: ""
@@ -145,6 +145,8 @@ dependencies {
     implementation("androidx.media3:media3-database:$media3")
     // v1.3 后台播放（只放声音）的媒体通知 / 锁屏控制
     implementation("androidx.media3:media3-session:$media3")
+    // v1.4：下载完成后合并 MP4（实验，默认关）
+    implementation("androidx.media3:media3-transformer:$media3")
 
     // v1.2 备选内核 IJK（ijkplayer + FFmpeg）：GSYVideoPlayer 发布在 Maven Central 的构建，只取 Java 接口 + 3 个 ABI 的 .so
     // （每个 ABI 压缩后约 5.3~6.2MB；x86 32 位 / armv5 不带，这些设备会自动退回系统播放器内核）

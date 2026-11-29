@@ -172,6 +172,8 @@ class PlayerManager(private val context: Context, private val settings: Settings
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .build()
+        // v1.4：播放列表里的下一集（片尾前 2 分钟才加入）只预缓冲前 30 秒，不和当前集抢带宽
+        if (pf.preloadNext) runCatching { p.preloadConfiguration = ExoPlayer.PreloadConfiguration(NextPreload.PRELOAD_US) }
         player = p
         configKey = key
         return p

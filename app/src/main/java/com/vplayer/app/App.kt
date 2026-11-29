@@ -48,11 +48,15 @@ class App : Application(), ImageLoaderFactory {
         }
     }
 
-    /** Coil：内存缓存 25% + 256MB 磁盘缓存，复用全局 OkHttp 连接池 */
+    /**
+     * Coil：封面按显示尺寸解码（见 Poster），RGB565 省一半内存，所以内存缓存 20% 能放下更多张；
+     * 磁盘缓存 256MB；忽略源站的缓存头（封面基本不变）；复用全局 OkHttp 连接池
+     */
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .okHttpClient { Http.client.newBuilder().cache(null).build() }
-        .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.25).build() }
+        .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.20).strongReferencesEnabled(true).build() }
         .diskCache { DiskCache.Builder().directory(cacheDir.resolve("img")).maxSizeBytes(256L * 1024 * 1024).build() }
+        .allowRgb565(true)
         .crossfade(false)
         .respectCacheHeaders(false)
         .build()

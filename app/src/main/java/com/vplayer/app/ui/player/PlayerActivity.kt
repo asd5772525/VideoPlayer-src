@@ -36,15 +36,19 @@ class PlayerActivity : ComponentActivity() {
         private const val EXTRA_EP = "ep"
         private const val EXTRA_LOCAL = "local"
         private const val EXTRA_TITLE = "title"
+        private const val EXTRA_PIC = "pic"
 
-        fun intent(context: Context, sourceId: String, vodId: String, line: Int, ep: Int, localPath: String? = null, title: String? = null): Intent =
+        /** line / ep 传 -1 = 自动（v1.4：有观看记录从记录继续，否则第 1 集 + 最快线路） */
+        fun intent(context: Context, sourceId: String, vodId: String, line: Int, ep: Int, localPath: String? = null, title: String? = null, pic: String? = null): Intent =
             Intent(context, PlayerActivity::class.java)
                 .putExtra(EXTRA_SOURCE, sourceId).putExtra(EXTRA_VOD, vodId)
                 .putExtra(EXTRA_LINE, line).putExtra(EXTRA_EP, ep)
-                .putExtra(EXTRA_LOCAL, localPath).putExtra(EXTRA_TITLE, title)
+                .putExtra(EXTRA_LOCAL, localPath).putExtra(EXTRA_TITLE, title).putExtra(EXTRA_PIC, pic)
 
-        fun start(context: Context, sourceId: String, vodId: String, line: Int, ep: Int, localPath: String? = null, title: String? = null) {
-            context.startActivity(intent(context, sourceId, vodId, line, ep, localPath, title))
+        fun start(context: Context, sourceId: String, vodId: String, line: Int, ep: Int, localPath: String? = null, title: String? = null, pic: String? = null) {
+            val i = intent(context, sourceId, vodId, line, ep, localPath, title, pic)
+            if (context !is android.app.Activity) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(i)
         }
     }
 
@@ -66,6 +70,7 @@ class PlayerActivity : ComponentActivity() {
                 i.getIntExtra(EXTRA_EP, 0),
                 i.getStringExtra(EXTRA_LOCAL),
                 i.getStringExtra(EXTRA_TITLE),
+                i.getStringExtra(EXTRA_PIC),
             ) as T
         })[PlayerViewModel::class.java]
 

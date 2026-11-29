@@ -99,6 +99,14 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.runtime.rememberCoroutineScope
 import com.vplayer.app.ui.components.ErrorPanel
 import com.vplayer.app.ui.switcher.SwitchSourceSheet
+import com.vplayer.app.ui.components.DownloadSheet
+import com.vplayer.app.ui.components.Poster
+import com.vplayer.app.ui.components.SkeletonBlock
+import com.vplayer.app.util.EpName
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.SwapHoriz
 import com.vplayer.app.util.SleepTimer
 import kotlin.math.abs
 
@@ -140,9 +148,23 @@ fun PlayerScreen(vm: PlayerViewModel, activity: PlayerActivity, inPip: Boolean) 
                 .background(Color.Black)
         ) {
             VideoSurface(eng.player, st.resizeMode, Modifier.fillMaxSize())
+            // v1.4：首帧出来前画面区域显示封面（没有封面时显示骨架），不再是一块黑屏
+            if (!st.firstFrame && st.error == null && !st.isLocal) VideoPlaceholder(st.pic, st.title)
             PlayerOverlay(vm, st, activity, landscape) { showSwitch = true }
         }
         if (!landscape) InfoPanel(vm, st) { showSwitch = true }
+    }
+}
+
+@Composable
+private fun VideoPlaceholder(pic: String, title: String) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        if (pic.isNotBlank()) {
+            Poster(pic, title, Modifier.fillMaxSize(), widthPx = 480, heightPx = 270)
+            Box(Modifier.fillMaxSize().background(Color(0xB3000000)))
+        } else SkeletonBlock(Modifier.fillMaxSize(), 0.dp)
+        if (title.isNotBlank()) Text(title, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(12.dp))
     }
 }
 
@@ -512,28 +534,83 @@ private fun InfoPanel(vm: PlayerViewModel, st: PlayerUiState, onSwitch: () -> Un
             delay(1000)
         }
     }
+    val fav by vm.isFav.collectAsStateWithLifecycle()
+    val watched by vm.watched.collectAsStateWithLifecycle()
+    val downloaded by vm.downloaded.collectAsStateWithLifecycle()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var showDownload by remember { mutableStateOf(false) }
+    var descOpen by remember { mutableStateOf(false) }
+    val v = st.vod
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Text(st.title + if (st.epName.isNotBlank()) " · ${st.epName}" else "", fontSize = 16.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 12.dp))
+        // ---- v1.4：原详情页的信息并到这里 ----
+        Text(st.title + if (st.epName.isNotBlank() && (v?.lines?.getOrNull(st.line)?.episodes?.size ?: 0) > 1) " · ${st.epName}" else "",
+            fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (v != null) {
+            val total = v.lines.maxOfOrNull { it.episodes.size } ?: 0
+            val meta = listOf(v.year, v.typeName, v.area, v.score.takeIf { it.isNotBlank() }?.let { "$it 分" } ?: "",
+                if (total > 1) "共 $total 集" else "", v.remarks).filter { it.isNotBlank() }.joinToString(" · ")
+            if (meta.isNotBlank()) Text(meta, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         val lineName = (if (st.sourceName.isNotBlank()) st.sourceName + " · " else "") + (st.vod?.lines?.getOrNull(st.line)?.name ?: "本地")
         Text(
             "$lineName · ${if (st.isLocal) "离线播放" else if (st.isDirect) "直链" else "解析" + st.parseName.takeIf { it.isNotBlank() }?.let { "（$it）" }.orEmpty()} · ${st.kernel.label} · 已缓冲 ${bufferPct.toInt()}%" + if (speedText.isNotEmpty()) " · $speedText" else "",
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
         )
-
-        val eps = st.vod?.lines?.getOrNull(st.line)?.episodes.orEmpty()
-        if (eps.size > 1) {
-            Text("选集", fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 10.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                eps.forEachIndexed { i, e -> Chip(e.name, i == st.ep) { vm.playEpisode(st.line, i) } }
+        // 收藏 / 下载 / 换源
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InfoAction(Modifier.weight(1f), if (fav) "已收藏" else "收藏", if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                tint = if (fav) Accent else null, enabled = v != null) { vm.toggleFav() }
+            InfoAction(Modifier.weight(1f), "下载", Icons.Default.Download, enabled = v != null && v.lines.isNotEmpty()) { showDownload = true }
+            InfoAction(Modifier.weight(1f), "换源", Icons.Default.SwapHoriz, enabled = st.title.isNotBlank()) { onSwitch() }
+        }
+        if (v != null && (v.content.isNotBlank() || v.actor.isNotBlank() || v.director.isNotBlank())) {
+            Column(Modifier.fillMaxWidth().padding(top = 10.dp).clickable { descOpen = !descOpen }) {
+                if (v.content.isNotBlank()) Text("简介：" + v.content.trim(), fontSize = 12.sp, lineHeight = 19.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (descOpen) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+                if (descOpen && v.actor.isNotBlank()) Text("主演：${v.actor}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                if (descOpen && v.director.isNotBlank()) Text("导演：${v.director}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (descOpen) "收起 ▲" else "展开 ▼", fontSize = 11.sp, color = Accent, modifier = Modifier.padding(top = 2.dp))
             }
         }
+
         val lines = st.vod?.lines.orEmpty()
         if (lines.size > 1) {
-            Text("线路", fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 10.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("线路", fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(if (st.latency.values.any { it == null } && st.latency.isNotEmpty()) "测速中…" else "重新测速", fontSize = 12.sp, color = Accent,
+                    modifier = Modifier.clickable { vm.testLines(force = true) }.padding(4.dp))
+            }
+            // 按测速排序：最快在前，超时置底
+            val sorted = lines.indices.sortedBy { i -> when (val ms = st.latency[i]) { null -> 500_000L + i; -1L -> 1_000_000L + i; else -> ms } }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                lines.forEachIndexed { i, l ->
-                    Chip(l.name, i == st.line) { vm.playEpisode(i, st.ep.coerceAtMost(l.episodes.size - 1)) }
+                sorted.forEach { i ->
+                    val l = lines[i]
+                    val ms = st.latency[i]
+                    val label = l.name + when {
+                        !st.latency.containsKey(i) -> ""
+                        ms == null -> " · 测速中"
+                        ms < 0 -> " · 超时"
+                        else -> " · ${ms}ms"
+                    }
+                    Chip(label, i == st.line) { vm.playEpisode(i, st.ep.coerceAtMost(l.episodes.size - 1)) }
+                }
+            }
+        }
+        val eps = st.vod?.lines?.getOrNull(st.line)?.episodes.orEmpty()
+        if (eps.size > 1) {
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val seen = watched.count { it in eps.indices }
+                Text("选集 · 共 ${eps.size} 集" + if (seen > 0) " · 看过 $seen" else "", fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(if (st.reverse) "正序 ⇅" else "倒序 ⇅", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable { vm.setReverse(!st.reverse) }.padding(4.dp))
+            }
+            val order = eps.indices.toList().let { if (st.reverse) it.reversed() else it }
+            order.chunked(5).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { i -> EpCell(Modifier.weight(1f), eps[i].name, i, i == st.ep, i in watched, i in downloaded) { vm.playEpisode(st.line, i) } }
+                    repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -594,6 +671,13 @@ private fun InfoPanel(vm: PlayerViewModel, st: PlayerUiState, onSwitch: () -> Un
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
         Spacer(Modifier.height(24.dp))
     }
+    if (showDownload && v != null) DownloadSheet(v, st.line, st.ep, downloaded, watched, onDismiss = { showDownload = false }) { list ->
+        showDownload = false
+        if (list.isNotEmpty()) {
+            vm.download(st.line, list)
+            android.widget.Toast.makeText(ctx, "已加入下载队列（${list.size} 集）", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
     if (showSkip) SkipDialog(st.introSec, st.outroSec, st.skipIsCustom, onDismiss = { showSkip = false },
         onReset = { vm.resetSkipToDefault(); showSkip = false }) { a, b, def -> vm.setSkip(a, b, def); showSkip = false }
     if (showSleep) AlertDialog(
@@ -609,6 +693,39 @@ private fun InfoPanel(vm: PlayerViewModel, st: PlayerUiState, onSwitch: () -> Un
         },
         confirmButton = { TextButton(onClick = { showSleep = false }) { Text("关闭") } },
     )
+}
+
+@Composable
+private fun InfoAction(modifier: Modifier, text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: Color? = null,
+                       enabled: Boolean = true, onClick: () -> Unit) {
+    Row(
+        modifier.height(38.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(enabled = enabled, onClick = onClick),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val c = if (enabled) (tint ?: MaterialTheme.colorScheme.onSurface) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+        Icon(icon, text, Modifier.size(17.dp), tint = c)
+        Spacer(Modifier.width(4.dp))
+        Text(text, fontSize = 12.sp, color = c)
+    }
+}
+
+/** 选集格子：当前集高亮；看过（>90%）左上角 ✓；已下载右上角绿色 ↓ */
+@Composable
+private fun EpCell(modifier: Modifier, name: String, i: Int, on: Boolean, seen: Boolean, saved: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier.height(38.dp).clip(RoundedCornerShape(8.dp))
+            .background(if (on) Accent else MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(EpName.short(name, i), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = when { on -> Color.White; seen -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f); else -> MaterialTheme.colorScheme.onSurface })
+        if (saved) Text("↓", fontSize = 9.sp, color = Color.White, modifier = Modifier.align(Alignment.TopEnd)
+            .clip(RoundedCornerShape(bottomStart = 6.dp)).background(Color(0xFF3ECF8E)).padding(horizontal = 3.dp))
+        if (seen) Text("✓", fontSize = 9.sp, color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 3.dp))
+    }
 }
 
 @Composable

@@ -67,3 +67,12 @@ object CategoryFilter {
     fun matches(v: Vod, year: String?, area: String?): Boolean =
         (year == null || v.year.trim().startsWith(year)) && (area == null || area in splitArea(v.area))
 }
+
+/** 选集格子里的短名：「第 03 集」→「03」，其它超过 6 个字截断 */
+object EpName {
+    fun short(name: String, i: Int): String {
+        val m = Regex("第\\s*0*(\\d+)\\s*[集期话]").find(name)
+        if (m != null) return m.groupValues[1].padStart(2, '0')
+        return if (name.length <= 6) name else name.take(6)
+    }
+}

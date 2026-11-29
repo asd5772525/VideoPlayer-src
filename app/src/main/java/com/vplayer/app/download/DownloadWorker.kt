@@ -110,11 +110,23 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val kind = t.kind.ifBlank { detectKind(url) }
             dao.get(t.id)?.let { dao.update(it.copy(resolvedUrl = url, kind = kind, status = DownloadEntity.STATUS_RUNNING)) }
             val dir = container.downloads.dirFor(t.id)
-            val threads = container.settings.current().downloadThreads
-            val file = if (kind == "m3u8") {
-                M3u8Downloader(dir, threads, resolved.headers, adRule) { d, total, b -> l.segDone = d; l.segTotal = total; l.bytes = b }.download(url)
+            val st = container.settings.current()
+            val threads = st.downloadThreads
+            var file = if (kind == "m3u8") {
+                val ctl = AdaptiveThreads.fromSetting(threads, st.downloadAuto)
+                val dl = M3u8Downloader(dir, threads, resolved.headers, adRule, ctl, mirrors = { mirrorUrls(t, src) }) { d, total, b ->
+                    l.segDone = d; l.segTotal = total; l.bytes = b
+                }
+                dl.download(url).also {
+                    if (dl.mirroredSegments > 0) AppLog.i("download", "${t.name} ${t.epName}：${dl.mirroredSegments} 个分片从其它线路补下")
+                }
             } else {
-                Mp4Downloader(dir, threads) { b, total -> l.bytes = b; l.total = total }.download(url)
+                Mp4Downloader(dir, if (st.downloadAuto) 8 else threads) { b, total -> l.bytes = b; l.total = total }.download(url)
+            }
+            // v1.4（实验）合并成一个 MP4，失败保留分片
+            if (kind == "m3u8" && st.mergeMp4) {
+                val expected = runCatching { Mp4Merger.playlistDurationMs(file.readText()) }.getOrDefault(0L)
+                Mp4Merger.merge(applicationContext, file, expected)?.let { file = it }
             }
             val size = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
             dao.get(t.id)?.let {
@@ -135,6 +147,22 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         } finally {
             live.remove(t.id)
         }
+    }
+
+    /**
+     * v1.4 同一集在其它线路上的地址（已解析），给分片失败时换线路用。
+     * 按集名对上，对不上按序号；只在真有分片失败时才调用（会请求详情和解析）。
+     */
+    private suspend fun mirrorUrls(t: DownloadEntity, src: com.vplayer.app.data.model.Source?): List<Pair<String, Map<String, String>>> {
+        val s = src ?: return emptyList()
+        val vod = runCatching { container.cms.detail(s, t.vodId) }.getOrNull() ?: return emptyList()
+        val own = vod.lines.indexOfFirst { l -> l.episodes.any { it.url == t.originUrl } }
+        return vod.lines.withIndex().filter { it.index != own }.mapNotNull { (_, line) ->
+            val ep = line.episodes.firstOrNull { it.name == t.epName } ?: line.episodes.getOrNull(t.epIndex) ?: return@mapNotNull null
+            if (ep.url == t.originUrl) return@mapNotNull null
+            runCatching { container.resolver.resolveFull(ep.url, s, line.name) }.getOrNull()
+                ?.takeIf { PlayerManager.isHlsUrl(it.url) }?.let { it.url to it.headers }
+        }.take(3)
     }
 
     /** v1.3：下载完成通知，点一下直接离线播放 */

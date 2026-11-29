@@ -45,6 +45,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.vplayer.app.App
 import com.vplayer.app.AppContainer
 import com.vplayer.app.data.model.Vod
@@ -63,16 +64,24 @@ inline fun <reified VM : ViewModel> appViewModel(key: String? = null, crossinlin
     })
 }
 
-/** 缩略尺寸加载封面：统一的渐变占位；没有封面或加载失败时显示片名首字 + 图标（v1.3） */
+/**
+ * 缩略尺寸加载封面：统一的渐变占位；没有封面或加载失败时显示片名首字 + 图标（v1.3）。
+ * v1.4：按实际显示尺寸解码（向上取到 64px 的倍数，同一尺寸的格子共用内存缓存），不再固定 270×380。
+ */
 @Composable
-fun Poster(url: String, seed: String, modifier: Modifier = Modifier, widthPx: Int = 270, heightPx: Int = 380) {
+fun Poster(url: String, seed: String, modifier: Modifier = Modifier, widthPx: Int = 0, heightPx: Int = 0) {
     val ctx = LocalContext.current
     var failed by remember(url) { mutableStateOf(false) }
-    Box(modifier.background(posterBrush(seed)), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.background(posterBrush(seed)), contentAlignment = Alignment.Center) {
         if (url.isBlank() || failed) PosterFallback(seed)
         if (url.isNotBlank() && !failed) {
+            val w = if (widthPx > 0) widthPx else PosterSize.bucket(if (constraints.hasBoundedWidth) constraints.maxWidth else 270)
+            val h = if (heightPx > 0) heightPx else PosterSize.bucket(if (constraints.hasBoundedHeight) constraints.maxHeight else 380)
+            val req = remember(url, w, h) {
+                ImageRequest.Builder(ctx).data(url).size(w, h).precision(coil.size.Precision.INEXACT).allowRgb565(true).build()
+            }
             AsyncImage(
-                model = ImageRequest.Builder(ctx).data(url).size(widthPx, heightPx).build(),
+                model = req,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 onError = { failed = true },
@@ -80,6 +89,11 @@ fun Poster(url: String, seed: String, modifier: Modifier = Modifier, widthPx: In
             )
         }
     }
+}
+
+/** 封面解码尺寸：向上取到 64px 的倍数，限制在 64..1080 */
+object PosterSize {
+    fun bucket(px: Int): Int = (((px.coerceIn(1, 1080) + 63) / 64) * 64).coerceIn(64, 1088)
 }
 
 @Composable
