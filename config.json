@@ -32,21 +32,12 @@
       "default": false
     },
     {
-      "key": "smwyqruumrwa2",
-      "name": "大地",
-      "api": "https://dadiapi.com/api.php/provide/vod/",
-      "type": "json",
-      "enabled": true,
-      "order": 4,
-      "default": false
-    },
-    {
       "key": "smwyqszvzv82g",
       "name": "xye",
       "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
-      "order": 5,
+      "order": 4,
       "default": false
     },
     {
@@ -55,8 +46,17 @@
       "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
-      "order": 6,
+      "order": 5,
       "default": true
+    },
+    {
+      "key": "smwyqruumrwa2",
+      "name": "大地",
+      "api": "https://dadiapi.com/api.php/provide/vod/",
+      "type": "json",
+      "enabled": true,
+      "order": 6,
+      "default": false
     }
   ],
   "parses": [
@@ -101,5 +101,7 @@
     "text": "",
     "link": ""
   },
-  "mirror": "https://prot.qzz.io"
+  "mirror": "https://prot.qzz.io",
+  "revision": 7,
+  "updatedAt": "2026-12-01T01:59:01Z"
 }
