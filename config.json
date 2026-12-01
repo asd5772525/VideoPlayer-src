@@ -1,5 +1,5 @@
 {
-  "configVersion": 6,
+  "configVersion": 7,
   "sources": [
     {
       "key": "smwyqse75b5yz",
@@ -57,6 +57,18 @@
       "enabled": true,
       "order": 6,
       "default": false
+    },
+    {
+      "key": "smx4oh8zfv4wn",
+      "name": "heiliao",
+      "api": "https://www.heiliaozyapi.com/api.php/provide/vod",
+      "type": "json",
+      "enabled": true,
+      "order": 7,
+      "default": false,
+      "parses": [
+        "pmx4oh8zf01nd"
+      ]
     }
   ],
   "parses": [
@@ -68,6 +80,15 @@
       "enabled": true,
       "order": 1,
       "owner": "smx1aphohk9o8"
+    },
+    {
+      "key": "pmx4oh8zf01nd",
+      "name": "www.heiliaozyjx.com",
+      "url": "https://www.heiliaozyjx.com/?url=",
+      "type": "json",
+      "enabled": true,
+      "order": 2,
+      "owner": "smx4oh8zfv4wn"
     }
   ],
   "player": {
@@ -102,6 +123,6 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 7,
-  "updatedAt": "2026-12-01T01:59:01Z"
+  "revision": 8,
+  "updatedAt": "2026-12-01T12:33:29.373Z"
 }
