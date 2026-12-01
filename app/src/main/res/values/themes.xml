@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#0D0F14</color>
-    <color name="accent">#FF5C8A</color>
+    <color name="bg">#0B0B0C</color>
+    <color name="accent">#E8B04B</color>
 
     <style name="Theme.VPlayer" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
@@ -10,10 +10,11 @@
         <item name="android:navigationBarColor">@color/bg</item>
     </style>
 
-    <!-- 启动画面（androidx.core:core-splashscreen）：等设置读完再进入，见 MainActivity -->
+    <!-- 启动画面（androidx.core:core-splashscreen）：深色底 + 应用图标，等设置读完再进入，见 MainActivity -->
     <style name="Theme.VPlayer.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/bg</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_fg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/bg</item>
         <item name="postSplashScreenTheme">@style/Theme.VPlayer</item>
     </style>
 

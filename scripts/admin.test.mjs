@@ -35,10 +35,10 @@ const env = [
   /function cleanApi\(u\) \{[^\n]*\}/.exec(main)[0],
   /function isMirror\(u\) \{[^\n]*\}/.exec(main)[0],
   line(/const PBKDF2_ITER = \d+;/), line(/const b64e = [^\n]+/), line(/const b64d = [^\n]+/),
-  ...['autoName', 'apiVariants', 'detectFromUrl', 'stampRevision', 'purgeUrl', 'deriveKey', 'encryptWithKey', 'encryptToken', 'decryptToken', 'speedRank', 'buildSummary', 'fmtDur', 'pickApkLink', 'qrSvg'].map(fn),
+  ...['autoName', 'apiVariants', 'detectFromUrl', 'stampRevision', 'purgeUrl', 'deriveKey', 'encryptWithKey', 'encryptToken', 'decryptToken', 'speedRank', 'buildSummary', 'fmtDur', 'pickApkLink', 'qrSvg', 'validateAppName'].map(fn),
 ].join('\n');
 const qrcodegen = new Function(scripts[0] + '\nreturn qrcodegen;')();
-const api = new Function('qrcodegen', env + '\nreturn { autoName, apiVariants, detectFromUrl, stampRevision, purgeUrl, encryptToken, decryptToken, encryptWithKey, PBKDF2_ITER, b64d, speedRank, buildSummary, fmtDur, pickApkLink, qrSvg };')(qrcodegen);
+const api = new Function('qrcodegen', env + '\nreturn { autoName, apiVariants, detectFromUrl, stampRevision, purgeUrl, encryptToken, decryptToken, encryptWithKey, PBKDF2_ITER, b64d, speedRank, buildSummary, fmtDur, pickApkLink, qrSvg, validateAppName };')(qrcodegen);
 
 let passed = 0;
 async function t(name, f) { try { await f(); passed++; console.log('PASS', name) } catch (e) { console.log('FAIL', name, '\n ', e.stack || e.message); process.exitCode = 1 } }
@@ -150,4 +150,18 @@ await t('二维码：纯 JS 生成，结构正确，和已知向量一致', () =
   assert.equal((svg.match(/h1v1h-1z/g) || []).length, [...bits].filter(b => b === '1').length);
 });
 
-console.log(`\n${passed}/6 admin checks passed`);
+await t('应用外观：名称规则与 App / CI 一致（1–20 个字、禁止换行和特殊字符）', () => {
+  const v = api.validateAppName;
+  for (const good of ['GH影视', 'a'.repeat(20), '影'.repeat(20), 'Movie Box 2', '  空白  ', '🎬'.repeat(20)]) assert.equal(v(good), null, good);
+  for (const bad of ['', '   ', 'a'.repeat(21), '影'.repeat(21), '🎬'.repeat(21), 'a\nb', 'a\tb', 'a\u2028b', '<b>', 'a"b', 'a\\b', 'a`b', 'a$b', 'a&b', "a'b", '@x', '?x'])
+    assert.notEqual(v(bad), null, JSON.stringify(bad));
+  assert.match(v('a'.repeat(21)), /20/);
+  assert.notEqual(v(12), null, '非字符串');
+  // 后台页面里的默认图标字标与 App 的 vector（drawable/ic_launcher_fg.xml）同一组路径
+  const vec = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'src', 'main', 'res', 'drawable', 'ic_launcher_fg.xml'), 'utf8');
+  const pd = /android:pathData="([^"]+)"/.exec(vec)[1];
+  assert.ok(main.includes(`d="${pd}"`), '后台预览用的默认图标路径与 App 一致');
+  assert.ok(html.includes('id="brandBox"') && html.includes('恢复默认图标') && html.includes('编译发布'), '应用外观折叠区');
+});
+
+console.log(`\n${passed}/7 admin checks passed`);

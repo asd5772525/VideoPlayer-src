@@ -11,6 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.outlined.Backspace
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -145,25 +148,35 @@ private fun LockScreen(pin: String, onUnlock: () -> Unit) {
         }
     }
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text("请输入应用锁密码", fontSize = 16.sp)
-        Row(Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        com.vplayer.app.ui.components.AppIcon(64.dp)
+        Text(if (error) "密码错误" else "输入密码", style = MaterialTheme.typography.titleLarge,
+            color = if (error) com.vplayer.app.ui.theme.Bad else MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(top = 24.dp))
+        Row(Modifier.padding(vertical = 28.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             repeat(4) { i ->
-                Box(Modifier.size(14.dp).background(if (i < input.length) Accent else Color.Gray.copy(alpha = 0.4f), CircleShape))
+                Box(Modifier.size(12.dp).background(if (i < input.length) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
             }
         }
-        if (error) Text("密码错误", color = Color(0xFFFF5A5A), fontSize = 12.sp)
-        val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫")
+        val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del")
         keys.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(vertical = 6.dp)) {
                 row.forEach { k ->
-                    TextButton(onClick = {
-                        error = false
-                        when (k) {
-                            "⌫" -> input = input.dropLast(1)
-                            "" -> {}
-                            else -> if (input.length < 4) input += k
-                        }
-                    }, modifier = Modifier.size(72.dp)) { Text(k, fontSize = 24.sp) }
+                    Box(
+                        Modifier.size(72.dp).clip(CircleShape)
+                            .background(if (k.isNotEmpty() && k != "del") MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
+                            .clickable(enabled = k.isNotEmpty()) {
+                                error = false
+                                when (k) {
+                                    "del" -> input = input.dropLast(1)
+                                    else -> if (input.length < 4) input += k
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (k == "del") androidx.compose.material3.Icon(
+                            androidx.compose.material.icons.Icons.AutoMirrored.Outlined.Backspace, "删除", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else Text(k, fontSize = 26.sp, color = MaterialTheme.colorScheme.onSurface)
+                    }
                 }
             }
         }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -67,32 +68,34 @@ fun SwitchSourceSheet(title: String, year: String, currentSourceId: String, curr
     LaunchedEffect(title, currentSourceId) {
         findAlternatives(c, title, year, currentSourceId).collect { (l, d) -> hits = l; done = d }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("换源 · $title", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                if (!done) CircularProgressIndicator(Modifier.size(16.dp), color = Accent, strokeWidth = 2.dp)
+                Text("换源", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             }
-            Text("在其它源里找同名的片，按速度排序；集数相同时保留当前集和进度", fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
-            if (done && hits.isEmpty()) Text("其它源里没有找到这部片", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(title, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
+            if (!done && hits.isEmpty()) repeat(3) {
+                com.vplayer.app.ui.components.SkeletonBlock(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(60.dp), 12.dp)
+            }
+            if (done && hits.isEmpty()) Text("其它源中未找到", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 24.dp))
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 items(hits, key = { it.source.id + "|" + it.vod.id }) { h ->
                     val ms = h.latencyMs
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant).clickable { onPick(h) }.padding(12.dp),
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { onPick(h) }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(if (ms < 0) Bad else if (ms < 800) Color(0xFF3ECF8E) else Color(0xFFE5B53A)))
+                        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(if (ms < 0) Bad else if (ms < 800) com.vplayer.app.ui.theme.Ok else com.vplayer.app.ui.theme.Warn))
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(h.source.name, fontSize = 14.sp)
+                            Text(h.source.name, style = MaterialTheme.typography.titleSmall)
                             Text(listOf(h.vod.name, h.vod.remarks, "${h.vod.lines.size} 条线路").filter { it.isNotBlank() }.joinToString(" · "),
                                 fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("${ms}ms", fontSize = 12.sp, color = Accent)
+                            Text("${ms}ms", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
                             Text("${h.epCount} 集" + if (currentEpCount > 0 && h.epCount == currentEpCount) " · 可续播" else "", fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

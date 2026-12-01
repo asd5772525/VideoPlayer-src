@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,23 +50,24 @@ fun DownloadSheet(
     val line = v.lines.getOrNull(lineIdx) ?: return
     val eps = line.episodes
     val selected = remember { mutableStateListOf<Int>() }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            Text("下载 · ${line.name}", fontWeight = FontWeight.Bold)
+            Text("下载", style = MaterialTheme.typography.titleLarge)
+            Text(line.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (currentEp != null && currentEp in eps.indices) OutlinedButton(onClick = { onConfirm(listOf(currentEp)) }, enabled = currentEp !in downloaded) {
-                    Text(if (currentEp in downloaded) "本集已下载" else "下载本集", fontSize = 12.sp)
+                    Text(if (currentEp in downloaded) "本集已下载" else "本集", fontSize = 12.sp)
                 }
                 if (eps.size > 1) {
                     val season = DownloadPick.season(eps.size, downloaded)
                     OutlinedButton(onClick = { onConfirm(season) }, enabled = season.isNotEmpty()) { Text("全季（${season.size}）", fontSize = 12.sp) }
                     val unwatched = DownloadPick.unwatched(eps.size, watched, downloaded)
-                    OutlinedButton(onClick = { onConfirm(unwatched) }, enabled = unwatched.isNotEmpty()) { Text("只下未看的（${unwatched.size}）", fontSize = 12.sp) }
+                    OutlinedButton(onClick = { onConfirm(unwatched) }, enabled = unwatched.isNotEmpty()) { Text("未看（${unwatched.size}）", fontSize = 12.sp) }
                 }
             }
             if (eps.size > 1) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    Text("或者手动选择", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text("选择剧集", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                     TextButton(onClick = {
                         if (selected.size == eps.size) selected.clear() else { selected.clear(); selected.addAll(eps.indices) }
                     }) { Text(if (selected.size == eps.size) "取消全选" else "全选", color = Accent) }
@@ -78,19 +80,19 @@ fun DownloadSheet(
                         val on = i in selected
                         Row(
                             Modifier.clip(RoundedCornerShape(8.dp))
-                                .background(if (on) Accent.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant)
+                                .background(if (on) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh)
                                 .clickable { if (on) selected.remove(i) else selected.add(i) }
                                 .padding(end = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Checkbox(on, { if (on) selected.remove(i) else selected.add(i) }, colors = CheckboxDefaults.colors(checkedColor = Accent))
-                            Text(e.name + (if (i in downloaded) " ✓" else "") + (if (i in watched) " · 看过" else ""), fontSize = 12.sp)
+                            Text(e.name + (if (i in downloaded) " · 已下载" else "") + (if (i in watched) " · 看过" else ""), fontSize = 12.sp)
                         }
                     }
                 }
                 Button(
                     onClick = { onConfirm(selected.sorted()) }, enabled = selected.isNotEmpty(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent), modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = MaterialTheme.colorScheme.onPrimary), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(48.dp),
                 ) { Text("下载所选（${selected.size}）") }
             }
         }

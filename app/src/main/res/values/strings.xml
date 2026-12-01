@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">影视</string>
+    <!-- v1.5：app_name 由 app/build.gradle.kts 的 resValue 注入（config.json 的 appName，默认 GH影视），这里不要再定义 -->
 </resources>

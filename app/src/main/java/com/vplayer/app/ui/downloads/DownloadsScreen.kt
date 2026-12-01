@@ -53,6 +53,12 @@ import com.vplayer.app.ui.components.container
 import com.vplayer.app.ui.components.formatBytes
 import com.vplayer.app.ui.player.PlayerActivity
 import com.vplayer.app.ui.theme.Accent
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.vplayer.app.ui.components.ScreenHeader
+import com.vplayer.app.ui.components.Segmented
+import com.vplayer.app.ui.components.TextAction
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -62,6 +68,7 @@ fun DownloadsScreen() {
     val all by c.downloads.all.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     var tab by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<DownloadEntity?>(null) }
@@ -73,32 +80,24 @@ fun DownloadsScreen() {
     val done = all.filter { it.status == DownloadEntity.STATUS_DONE }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("下载", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text(if (editing) "完成" else "编辑", fontSize = 13.sp, color = if (editing) Accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.combinedClickable { editing = !editing })
+        ScreenHeader("下载") {
+            if (all.isNotEmpty()) TextAction(if (editing) "完成" else "编辑") { editing = !editing }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-            listOf("下载中 ${active.size}", "已完成 ${done.size}").forEachIndexed { i, t ->
-                Column(Modifier.combinedClickable { tab = i }) {
-                    Text(t, fontSize = 14.sp, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal,
-                        color = if (tab == i) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (tab == i) Box(Modifier.padding(top = 4.dp).width(24.dp).height(3.dp).background(Accent, CircleShape))
-                }
-            }
-        }
+        Segmented(listOf(0, 1), tab, { if (it == 0) "下载中 ${active.size}" else "已完成 ${done.size}" }, { tab = it },
+            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
         storage?.let { s ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Text("存储 已用 ${formatBytes(s.usedByApp)} / 可用 ${formatBytes(s.free)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
                 LinearProgressIndicator(
                     progress = { if (s.total > 0) ((s.total - s.free).toFloat() / s.total) else 0f },
-                    color = Accent, trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(4.dp).clip(CircleShape),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
                 )
+                Text("已用 ${formatBytes(s.usedByApp)} · 可用 ${formatBytes(s.free)}", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
             }
         }
         val list = if (tab == 0) active else done
-        if (list.isEmpty()) EmptyBox(if (tab == 0) "没有正在下载的任务\n在详情页点击「下载」即可离线缓存" else "还没有已完成的下载")
+        if (list.isEmpty()) EmptyBox(if (tab == 0) "没有下载任务" else "暂无已完成的下载", icon = Icons.Outlined.Download)
         LazyColumn(Modifier.fillMaxSize()) {
             items(list, key = { it.id }) { d ->
                 Row(
@@ -110,23 +109,23 @@ fun DownloadsScreen() {
                                 else -> scope.launch { c.downloads.resume(d.id) }
                             }
                         },
-                        onLongClick = { confirmDelete = d },
+                        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); confirmDelete = d },
                     ).padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.width(110.dp).height(64.dp).clip(RoundedCornerShape(8.dp))) {
+                    Box(Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(8.dp))) {
                         Poster(d.pic, d.name, Modifier.fillMaxSize())
                         if (d.status == DownloadEntity.STATUS_DONE) Badge(formatBytes(d.totalBytes), Modifier.align(Alignment.BottomEnd).padding(4.dp))
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text("${d.name} · ${d.epName}", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(subtitle(d), fontSize = 11.sp, color = if (d.status == DownloadEntity.STATUS_FAILED) Color(0xFFFF5A5A) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        Text("${d.name} · ${d.epName}", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(subtitle(d), style = MaterialTheme.typography.bodySmall, color = if (d.status == DownloadEntity.STATUS_FAILED) com.vplayer.app.ui.theme.Bad else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (d.status != DownloadEntity.STATUS_DONE) LinearProgressIndicator(
                             progress = { d.progress.coerceIn(0f, 1f) },
-                            color = if (d.status == DownloadEntity.STATUS_RUNNING) Accent else Color(0xFF666677),
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(4.dp).clip(CircleShape),
+                            color = if (d.status == DownloadEntity.STATUS_RUNNING) Accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(3.dp).clip(CircleShape),
                         )
                     }
                     if (editing) IconButton(onClick = { confirmDelete = d }) { Icon(Icons.Default.Delete, "删除", Modifier.size(20.dp)) }
@@ -138,8 +137,8 @@ fun DownloadsScreen() {
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text("删除下载") },
-            text = { Text("确定删除「${d.name} · ${d.epName}」及已下载的文件吗？") },
-            confirmButton = { TextButton(onClick = { scope.launch { c.downloads.delete(d.id) }; confirmDelete = null }) { Text("删除", color = Accent) } },
+            text = { Text("「${d.name} · ${d.epName}」及已下载的文件将被删除") },
+            confirmButton = { TextButton(onClick = { scope.launch { c.downloads.delete(d.id) }; confirmDelete = null }) { Text("删除", color = com.vplayer.app.ui.theme.Bad) } },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("取消") } },
         )
     }
@@ -149,8 +148,8 @@ private fun speed(bps: Long) = if (bps > 1024 * 1024) "%.1f MB/s".format(bps / 1
 
 private fun subtitle(d: DownloadEntity): String = when (d.status) {
     DownloadEntity.STATUS_DONE -> "离线可播 · ${d.kind.uppercase()}"
-    DownloadEntity.STATUS_PAUSED -> "已暂停 · 点击继续"
-    DownloadEntity.STATUS_FAILED -> "失败：${d.error} · 点击重试"
+    DownloadEntity.STATUS_PAUSED -> "已暂停"
+    DownloadEntity.STATUS_FAILED -> "失败 · 点击重试 · ${d.error}"
     DownloadEntity.STATUS_QUEUED -> "等待中"
     else -> {
         val kind = d.kind.uppercase().ifBlank { "解析中" }

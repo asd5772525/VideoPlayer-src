@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,16 +44,17 @@ import com.vplayer.app.ui.home.HomeViewModel
 import com.vplayer.app.ui.home.pagingItems
 import com.vplayer.app.ui.theme.Accent
 
+/** v1.5 筛选标签：中性灰底；选中为反色（浅底深字），不用彩色 */
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     Text(
-        text, fontSize = 12.sp,
-        color = if (selected) Accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+        text, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+        color = if (selected) MaterialTheme.colorScheme.inverseOnSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
         modifier = Modifier
-            .then(if (selected) Modifier.border(1.dp, Accent, RoundedCornerShape(14.dp)) else Modifier)
-            .background(if (selected) Accent.copy(alpha = 0.13f) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) MaterialTheme.colorScheme.inverseSurface else MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 5.dp),
+            .padding(horizontal = 14.dp, vertical = 7.dp),
     )
 }
 
@@ -63,19 +65,21 @@ private class Facets {
 }
 
 @Composable
-fun CategoryScreen(onOpen: (Source, Vod) -> Unit) {
+fun CategoryScreen(onOpen: (Source, Vod) -> Unit, initialCat: Int = -1, onBack: (() -> Unit)? = null) {
     val vm = appViewModel(key = "category") { HomeViewModel(it) }
     val source by vm.current.collectAsStateWithLifecycle()
     val cats by vm.categories.collectAsStateWithLifecycle()
     val sources by vm.sources.collectAsStateWithLifecycle()
-    var sel by rememberSaveable { mutableIntStateOf(-1) }
+    var sel by rememberSaveable { mutableIntStateOf(initialCat) }
     var year by rememberSaveable { mutableStateOf<String?>(null) }
     var area by rememberSaveable { mutableStateOf<String?>(null) }
     val posterMenu = com.vplayer.app.ui.components.rememberPosterMenu()
     com.vplayer.app.ui.components.PosterMenuHost(posterMenu)
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text("分类", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 10.dp))
-        val s = source ?: run { EmptyBox("还没有可用的数据源"); return@Column }
+    Column(Modifier.fillMaxSize()) {
+        if (onBack != null) com.vplayer.app.ui.me.BackTitle(cats.getOrNull(sel)?.name ?: "全部", onBack, statusBar = false)
+        else com.vplayer.app.ui.components.ScreenHeader("分类", Modifier.padding(horizontal = 16.dp))
+      Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        val s = source ?: run { EmptyBox("还没有可用的源"); return@Column }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
             item { Chip("全部", sel == -1) { sel = -1; year = null; area = null } }
             itemsIndexed(cats) { i, c -> Chip(c.name, sel == i) { sel = i; year = null; area = null } }
@@ -101,19 +105,20 @@ fun CategoryScreen(onOpen: (Source, Vod) -> Unit) {
             items(areas) { a -> Chip(a, area == a) { area = if (area == a) null else a } }
         }
         if (year != null || area != null) Text(
-            "只在已加载的 ${seen.size} 部里筛选（源接口不支持按年份 / 地区查询）；结果少时清除筛选、往下滑多加载几页再试",
-            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp),
+            "在已加载的 ${seen.size} 部中筛选",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp),
         )
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
         ) {
             pagingItems(items, onOpen = { onOpen(s, it) }, onVisible = { vm.prefetch(s, it) },
                 onSwitch = if (sources.size > 1) ({ vm.switchToNextSource() }) else null,
                 onLongPress = { v -> vm.prefetch(s, v); posterMenu.show(com.vplayer.app.ui.components.PosterTarget(s.id, v.id, v.name, v.pic, v.year, v)) },
                 snapshot = if (year == null && area == null) snap?.list else null)
         }
+      }
     }
 }

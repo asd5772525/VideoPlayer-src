@@ -74,73 +74,110 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.vplayer.app.ui.components.AppIcon
+import com.vplayer.app.ui.components.InlineSegmented
+import com.vplayer.app.ui.components.ScreenHeader
+import com.vplayer.app.ui.components.TextAction
+import com.vplayer.app.ui.components.appName
+import com.vplayer.app.ui.theme.CardShape
+import com.vplayer.app.ui.theme.Space
 import kotlinx.coroutines.launch
 
 @Composable
-fun MeScreen(onHistory: () -> Unit, onFavorites: () -> Unit, onSettings: () -> Unit) {
+fun MeScreen(
+    onHistory: () -> Unit, onFavorites: () -> Unit, onSettings: () -> Unit,
+    onSpeedTest: () -> Unit = onSettings, onAbout: () -> Unit = {},
+) {
     val c = container()
     val s by c.settings.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
-    var themeDialog by remember { mutableStateOf(false) }
     var pinDialog by remember { mutableStateOf(false) }
     var urlDialog by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Text("我的", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 10.dp))
-        Group {
-            OptionRow("观看历史", onClick = onHistory, value = "")
-            OptionRow("我的收藏", onClick = onFavorites, value = "")
-            OptionRow("深色 / 浅色主题", value = listOf("跟随系统", "深色", "浅色")[s.theme], onClick = { themeDialog = true })
-            SwitchRow("应用锁", s.appLock, subtitle = "启动时需输入 4 位数字密码，可选") { on ->
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.page)) {
+        ScreenHeader("我的")
+        // v1.5 顶部：应用图标 + 名称 + 版本
+        Row(
+            Modifier.fillMaxWidth().padding(top = Space.xs).clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainer)
+                .clickable(onClick = onAbout).padding(Space.m),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppIcon(52.dp)
+            Column(Modifier.padding(start = Space.m).weight(1f)) {
+                Text(appName(), style = MaterialTheme.typography.titleLarge)
+                Text("版本 ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Group("资料库") {
+            OptionRow("观看历史", icon = Icons.Outlined.History, onClick = onHistory)
+            OptionRow("我的收藏", icon = Icons.Outlined.FavoriteBorder, onClick = onFavorites)
+        }
+        Group("外观与安全") {
+            OptionRow("主题", icon = Icons.Outlined.Palette) {
+                InlineSegmented(listOf(1, 2, 0), s.theme, { listOf("系统", "深色", "浅色")[it] }) { i -> scope.launch { c.settings.setTheme(i) } }
+            }
+            SwitchRow("应用锁", s.appLock, icon = Icons.Outlined.Lock) { on ->
                 if (on) pinDialog = true else scope.launch { c.settings.setAppLock(false, "") }
             }
-            OptionRow("检查更新", subtitle = UpdateUi.lastCheckLine(s.lastUpdateCheck, s.lastGoodUpdateUrl), value = "v${BuildConfig.VERSION_NAME}", onClick = {
+        }
+        Group("播放与网络") {
+            OptionRow("播放与源设置", icon = Icons.Outlined.Tune, onClick = onSettings)
+            OptionRow("测速", icon = Icons.Outlined.Speed, onClick = onSpeedTest)
+        }
+        Group("应用") {
+            OptionRow("检查更新", subtitle = UpdateUi.lastCheckLine(s.lastUpdateCheck, s.lastGoodUpdateUrl), icon = Icons.Outlined.SystemUpdate,
+                value = "v${BuildConfig.VERSION_NAME}", onClick = {
                 scope.launch {
-                    Toast.makeText(ctx, "正在检查更新…", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "正在检查更新", Toast.LENGTH_SHORT).show()
                     c.updates.check(manual = true)
                 }
             })
-            OptionRow("更新地址", subtitle = c.updates.urls().firstOrNull() ?: "未配置", value = "远程 JSON", onClick = { urlDialog = true })
-        }
-        Group("更多") {
-            OptionRow("播放与接口设置", subtitle = "数据源 · 解析接口 · 播放器 · 下载", onClick = onSettings, value = "")
-            OptionRow("导出日志", subtitle = "崩溃记录与播放 / 解析错误日志，反馈问题时发给开发者（只保存在本机）", value = remember { "${CrashLog.crashFiles(ctx).size} 次崩溃" }, onClick = {
+            OptionRow("更新地址", icon = Icons.Outlined.Link, value = if (s.updateUrlOverride.isBlank()) "默认" else "自定义", onClick = { urlDialog = true })
+            OptionRow("导出日志", icon = Icons.Outlined.Description, value = remember { "${CrashLog.crashFiles(ctx).size} 次崩溃" }, onClick = {
                 runCatching { ctx.startActivity(CrashLog.export(ctx)) }
                     .onFailure { Toast.makeText(ctx, "导出失败：${it.message}", Toast.LENGTH_SHORT).show() }
             })
-            OptionRow("清除缓存", subtitle = "清除接口与图片缓存（不影响下载与历史）", onClick = {
+            OptionRow("清除缓存", icon = Icons.Outlined.CleaningServices, onClick = {
                 scope.launch {
                     c.cms.clearCache()
                     ctx.cacheDir.resolve("img").deleteRecursively()
                     Toast.makeText(ctx, "已清除", Toast.LENGTH_SHORT).show()
                 }
             })
+            OptionRow("关于", icon = Icons.Outlined.Info, onClick = onAbout)
         }
         Text(
-            "配置版本 r${c.config.effectiveRevision} · 源 ${c.sources.builtInSources.size} 个",
-            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp),
+            "配置 r${c.config.effectiveRevision} · ${c.sources.builtInSources.size} 个源",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            modifier = Modifier.fillMaxWidth().padding(vertical = Space.l), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 
-    if (themeDialog) AlertDialog(
-        onDismissRequest = { themeDialog = false },
-        title = { Text("主题") },
-        text = {
-            Column {
-                listOf("跟随系统", "深色", "浅色").forEachIndexed { i, t ->
-                    Text(t, color = if (i == s.theme) Accent else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.fillMaxWidth().combinedClickableCompat { scope.launch { c.settings.setTheme(i) }; themeDialog = false }.padding(vertical = 12.dp))
-                }
-            }
-        },
-        confirmButton = {},
-    )
     if (pinDialog) {
         var pin by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { pinDialog = false },
-            title = { Text("设置应用锁密码") },
+            title = { Text("设置密码") },
             text = {
                 OutlinedTextField(pin, { if (it.length <= 4 && it.all(Char::isDigit)) pin = it }, label = { Text("4 位数字") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), singleLine = true)
@@ -155,10 +192,10 @@ fun MeScreen(onHistory: () -> Unit, onFavorites: () -> Unit, onSettings: () -> U
         var url by remember { mutableStateOf(s.updateUrlOverride) }
         AlertDialog(
             onDismissRequest = { urlDialog = false },
-            title = { Text("更新地址（update.json）") },
+            title = { Text("更新地址") },
             text = {
                 Column {
-                    Text("留空使用内置地址（GitHub raw / jsDelivr 镜像）。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("留空使用默认地址", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(url, { url = it }, placeholder = { Text("https://…/update.json") }, singleLine = true, modifier = Modifier.padding(top = 8.dp))
                 }
             },
@@ -168,14 +205,42 @@ fun MeScreen(onHistory: () -> Unit, onFavorites: () -> Unit, onSettings: () -> U
     }
 }
 
+/** v1.5 关于：应用图标 + 名称（编译时由后台「应用外观」决定）+ 版本 / 配置 */
+@Composable
+fun AboutScreen(onBack: () -> Unit) {
+    val c = container()
+    val cfg by c.remoteConfig.config.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize()) {
+        BackTitle("关于", onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.page)) {
+            Column(Modifier.fillMaxWidth().padding(top = Space.xl, bottom = Space.l), horizontalAlignment = Alignment.CenterHorizontally) {
+                AppIcon(96.dp)
+                Text(appName(), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = Space.m))
+                Text("版本 ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            }
+            Group {
+                OptionRow("当前配置", value = "r${cfg.effectiveRevision} · ${c.sources.builtInSources.size} 个源")
+                OptionRow("内置配置", value = "r${c.bakedConfig.effectiveRevision} · ${c.bakedConfig.sources.size} 个源")
+            }
+            Group(footer = "本应用不提供任何影视内容，内容均来自你添加的源。") {
+                OptionRow("应用名称与图标", subtitle = "在后台「应用外观」中修改，编译发布后生效")
+            }
+            Spacer(Modifier.height(Space.xl))
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 private fun Modifier.combinedClickableCompat(onClick: () -> Unit) = this.combinedClickable(onClick = onClick)
 
+/** 二级页面顶栏：返回 + 标题 + 右侧操作 */
 @Composable
-fun BackTitle(title: String, onBack: () -> Unit, action: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
+fun BackTitle(title: String, onBack: () -> Unit, statusBar: Boolean = true, action: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().then(if (statusBar) Modifier.statusBarsPadding() else Modifier).height(56.dp).padding(end = Space.xs),
+        verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         action?.invoke()
     }
 }
@@ -204,17 +269,18 @@ fun HistoryScreen(onBack: () -> Unit) {
     var editing by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
     var confirmDelete by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
     val posterMenu = rememberPosterMenu()
     PosterMenuHost(posterMenu)
     Column(Modifier.fillMaxSize()) {
         BackTitle("观看历史", onBack) {
-            if (list.isNotEmpty()) TextButton(onClick = { editing = !editing; selected.clear() }) { Text(if (editing) "完成" else "编辑", color = Accent) }
-            if (!editing) TextButton(onClick = { confirmClear = true }) { Text("清空", color = Accent) }
+            if (list.isNotEmpty()) TextAction(if (editing) "完成" else "编辑") { editing = !editing; selected.clear() }
+            if (!editing && list.isNotEmpty()) TextAction("清空") { confirmClear = true }
         }
         if (editing) EditBar(selected.size, list.size, onSelectAll = {
             if (selected.size == list.size) selected.clear() else { selected.clear(); selected.addAll(list.map { it.vodKey }) }
         }, onDelete = { confirmDelete = true })
-        if (list.isEmpty()) EmptyBox("还没有观看记录")
+        if (list.isEmpty()) EmptyBox("暂无观看记录", icon = Icons.Outlined.History)
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             items(list, key = { it.vodKey }) { h ->
                 val on = h.vodKey in selected
@@ -224,26 +290,25 @@ fun HistoryScreen(onBack: () -> Unit) {
                             if (editing) { if (on) selected.remove(h.vodKey) else selected.add(h.vodKey) }
                             else PlayerActivity.start(ctx, h.sourceId, h.vodId, h.lineIndex, h.epIndex, title = h.name, pic = h.pic)
                         },
-                        onLongClick = { if (!editing) posterMenu.show(PosterTarget(h.sourceId, h.vodId, h.name, h.pic, inHistory = true)) },
+                        onLongClick = { if (!editing) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); posterMenu.show(PosterTarget(h.sourceId, h.vodId, h.name, h.pic, inHistory = true)) } },
                     ).padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (editing) Checkbox(on, { if (on) selected.remove(h.vodKey) else selected.add(h.vodKey) },
                         colors = CheckboxDefaults.colors(checkedColor = Accent))
-                    Box(Modifier.width(110.dp).height(64.dp).clip(RoundedCornerShape(8.dp))) {
+                    Box(Modifier.width(128.dp).height(72.dp).clip(RoundedCornerShape(8.dp))) {
                         Poster(h.pic, h.name, Modifier.fillMaxSize())
                         if (h.duration > 0) LinearProgressIndicator(
-                            progress = { (h.position.toFloat() / h.duration).coerceIn(0f, 1f) }, color = Accent, trackColor = Color(0x552A2D36),
+                            progress = { (h.position.toFloat() / h.duration).coerceIn(0f, 1f) }, color = Accent, trackColor = Color(0x40FFFFFF),
                             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp),
                         )
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(h.name, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(h.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             ContinueLabel.of(h.epIndex, h.epCount, h.position, h.duration) + " · ${formatTime(h.position)} / ${formatTime(h.duration)}",
-                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
                         )
-                        if (!editing) Text("长按：收藏 / 下载 / 换源 / 从历史移除 · 右上角「编辑」可多选", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
                     }
                 }
             }
@@ -279,6 +344,7 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (FavoriteEntity) -> Unit) {
     var editing by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
     var confirmDelete by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
     val posterMenu = rememberPosterMenu()
     PosterMenuHost(posterMenu)
 
@@ -301,18 +367,19 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (FavoriteEntity) -> Unit) {
     }
     val sorted = if (newestFirst) list.sortedByDescending { it.createdAt } else list.sortedBy { it.createdAt }
     Column(Modifier.fillMaxSize()) {
-        BackTitle("我的收藏" + if (checking) " · 检查更新中" else "", onBack) {
-            if (!editing) TextButton(onClick = { newestFirst = !newestFirst }) { Text(if (newestFirst) "最新收藏 ⇅" else "最早收藏 ⇅", color = Accent, fontSize = 12.sp) }
-            if (list.isNotEmpty()) TextButton(onClick = { editing = !editing; selected.clear() }) { Text(if (editing) "完成" else "编辑", color = Accent, fontSize = 12.sp) }
+        BackTitle("我的收藏", onBack) {
+            if (!editing && list.size > 1) TextAction(if (newestFirst) "最新" else "最早", color = MaterialTheme.colorScheme.onSurfaceVariant) { newestFirst = !newestFirst }
+            if (list.isNotEmpty()) TextAction(if (editing) "完成" else "编辑") { editing = !editing; selected.clear() }
         }
+        if (checking) LinearProgressIndicator(color = Accent.copy(alpha = 0.7f), trackColor = Color.Transparent, modifier = Modifier.fillMaxWidth().height(1.dp))
         if (editing) EditBar(selected.size, list.size, onSelectAll = {
             if (selected.size == list.size) selected.clear() else { selected.clear(); selected.addAll(list.map { it.vodKey }) }
         }, onDelete = { confirmDelete = true })
-        if (list.isEmpty()) EmptyBox("还没有收藏：播放页点 ♡ 收藏，或者长按封面选「收藏」")
+        if (list.isEmpty()) EmptyBox("暂无收藏", icon = Icons.Outlined.FavoriteBorder)
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(16.dp),
         ) {
             items(sorted, key = { it.vodKey }) { f ->
@@ -321,8 +388,8 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (FavoriteEntity) -> Unit) {
                     if (editing) { if (on) selected.remove(f.vodKey) else selected.add(f.vodKey); return@combinedClickable }
                     if (f.hasUpdate) scope.launch { c.db.favoriteDao().upsert(f.copy(hasUpdate = false, epCount = f.latestEpCount)) }
                     onOpen(f)
-                }, onLongClick = { if (!editing) posterMenu.show(PosterTarget(f.sourceId, f.vodId, f.name, f.pic)) })) {
-                    Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(8.dp))) {
+                }, onLongClick = { if (!editing) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); posterMenu.show(PosterTarget(f.sourceId, f.vodId, f.name, f.pic)) } })) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp))) {
                         Poster(f.pic, f.name, Modifier.fillMaxSize())
                         if (editing) Checkbox(on, { if (on) selected.remove(f.vodKey) else selected.add(f.vodKey) },
                             colors = CheckboxDefaults.colors(checkedColor = Accent, uncheckedColor = Color.White),
@@ -330,7 +397,7 @@ fun FavoritesScreen(onBack: () -> Unit, onOpen: (FavoriteEntity) -> Unit) {
                         if (f.hasUpdate) Badge("更新至${f.latestEpCount}", Modifier.align(Alignment.TopStart).padding(5.dp))
                         else if (f.remarks.isNotBlank()) Badge(f.remarks, Modifier.align(Alignment.BottomEnd).padding(5.dp))
                     }
-                    Text(f.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                    Text(f.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
                 }
             }
         }

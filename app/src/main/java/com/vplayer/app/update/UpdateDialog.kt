@@ -38,7 +38,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vplayer.app.data.model.UpdateInfo
 import com.vplayer.app.ui.theme.Accent
-import com.vplayer.app.ui.theme.HeroBrush
 
 /** 远程升级弹窗（与设计稿 ⑥ 一致），强制更新时不可关闭 */
 @Composable
@@ -86,16 +85,14 @@ private fun UpdateBox(
     Dialog(onDismissRequest = { if (dismissible) onLater?.invoke() },
         properties = DialogProperties(dismissOnBackPress = dismissible, dismissOnClickOutside = dismissible)) {
         Column(
-            Modifier.width(300.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(22.dp)
+            Modifier.width(300.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(24.dp)
         ) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(HeroBrush), contentAlignment = Alignment.Center) {
-                Text("影", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            }
-            Text("发现新版本", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+            com.vplayer.app.ui.components.AppIcon(56.dp)
+            Text("新版本", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 16.dp))
             val size = UpdateLogic.pickApk(info, android.os.Build.SUPPORTED_ABIS.toList()).size.ifBlank { info.size }
             Text("v${info.versionName}" + (if (size.isNotBlank()) " · $size" else "") + if (info.force) " · 必须更新" else "", color = Accent, fontSize = 13.sp)
             Column(Modifier.padding(vertical = 12.dp)) {
-                info.changelog.forEach { Text("• $it", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 22.sp) }
+                info.changelog.forEach { Text("· $it", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 22.sp) }
             }
             if (progress != null) {
                 val pm = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
@@ -107,16 +104,16 @@ private fun UpdateBox(
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (downloading) {
                     // 强制更新：不能取消，也不放到后台
-                    if (!info.force && onCancel != null) OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("取消") }
+                    if (!info.force && onCancel != null) OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Text("取消") }
                     if (!info.force && onBackground != null) Button(
                         onClick = onBackground, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Accent),
+                        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = MaterialTheme.colorScheme.onPrimary), shape = RoundedCornerShape(12.dp),
                     ) { Text("后台下载") }
                 } else {
-                    if (!info.force && onLater != null) OutlinedButton(onClick = onLater, modifier = Modifier.weight(1f)) { Text("稍后") }
+                    if (!info.force && onLater != null) OutlinedButton(onClick = onLater, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) { Text("稍后") }
                     Button(
                         onClick = onUpdate, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Accent),
+                        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = MaterialTheme.colorScheme.onPrimary), shape = RoundedCornerShape(12.dp),
                     ) { Text(primaryText) }
                 }
             }

@@ -1,87 +1,82 @@
 package com.vplayer.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-
-val Accent = Color(0xFFFF5C8A)
-val AccentPurple = Color(0xFF7B5CFF)
-val Ok = Color(0xFF3ECF8E)
-val Bad = Color(0xFFFF5A5A)
 
 private val Dark = darkColorScheme(
-    primary = Accent,
-    onPrimary = Color.White,
-    primaryContainer = Color(0x33FF5C8A),
-    onPrimaryContainer = Accent,
-    secondary = AccentPurple,
-    background = Color(0xFF0D0F14),
-    onBackground = Color(0xFFE8EAF0),
-    surface = Color(0xFF0D0F14),
-    onSurface = Color(0xFFE8EAF0),
-    surfaceVariant = Color(0xFF1D2029),
-    onSurfaceVariant = Color(0xFF888999),
-    surfaceContainer = Color(0xFF151821),
-    surfaceContainerHigh = Color(0xFF181B23),
-    surfaceContainerLow = Color(0xFF12141B),
-    outline = Color(0xFF2A2D36),
-    outlineVariant = Color(0xFF1D2029),
-    error = Bad,
+    primary = Palette.Amber,
+    onPrimary = Palette.AmberInk,
+    primaryContainer = Color(0xFF2A2214),
+    onPrimaryContainer = Color(0xFFF3CF8A),
+    secondary = Palette.TextHi,
+    onSecondary = Palette.Ink,
+    secondaryContainer = Palette.Ink4,
+    onSecondaryContainer = Palette.TextHi,
+    tertiary = Palette.TextLo,
+    background = Palette.Ink,
+    onBackground = Palette.TextHi,
+    surface = Palette.Ink,
+    onSurface = Palette.TextHi,
+    surfaceVariant = Palette.Ink3,
+    onSurfaceVariant = Palette.TextLo,
+    surfaceContainerLowest = Palette.Ink,
+    surfaceContainerLow = Palette.Ink1,
+    surfaceContainer = Palette.Ink2,
+    surfaceContainerHigh = Palette.Ink3,
+    surfaceContainerHighest = Palette.Ink4,
+    surfaceTint = Color.Transparent,
+    inverseSurface = Palette.TextHi,
+    inverseOnSurface = Palette.Ink,
+    outline = Palette.InkLine,
+    outlineVariant = Palette.InkLineSoft,
+    error = Palette.Negative,
+    scrim = Color(0xCC000000),
 )
 
 private val Light = lightColorScheme(
-    primary = Accent,
+    primary = Palette.AmberDeep,
     onPrimary = Color.White,
-    primaryContainer = Color(0x22FF5C8A),
-    onPrimaryContainer = Color(0xFFC2185B),
-    secondary = AccentPurple,
-    background = Color(0xFFF6F7FA),
-    surface = Color(0xFFF6F7FA),
-    surfaceVariant = Color(0xFFE9EBF1),
-    onSurfaceVariant = Color(0xFF666877),
-    surfaceContainer = Color.White,
-    surfaceContainerHigh = Color.White,
-    surfaceContainerLow = Color.White,
-    outline = Color(0xFFD5D8E0),
-    outlineVariant = Color(0xFFE6E8EE),
-    error = Bad,
+    primaryContainer = Color(0xFFF6E7C8),
+    onPrimaryContainer = Color(0xFF5A3D08),
+    secondary = Palette.TextDark,
+    onSecondary = Color.White,
+    secondaryContainer = Palette.Paper4,
+    onSecondaryContainer = Palette.TextDark,
+    tertiary = Palette.TextMid,
+    background = Palette.Paper,
+    onBackground = Palette.TextDark,
+    surface = Palette.Paper,
+    onSurface = Palette.TextDark,
+    surfaceVariant = Palette.Paper3,
+    onSurfaceVariant = Palette.TextMid,
+    surfaceContainerLowest = Palette.Paper1,
+    surfaceContainerLow = Palette.Paper1,
+    surfaceContainer = Palette.Paper2,
+    surfaceContainerHigh = Palette.Paper3,
+    surfaceContainerHighest = Palette.Paper4,
+    surfaceTint = Color.Transparent,
+    inverseSurface = Palette.TextDark,
+    inverseOnSurface = Palette.Paper,
+    outline = Palette.PaperLine,
+    outlineVariant = Palette.PaperLineSoft,
+    error = Palette.Negative,
+    scrim = Color(0x99000000),
 )
 
-private val AppShapes = Shapes(
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(20.dp),
-)
-
-/** 封面占位渐变（与设计稿一致） */
-val PosterGradients = listOf(
-    listOf(Color(0xFF3A4CC2), Color(0xFF151A3D)),
-    listOf(Color(0xFFC2513A), Color(0xFF3D1715)),
-    listOf(Color(0xFF2FA58A), Color(0xFF11302A)),
-    listOf(Color(0xFFB33AA2), Color(0xFF2D1238)),
-    listOf(Color(0xFFC9A23A), Color(0xFF3D3115)),
-    listOf(Color(0xFF3A8EC9), Color(0xFF102A3D)),
-)
-
-fun posterBrush(seed: String): Brush =
-    Brush.linearGradient(PosterGradients[(seed.hashCode() and 0x7fffffff) % PosterGradients.size])
-
-val HeroBrush = Brush.linearGradient(listOf(Accent, AccentPurple, Color(0xFF2B2E8A)))
-
+/** themeMode：0 跟随系统 / 1 深色 / 2 浅色。v1.5 起新安装默认深色（见 Settings） */
 @Composable
 fun AppTheme(themeMode: Int, content: @Composable () -> Unit) {
-    val dark = when (themeMode) {
-        1 -> true
-        2 -> false
-        else -> isSystemInDarkTheme()
-    }
-    MaterialTheme(colorScheme = if (dark) Dark else Light, shapes = AppShapes, content = content)
+    val dark = isDarkTheme(themeMode)
+    MaterialTheme(colorScheme = if (dark) Dark else Light, typography = AppTypography, shapes = AppShapes, content = content)
+}
+
+@Composable
+fun isDarkTheme(themeMode: Int): Boolean = when (themeMode) {
+    1 -> true
+    2 -> false
+    else -> isSystemInDarkTheme()
 }

@@ -130,6 +130,20 @@ jobs:
             echo "::warning::未配置 KEYSTORE_BASE64，使用 debug 签名（不同机器构建的 debug 签名不同，OTA 覆盖安装会失败，请尽快配置正式签名）"
           fi
 
+      # v1.5 应用外观：config.json 的 appName / appIcon → 应用名称 + 启动器图标（只在编译时生效）
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 应用外观（名称与图标）
+        id: brand
+        shell: bash
+        run: |
+          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --disable-pip-version-check pillow
+          # 名称不合法 / appIcon 指向的文件不存在或不是图片 → 这里直接失败并给出原因（::error::）
+          python3 scripts/branding.py ci --repo . --out app/branding-res
+          echo "应用名称：$(grep '^app_name=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2-)"
+
       - name: 构建 Release APK（按 CPU 分包 + 通用包）
         shell: bash
         env:
@@ -139,14 +153,21 @@ jobs:
           VNAME: ${{ steps.meta.outputs.name }}
           VCODE: ${{ steps.meta.outputs.code }}
           UPDATE_URLS: ${{ steps.meta.outputs.update_urls }}
+          APP_NAME: ${{ steps.brand.outputs.app_name }}
+          BRAND_RES: ${{ steps.brand.outputs.brand_res }}
         run: |
           chmod +x gradlew
+          # v1.5：自定义图标生成在 app/branding-res，作为 release 的资源目录覆盖默认图标；没有就用内置的 GH影视 图标
+          BRAND_ARGS=()
+          if [ -n "$BRAND_RES" ]; then BRAND_ARGS+=("-Pvp.brandingRes=$BRAND_RES"); fi
           # 只跑 assembleRelease：不编 debug、不跑单元测试，跳过 lintVital（本地默认仍检查）
           ./gradlew --no-daemon --build-cache assembleRelease \
             -Pvp.skipLintVital=true \
             -PversionCode="$VCODE" \
             -PversionName="$VNAME" \
-            -PupdateUrls="$UPDATE_URLS"
+            -PupdateUrls="$UPDATE_URLS" \
+            -PappName="${APP_NAME:-GH影视}" \
+            "${BRAND_ARGS[@]}"
           OUT=app/build/outputs/apk/release
           mkdir -p dist
           n=0

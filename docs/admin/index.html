@@ -4,33 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>影视 · 管理后台</title>
+<title>GH影视 · 管理后台</title>
 <style>
-:root{--bg:#0d0f14;--card:#151821;--card2:#1d2029;--line:#262a35;--txt:#e8eaf0;--sub:#8a8d9c;--acc:#ff5c8a;--acc2:#7b5cff;--ok:#3ecf8e;--bad:#ff5a5a;--warn:#e5b53a;--r:14px}
+:root{--bg:#0b0b0c;--card:#161618;--card2:#1f1f22;--line:#2a2a2e;--txt:#f2f2f3;--sub:#8e8e93;--acc:#e8b04b;--acc2:#c9952f;--accink:#1a1305;--ok:#4cb782;--bad:#e5484d;--warn:#d9a441;--r:14px}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;padding-bottom:96px}
 a{color:var(--acc)}
 a.btn{text-decoration:none}
 .wrap{max-width:880px;margin:0 auto;padding:0 14px}
-header{position:sticky;top:0;z-index:20;background:rgba(13,15,20,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:20;background:rgba(11,11,12,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .top{display:flex;align-items:center;gap:10px;padding:12px 0}
-.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:flex;align-items:center;justify-content:center;font-weight:700}
+.logo{width:34px;height:34px;border-radius:9px;overflow:hidden;flex-shrink:0}.logo svg{width:100%;height:100%;display:block}
 .top h1{font-size:17px;flex:1}
 .top h1 small{display:block;font-size:11px;color:var(--sub);font-weight:400}
 .tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
 .tabs button{background:none;border:0;color:var(--sub);font-size:14px;padding:6px 12px;border-radius:18px;white-space:nowrap;cursor:pointer}
-.tabs button.on{background:#ff5c8a22;color:var(--acc);font-weight:600}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:9px 14px;font-size:13px;background:var(--card2);color:var(--txt);cursor:pointer;white-space:nowrap}
+.tabs button.on{background:#ffffff14;color:var(--txt);font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:9px 14px;font-size:13px;font-family:inherit;line-height:1.25;background:var(--card2);color:var(--txt);cursor:pointer;white-space:nowrap}
 .btn:hover{filter:brightness(1.15)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.btn.pri{background:var(--acc);color:#fff}
+.btn.pri{background:var(--acc);color:var(--accink);font-weight:600}
 .btn.ghost{background:none;color:var(--sub)}
 .btn.danger{color:var(--bad)}
 .btn.sm{padding:5px 10px;font-size:12px;border-radius:8px}
 .btn.big{padding:12px 18px;font-size:15px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .sp{flex:1}
-.hint{background:#7b5cff14;border:1px solid #7b5cff33;border-radius:var(--r);padding:12px 14px;color:#c9c3ff;font-size:13px;margin:14px 0}
+.hint{background:#ffffff08;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;color:#c7c7cc;font-size:13px;margin:14px 0}
 .hint b{color:#fff}
 .sec{margin:18px 0 10px;display:flex;align-items:center;gap:8px}
 .sec h2{font-size:16px;flex:1}
@@ -44,13 +44,13 @@ header{position:sticky;top:0;z-index:20;background:rgba(13,15,20,.92);backdrop-f
 .dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
 .name{font-weight:600;font-size:15px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag{font-size:11px;padding:1px 7px;border-radius:6px;background:var(--card2);color:var(--sub)}
-.tag.acc{background:#ff5c8a22;color:var(--acc)}
+.tag.acc{background:#e8b04b22;color:var(--acc)}
 .tag.ok{background:#3ecf8e22;color:var(--ok)}.tag.bad{background:#ff5a5a22;color:var(--bad)}.tag.warn{background:#e5b53a22;color:var(--warn)}
 .url{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--sub);word-break:break-all;margin:6px 0 4px}
 .meta{font-size:12px;color:var(--sub)}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 label.f{display:block;margin:10px 0 4px;font-size:13px;color:var(--sub)}
-input[type=text],input[type=url],input[type=number],input[type=password],textarea,select{width:100%;background:#0f1117;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:14px;font-family:inherit}
+input[type=text],input[type=url],input[type=number],input[type=password],textarea,select{width:100%;background:#0e0e10;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:14px;font-family:inherit}
 textarea{min-height:90px;resize:vertical}
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
 .err{color:var(--bad);font-size:12px;margin-top:4px}
@@ -64,47 +64,47 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc)}
 .opt:last-child{border:0}
 .opt .l{flex:1}.opt .l small{display:block;color:var(--sub);font-size:12px}
 .opt input[type=number]{width:110px}
-.bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(21,24,33,.97);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(22,22,24,.97);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
 .bar .wrap{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .bar .msg{flex:1;font-size:13px;color:var(--sub);min-width:140px}
 .bar .msg b{color:var(--acc)}
 @media(max-width:520px){.top .lbl{display:none}body{padding-bottom:130px}.bar .wrap{gap:6px}.bar .msg{flex-basis:100%;min-width:0;font-size:12px;line-height:1.3}.bar .btn{flex:1;padding:10px 6px}.tabs button{padding:6px 10px}}
 .modal{position:fixed;inset:0;background:#000a;z-index:50;display:flex;align-items:flex-end;justify-content:center}
 @media(min-width:640px){.modal{align-items:center}}
-.mbox{background:#181b23;border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:90vh;overflow:auto;padding:20px}
+.mbox{background:#1a1a1d;border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:90vh;overflow:auto;padding:20px}
 @media(min-width:640px){.mbox{border-radius:20px}}
 .mbox h3{font-size:18px;margin-bottom:6px}
 .mbox .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 .res{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:13px}
 .res.ok{background:#3ecf8e1a;color:var(--ok)}.res.bad{background:#ff5a5a1a;color:var(--bad)}.res.warn{background:#e5b53a1a;color:var(--warn)}.res.info{background:var(--card2);color:var(--sub)}
-.diff{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#0f1117;border-radius:10px;padding:10px;max-height:50vh;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.diff{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#0e0e10;border-radius:10px;padding:10px;max-height:50vh;overflow:auto;white-space:pre-wrap;word-break:break-all}
 .diff .a{background:#3ecf8e22;color:#9ff0c9;display:block}.diff .d{background:#ff5a5a22;color:#ffb0b0;display:block}.diff .c{color:#666;display:block}
-.toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#222634;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:80;font-size:13px;max-width:90vw;box-shadow:0 8px 30px #0008}
+.toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#232327;border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:80;font-size:13px;max-width:90vw;box-shadow:0 8px 30px #0008}
 .empty{text-align:center;color:var(--sub);padding:30px 10px}
 .run{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
 .run:last-child{border:0}
-.preview{background:#ff5c8a1f;border-radius:12px;padding:10px 12px;font-size:12px;margin-top:10px}
+.preview{background:#e8b04b14;border-radius:12px;padding:10px 12px;font-size:12px;margin-top:10px}
 .help{display:inline-flex;width:16px;height:16px;border-radius:8px;background:var(--card2);color:var(--sub);font-size:11px;align-items:center;justify-content:center;cursor:help;margin-left:4px}
 .steps{counter-reset:s;margin:8px 0 0 0;list-style:none}
 .steps li{counter-increment:s;position:relative;padding-left:28px;margin:8px 0;font-size:13px;color:#c8cad4}
-.steps li:before{content:counter(s);position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:10px;background:var(--acc);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center}
+.steps li:before{content:counter(s);position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:10px;background:var(--card2);color:var(--txt);font-size:12px;display:flex;align-items:center;justify-content:center}
 .hidden{display:none!important}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.chip{font-size:11px;padding:2px 8px;border-radius:10px;background:#7b5cff22;color:#c9c3ff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--card2);color:#c7c7cc;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip.gone{background:#ff5a5a22;color:var(--bad);text-decoration:line-through}
 .chip.ad{background:#3ecf8e1f;color:var(--ok)}
 .chip.off{background:var(--card2);color:var(--sub)}
 .checks{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-.checks label{display:inline-flex;align-items:center;gap:6px;background:#0f1117;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;cursor:pointer;max-width:100%}
+.checks label{display:inline-flex;align-items:center;gap:6px;background:#0e0e10;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;cursor:pointer;max-width:100%}
 .checks label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .checks input{accent-color:var(--acc);width:16px;height:16px;flex-shrink:0}
-.checks label:has(input:checked){border-color:var(--acc);background:#ff5c8a14}
+.checks label:has(input:checked){border-color:var(--acc);background:#e8b04b12}
 details.adv{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
 details.adv summary{cursor:pointer;color:var(--sub);font-size:13px}
-.lrow{background:#0f1117;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px}
+.lrow{background:#0e0e10;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px}
 .lrow .row input[type=text]{flex:1;min-width:0}
 .box2{background:#ffffff06;border-radius:12px;padding:4px 12px 10px;margin-top:12px}
-.prow{background:#0f1117;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px}
+.prow{background:#0e0e10;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px}
 .prow .row input[type=text],.prow .row input[type=url]{flex:1;min-width:0}
 .prow .row select{width:auto;flex:0 0 auto}
 .prow .pr2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
@@ -115,16 +115,16 @@ details.adv summary{cursor:pointer;color:var(--sub);font-size:13px}
 .banner .sp{min-width:10px}
 .presets{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
 @media(min-width:640px){.presets{grid-template-columns:repeat(4,1fr)}}
-.presets label{display:block;background:#0f1117;border:1px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;font-size:13px}
+.presets label{display:block;background:#0e0e10;border:1px solid var(--line);border-radius:12px;padding:10px;cursor:pointer;font-size:13px}
 .presets label small{display:block;color:var(--sub);font-size:11px;margin-top:2px;line-height:1.4}
-.presets label:has(input:checked){border-color:var(--acc);background:#ff5c8a14}
+.presets label:has(input:checked){border-color:var(--acc);background:#e8b04b12}
 .presets input{accent-color:var(--acc)}
 /* v1.4.1 折叠区：有非默认值时自动展开 */
 details.fold{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
 details.fold>summary{cursor:pointer;color:var(--sub);font-size:13px}
 details.fold[open]>summary{margin-bottom:6px}
-.setmark{font-size:10px;color:#fff;background:var(--acc);border-radius:5px;padding:0 5px;margin-left:4px}
-.newtag{font-size:10px;color:#fff;background:var(--acc2);border-radius:5px;padding:0 5px;margin-left:4px}
+.setmark{font-size:10px;color:var(--accink);background:var(--acc);border-radius:5px;padding:0 5px;margin-left:4px}
+.newtag{font-size:10px;color:var(--accink);background:var(--acc2);border-radius:5px;padding:0 5px;margin-left:4px}
 /* v1.4 编译进度 + 二维码 */
 .prog{height:6px;border-radius:3px;background:var(--card2);overflow:hidden;margin:8px 0}
 .prog i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .4s}
@@ -136,14 +136,24 @@ details.fold[open]>summary{margin-bottom:6px}
 .qrbox .qr svg{width:168px;height:168px;display:block}
 .qrbox .info{flex:1;min-width:200px;font-size:12px;color:var(--sub);overflow-wrap:anywhere}
 .lockbar{font-size:12px;color:var(--sub)}
+/* v1.5 应用外观：图标三种形状预览 */
+.iconprev{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0 4px}
+.iconprev figure{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0}
+.iconprev figcaption{font-size:11px;color:var(--sub)}
+.ip{width:72px;height:72px;overflow:hidden;background:#0b0b0c;box-shadow:0 0 0 1px #ffffff14}
+.ip.round{border-radius:50%}.ip.squircle{border-radius:28%}.ip.square{border-radius:6px}
+.ip img,.ip svg{width:100%;height:100%;display:block;object-fit:cover}
+.ip.logo img{padding:8%;object-fit:contain}
+.brandrow{display:flex;align-items:center;gap:12px;margin-top:8px}
+.brandname{font-size:13px;color:var(--txt)}
 </style>
 </head>
 <body>
 <header>
   <div class="wrap">
     <div class="top">
-      <div class="logo">影</div>
-      <h1>影视 · 管理后台<small id="repoLabel">未连接仓库</small></h1>
+      <div class="logo"><svg viewBox="18 18 72 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="lgHead" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c1f"/><stop offset="1" stop-color="#0b0b0c"/></linearGradient></defs><rect x="0" y="0" width="108" height="108" fill="url(#lgHead)"/><path d="M50.98,46.7 A10.32,10.32 0 1,0 54,54 M47.12,54 H74.64 M62.6,43.68 V64.32 M74.64,43.68 V64.32" fill="none" stroke="#e8b04b" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <h1><span id="brandTitle">GH影视</span> · 管理后台<small id="repoLabel">未连接仓库</small></h1>
       <button class="btn sm" onclick="reloadAll()" title="从 GitHub 重新读取配置">⟳<span class="lbl"> 刷新</span></button>
       <button class="btn sm" id="btnOffline" onclick="downloadOffline()" title="下载离线后台：把这个后台保存成一个本地 HTML 文件，打不开 GitHub Pages 时双击就能用">⬇<span class="lbl"> 下载离线后台</span></button>
       <button class="btn sm" onclick="openSetup()" title="仓库、令牌、API 地址与管理密码">⚙ 连接</button>
@@ -233,8 +243,24 @@ details.fold[open]>summary{margin-bottom:6px}
   <!-- 版本与发布 -->
   <section id="t-release" class="hidden">
     <div class="hint">💡 <b>改配置不用编译</b>：播放源、解析接口、播放器默认值、公告、加速域名，点底部「<b>仅保存</b>」就行——App 启动 / 下拉刷新时自动同步，手机约 1 分钟内生效（还没装上新版的旧 App 除外）。<br>
-      <b>「编译发布」只在需要更新 App 本身时用</b>（新版本的功能 / 修复、改图标等）：GitHub 编译 APK（约 5~10 分钟）→ 创建 Release 并更新 update.json → 已安装的 App 弹出更新。编译时也会把当前配置打包进 App，作为离线兜底。<br>
+      <b>「编译发布」只在需要更新 App 本身时用</b>（新版本的功能 / 修复、改应用名称和图标等）：GitHub 编译 APK（约 5~10 分钟）→ 创建 Release 并更新 update.json → 已安装的 App 弹出更新。编译时也会把当前配置打包进 App，作为离线兜底。<br>
       「一键测速」只把结果存进仓库，不会编译。</div>
+    <div class="card" id="brandCard">
+      <details class="fold" id="brandBox" style="margin-top:0"><summary>应用外观：名称与图标 <span class="opt-tag">可选</span><span class="setmark hidden" id="brandMark">已自定义</span></summary>
+      <div class="meta" id="brandNote">修改名称或图标后，需要点「编译发布」才会生效：桌面上的名称和图标是编译进 App 的。</div>
+      <label class="f" for="appNameInput">应用名称（1–20 个字，留空 = GH影视）</label>
+      <input type="text" id="appNameInput" placeholder="GH影视" autocomplete="off">
+      <div class="err hidden" id="appNameErr"></div>
+      <label class="f">应用图标（PNG / JPG，至少 512×512，自动裁成正方形）</label>
+      <div class="iconprev" id="iconPrev"></div>
+      <div class="row" style="margin-top:6px">
+        <label class="btn" for="iconFile" id="iconPick">上传图标</label>
+        <input type="file" id="iconFile" accept="image/png,image/jpeg" class="hidden">
+        <button class="btn" id="iconReset" onclick="resetIcon()">恢复默认图标</button>
+      </div>
+      <div class="meta" id="iconState" style="margin-top:6px"></div>
+      </details>
+    </div>
     <div class="card" id="mirrorCard">
       <details class="fold" id="mirrorBox" style="margin-top:0"><summary>大陆网络加速：自有加速域名 <span class="opt-tag">可选</span><span class="setmark hidden" id="mirrorMark">已设置</span></summary>
       <div class="meta">填了自有加速域名（见 README「用自己的域名加速」部署 Cloudflare Worker）并「仅保存」后，App 同步配置、下载 update.json 和安装包时<b>最先</b>走这个域名，再走 jsDelivr、GitHub。不填也能用（jsDelivr / GitHub 兜底）。</div>
@@ -408,8 +434,9 @@ async function dispatch(workflow, inputs) {
 }
 
 /* ================= 状态 ================= */
-const DEFAULT_CFG = { configVersion: 1, sources: [], parses: [], player: { bufferSeconds: 30, hwDecode: true, preloadNext: true, autoNext: true, skipIntro: 0, skipOutro: 0, defaultSpeed: 1.0, longPressSpeed: 3.0, directFirst: true, autoSpeedTest: true, downloadConcurrency: 8, maxDownloadTasks: 2, kernel: 'auto', preset: 'balanced', minBufferSeconds: 15, startMs: 1000, rebufferMs: 2000, cacheMb: 512, connectTimeout: 8, readTimeout: 15, dnsPrefetch: true, parseRace: true }, notice: { enabled: false, id: 'notice-1', title: '公告', text: '', link: '' } };
+const DEFAULT_CFG = { configVersion: 1, appName: '', appIcon: '', sources: [], parses: [], player: { bufferSeconds: 30, hwDecode: true, preloadNext: true, autoNext: true, skipIntro: 0, skipOutro: 0, defaultSpeed: 1.0, longPressSpeed: 3.0, directFirst: true, autoSpeedTest: true, downloadConcurrency: 8, maxDownloadTasks: 2, kernel: 'auto', preset: 'balanced', minBufferSeconds: 15, startMs: 1000, rebufferMs: 2000, cacheMb: 512, connectTimeout: 8, readTimeout: 15, dnsPrefetch: true, parseRace: true }, notice: { enabled: false, id: 'notice-1', title: '公告', text: '', link: '' } };
 let cfg = null, cfgSha = null, cfgOrig = '', cfgBase = '';
+let brand = { cur: null, sha: null, logo: false, pending: null };   // pending：{ b64, url, logo } = 待上传；'reset' = 待恢复默认
 let status = { sources: {}, parses: {} };
 let removed = [], removedSha = null, removedOrig = '[]';
 let editing = null; // {kind, idx}
@@ -477,6 +504,9 @@ function finalCfg() {
   if (c.sources.length && !c.sources.some(s => s.default)) c.sources[0].default = true;
   c.mirror = String(c.mirror || '').trim().replace(/\/+$/, '');
   if (!c.mirror) delete c.mirror;   // 不填就不写，config.json 保持干净（旧版 App 也忽略这个字段）
+  // v1.5 应用外观：留空 = 默认（不写进 config.json）；编译时由 scripts/branding.py 读取
+  c.appName = String(c.appName || '').trim(); if (!c.appName) delete c.appName;
+  c.appIcon = String(c.appIcon || '').trim(); if (!c.appIcon) delete c.appIcon;
   return c;
 }
 /* v1.4.1：每次保存把 revision +1、写 updatedAt（App 运行时同步靠它判断新旧）。内容没变就保留原来的值（纯函数） */
@@ -506,7 +536,7 @@ function newCfgText() {
   stampRevision(oldBody, c, stampNow);
   return pretty(c);
 }
-function isDirty() { return newCfgText() !== cfgBase || pretty(removed) !== removedOrig }
+function isDirty() { return newCfgText() !== cfgBase || pretty(removed) !== removedOrig || !!brand.pending }
 function refreshBar() {
   const d = cfg && isDirty();
   $('#dirtyMsg').innerHTML = d ? '<b>● 有未保存的修改</b>' : '配置已是最新';
@@ -537,7 +567,8 @@ async function reloadAll() {
     status = st.text ? JSON.parse(st.text) : { sources: {}, parses: {} };
     removed = rm.text ? JSON.parse(rm.text) : []; removedSha = rm.sha; removedOrig = pretty(removed);
     $('#loading').classList.add('hidden');
-    renderAll(); loadRelease();
+    brand = { cur: null, sha: null, logo: false, pending: null };
+    renderAll(); loadRelease(); loadBrandIcon();
   } catch (e) {
     $('#loading').innerHTML = e.network
       ? `<div class="res bad">${esc(NET_HINT)}</div><br><button class="btn pri" onclick="reloadAll()">重试</button> <button class="btn" onclick="openSetup()">设置 API 地址</button> <button class="btn" onclick="downloadOffline()">⬇ 下载离线后台</button>`
@@ -597,7 +628,7 @@ async function testMirror(u) {
   const level = lines.some(l => l.level === 'bad') ? 'bad' : lines.some(l => l.level === 'warn') ? 'warn' : 'ok';
   box.innerHTML = `<div class="res ${level === 'bad' ? 'warn' : level}">${lines.map(l => l.html).join('')}${level !== 'bad' ? `<div style="margin-top:6px">可以把「⚙ 连接」里的 API 地址设为 <code>${esc(u)}/api</code></div>` : '<div style="margin-top:6px">失败项请对照 README「用自己的域名加速」检查 Worker 的 OWNER / REPO 和域名绑定；更新过 App 源码后，Cloudflare 上的 worker.js 需要重新粘贴</div>'}</div>`;
 }
-function renderAll() { renderList('sources'); renderList('parses'); renderPlayer(); renderNotice(); renderMirror(); refreshBar(); if (document.querySelector('main section:not(.hidden)') == null) switchTab('sources') }
+function renderAll() { renderList('sources'); renderList('parses'); renderPlayer(); renderNotice(); renderMirror(); renderBrand(); refreshBar(); if (document.querySelector('main section:not(.hidden)') == null) switchTab('sources') }
 
 function statusOf(kind, url) { return (status[kind] || {})[url] }
 function statusHtml(kind, url) {
@@ -1056,6 +1087,8 @@ function validate() {
   if (cfg.notice.enabled && !cfg.notice.text.trim()) errs.push('公告已开启但内容为空');
   if (cfg.notice.link && !isUrl(cfg.notice.link)) errs.push('公告链接无效');
   if (cfg.mirror && !isMirror(cfg.mirror)) errs.push('自有加速域名格式不对：只填 https://域名，不要带路径，例如 https://gh.example.com');
+  const ne = String(cfg.appName || '').trim() ? validateAppName(cfg.appName) : null;
+  if (ne) errs.push('应用名称：' + ne);
   return errs;
 }
 function lineDiff(a, b) {
@@ -1145,6 +1178,8 @@ async function save(publish) {
   try {
     const skip = ' [skip ci]'; // 由下方 API 触发编译，避免 push 再触发一次
     let cfgWritten = false;
+    // v1.5 应用外观：先提交图标（上传 / 恢复默认），再写 config.json
+    await commitBrand(skip);
     if (newCfgText() !== cfgBase) {
       stampNow = new Date().toISOString();
       const text = newCfgText();
@@ -1168,6 +1203,116 @@ async function save(publish) {
     else toast('❌ 保存失败：' + esc(e.message), 5000);
   } finally { saving = false; renderAll() }
 }
+
+
+/* ================= v1.5 应用外观（名称 + 图标，编译时生效） ================= */
+const BRAND_DEFAULT_NAME = 'GH影视', BRAND_ICON_PATH = 'branding/icon.png', BRAND_MIN = 512, BRAND_MAX = 1024;
+const DEFAULT_MARK_SVG = id => '<svg viewBox="18 18 72 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="__ID__" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c1f"/><stop offset="1" stop-color="#0b0b0c"/></linearGradient></defs><rect x="0" y="0" width="108" height="108" fill="url(#__ID__)"/><path d="M50.98,46.7 A10.32,10.32 0 1,0 54,54 M47.12,54 H74.64 M62.6,43.68 V64.32 M74.64,43.68 V64.32" fill="none" stroke="#e8b04b" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'.replace(/__ID__/g, id);
+/* 规则与 App（util/Branding.kt）、CI（scripts/branding.py）一致：合法返回 null，否则返回原因 */
+function validateAppName(raw) {
+  if (typeof raw !== 'string') return '名称必须是文字';
+  const s = raw.trim(); if (!s) return '名称为空';
+  const n = Array.from(s).length;
+  if (n > 20) return `名称最多 20 个字，现在 ${n} 个`;
+  if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(s)) return '名称不能包含换行或控制字符';
+  if (/[<>"\\`$&']/.test(s)) return '名称不能包含 < > " \\ ` $ & \'';
+  if (/^[@?]/.test(s)) return '名称不能以 @ 或 ? 开头';
+  return null;
+}
+function brandIcon() {
+  if (brand.pending === 'reset') return null;
+  if (brand.pending) return { url: brand.pending.url, logo: brand.pending.logo };
+  return cfg && cfg.appIcon && brand.cur ? { url: brand.cur, logo: brand.logo } : null;
+}
+function renderBrand() {
+  if (!cfg) return;
+  const inp = $('#appNameInput');
+  if (document.activeElement !== inp) inp.value = cfg.appName || '';
+  const name = String(cfg.appName || '').trim();
+  const err = name ? validateAppName(cfg.appName) : null;
+  $('#appNameErr').textContent = err || ''; $('#appNameErr').classList.toggle('hidden', !err);
+  const ic = brandIcon(), shown = name && !err ? name : BRAND_DEFAULT_NAME;
+  const tile = cls => ic ? `<div class="ip ${cls}${ic.logo ? ' logo' : ''}"><img alt="" src="${ic.url}"></div>` : `<div class="ip ${cls}">${DEFAULT_MARK_SVG('lg_' + cls)}</div>`;
+  $('#iconPrev').innerHTML = [['round', '圆形'], ['squircle', '圆角'], ['square', '方形']].map(([c, l]) => `<figure>${tile(c)}<figcaption>${l}</figcaption></figure>`).join('')
+    + `<figure style="justify-content:center"><div class="brandname">${esc(shown)}</div><figcaption>桌面显示</figcaption></figure>`;
+  const custom = !!(name || cfg.appIcon || (brand.pending && brand.pending !== 'reset'));
+  $('#brandMark').classList.toggle('hidden', !custom);
+  $('#iconReset').disabled = !ic && !cfg.appIcon;
+  $('#iconState').textContent = brand.pending === 'reset' ? '将恢复默认图标（保存后生效，编译发布后 App 更新）'
+    : brand.pending ? '新图标待保存：点「仅保存」或「保存并编译发布」' : cfg.appIcon ? (brand.cur ? `当前：${cfg.appIcon}` : `当前：${cfg.appIcon}（读取中）`) : '当前：默认图标';
+  $('#brandTitle').textContent = shown;
+  if (cfg.appName || cfg.appIcon || brand.pending) $('#brandBox').open = true;
+}
+async function loadBrandIcon() {
+  if (!cfg || !cfg.appIcon) return;
+  try {
+    const j = await gh(`${R()}/contents/${cfg.appIcon}?ref=${encodeURIComponent(conf.branch)}&t=${Date.now()}`);
+    const mime = /\.jpe?g$/i.test(cfg.appIcon) ? 'image/jpeg' : 'image/png';
+    brand.sha = j.sha; brand.cur = `data:${mime};base64,` + String(j.content || '').replace(/\s/g, '');
+    brand.logo = await imgHasAlphaEdge(brand.cur);
+  } catch (e) { brand.cur = null; $('#iconState').textContent = '图标文件读取失败：' + e.message; return }
+  renderBrand();
+}
+function loadImg(src) { return new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => bad(new Error('不是有效的图片')); im.src = src }) }
+/* 边缘有透明像素 = logo（App 里放在安全区内、深色衬底） */
+async function imgHasAlphaEdge(src) {
+  try {
+    const im = await loadImg(src), n = 64, cv = document.createElement('canvas'); cv.width = cv.height = n;
+    const g = cv.getContext('2d'); g.drawImage(im, 0, 0, n, n); const d = g.getImageData(0, 0, n, n).data;
+    for (let i = 0; i < n; i++) for (const [x, y] of [[i, 0], [i, n - 1], [0, i], [n - 1, i]]) if (d[(y * n + x) * 4 + 3] < 250) return true;
+  } catch (e) { /* 忽略 */ }
+  return false;
+}
+/* 选了图片：校验类型 / 尺寸 → 居中裁成正方形 → 最大 1024 → PNG（等「保存」时才提交到 branding/icon.png） */
+async function pickIcon(file) {
+  if (!file) return;
+  if (!/^image\/(png|jpeg)$/.test(file.type)) { toast('只支持 PNG / JPG 图片'); return }
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await loadImg(url);
+    const w = im.naturalWidth, h = im.naturalHeight, side = Math.min(w, h);
+    if (side < BRAND_MIN) { toast(`图片太小：${w}×${h}，至少 ${BRAND_MIN}×${BRAND_MIN}`, 4000); return }
+    const out = Math.min(side, BRAND_MAX), cv = document.createElement('canvas'); cv.width = cv.height = out;
+    cv.getContext('2d').drawImage(im, (w - side) / 2, (h - side) / 2, side, side, 0, 0, out, out);
+    const dataUrl = cv.toDataURL('image/png');
+    brand.pending = { b64: dataUrl.split(',')[1], url: dataUrl, logo: await imgHasAlphaEdge(dataUrl) };
+    cfg.appIcon = BRAND_ICON_PATH;
+    renderBrand(); refreshBar(); toast('图标已裁好，保存并编译发布后生效');
+  } catch (e) { toast('无法读取图片：' + e.message, 4000) }
+  finally { URL.revokeObjectURL(url); $('#iconFile').value = '' }
+}
+function resetIcon() {
+  brand.pending = (cfg.appIcon && (brand.sha || brand.cur)) ? 'reset' : null;
+  cfg.appIcon = '';
+  renderBrand(); refreshBar();
+}
+async function putBinary(path, b64, sha, message) {
+  const body = { message, content: b64, branch: conf.branch }; if (sha) body.sha = sha;
+  const j = await gh(`${R()}/contents/${path}`, { method: 'PUT', body: JSON.stringify(body) });
+  return j.content.sha;
+}
+async function commitBrand(skip) {
+  const p = brand.pending; if (!p) return;
+  if (p === 'reset') {
+    if (brand.sha) {
+      try { await gh(`${R()}/contents/${BRAND_ICON_PATH}`, { method: 'DELETE', body: JSON.stringify({ message: '应用外观：恢复默认图标' + skip, sha: brand.sha, branch: conf.branch }) }) }
+      catch (e) { if (e.status !== 404) throw e }
+    }
+    brand = { cur: null, sha: null, logo: false, pending: null };
+    return;
+  }
+  let sha = brand.sha;
+  try { sha = await putBinary(BRAND_ICON_PATH, p.b64, sha, '应用外观：更新图标' + skip) }
+  catch (e) {
+    if (e.status !== 409 && e.status !== 422) throw e;
+    // 仓库里已经有这个文件（例如手动传过）：取到 sha 再覆盖一次
+    const j = await gh(`${R()}/contents/${BRAND_ICON_PATH}?ref=${encodeURIComponent(conf.branch)}&t=${Date.now()}`);
+    sha = await putBinary(BRAND_ICON_PATH, p.b64, j.sha, '应用外观：更新图标' + skip);
+  }
+  brand = { cur: p.url, sha, logo: p.logo, pending: null };
+}
+$('#appNameInput').addEventListener('input', e => { if (!cfg) return; cfg.appName = e.target.value; renderBrand(); refreshBar() });
+$('#iconFile').addEventListener('change', e => pickIcon(e.target.files[0]));
 
 /* ================= 发布 / 测速 状态 ================= */
 function showSpeedBanner() { LS.set('speedPending', '1'); $('#speedBanner').classList.remove('hidden') }

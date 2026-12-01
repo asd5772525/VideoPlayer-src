@@ -84,7 +84,10 @@ class PlayerActivity : ComponentActivity() {
         setContent {
             val settings by c.settings.state.collectAsStateWithLifecycle()
             AppTheme(settings.theme) {
-                PlayerScreen(vm, this, inPip)
+                // v1.5：Surface 提供正确的文字颜色（深 / 浅主题）
+                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    PlayerScreen(vm, this, inPip)
+                }
             }
         }
     }

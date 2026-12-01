@@ -30,7 +30,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -40,20 +43,31 @@ import androidx.compose.ui.unit.sp
 import com.vplayer.app.ui.theme.Accent
 import com.vplayer.app.util.FriendlyError
 
-/** 骨架屏的一块：灰色圆角 + 呼吸动画 */
+/** v1.5 骨架屏的一块：中性灰底 + 斜向扫过的高光（shimmer） */
 @Composable
 fun SkeletonBlock(modifier: Modifier = Modifier, corner: Dp = 8.dp) {
     val t = rememberInfiniteTransition(label = "sk")
-    val a by t.animateFloat(0.35f, 0.8f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "a")
-    Box(modifier.alpha(a).clip(RoundedCornerShape(corner)).background(MaterialTheme.colorScheme.surfaceVariant))
+    val x by t.animateFloat(-1f, 2f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "x")
+    val base = MaterialTheme.colorScheme.surfaceContainerHigh
+    val hi = MaterialTheme.colorScheme.surfaceContainerHighest
+    Box(
+        modifier.clip(RoundedCornerShape(corner)).background(base).drawWithCache {
+            val w = size.width.coerceAtLeast(1f)
+            val brush = Brush.linearGradient(
+                listOf(Color.Transparent, hi, Color.Transparent),
+                start = Offset(w * x - w * 0.6f, 0f), end = Offset(w * x, size.height),
+            )
+            onDrawBehind { drawRect(brush) }
+        }
+    )
 }
 
 /** 一张海报卡片的骨架（海报 + 片名） */
 @Composable
 fun SkeletonCard() {
     Column {
-        SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(0.72f))
-        SkeletonBlock(Modifier.padding(top = 6.dp).fillMaxWidth(0.7f).height(12.dp), 4.dp)
+        SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+        SkeletonBlock(Modifier.padding(top = 8.dp).fillMaxWidth(0.7f).height(12.dp), 4.dp)
     }
 }
 
@@ -109,13 +123,20 @@ fun ErrorPanel(
     val fg = if (dark) Color.White else MaterialTheme.colorScheme.onSurface
     val sub = if (dark) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(err.title, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Text(err.hint, color = sub, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (onRetry != null) Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("重试", fontSize = 13.sp) }
-            if (onSwitch != null) OutlinedButton(onClick = onSwitch) { Text(switchLabel, fontSize = 13.sp, color = fg) }
+        Text(err.title, color = fg, style = MaterialTheme.typography.titleMedium)
+        Text(err.hint, color = sub, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (onRetry != null) PrimaryButton("重试", onClick = onRetry)
+            if (onSwitch != null) {
+                if (dark) Row(
+                    Modifier.height(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x33FFFFFF)).clickable(onClick = onSwitch).padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) { Text(switchLabel, style = MaterialTheme.typography.labelLarge, color = Color.White) }
+                else SecondaryButton(switchLabel, onClick = onSwitch)
+            }
         }
-        Text(if (showDetail) "收起详情" else "详情", color = sub, fontSize = 11.sp,
+        Text(if (showDetail) "收起" else "详情", color = sub, style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(top = 6.dp).clickable { showDetail = !showDetail }.padding(4.dp))
         if (showDetail) Text(err.detail, color = sub, fontSize = 10.sp, lineHeight = 14.sp,
             modifier = Modifier.padding(top = 2.dp).background(Color(0x22000000), RoundedCornerShape(6.dp)).padding(8.dp))

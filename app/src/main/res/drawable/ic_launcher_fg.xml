@@ -1,4 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.5 GH影视 字标：G 的内横与 H 的横连写；108dp 画布，图形在 66dp 安全区内（几何与 scripts/branding.py 一致） -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M44,36 L74,54 L44,72 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFE8B04B"
+        android:strokeWidth="4.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M50.98,46.7 A10.32,10.32 0 1,0 54,54 M47.12,54 H74.64 M62.6,43.68 V64.32 M74.64,43.68 V64.32" />
 </vector>

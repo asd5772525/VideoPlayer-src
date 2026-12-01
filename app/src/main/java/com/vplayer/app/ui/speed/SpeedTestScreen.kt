@@ -36,6 +36,28 @@ import com.vplayer.app.data.config.ConfigSyncUi
 import com.vplayer.app.ui.components.container
 import com.vplayer.app.ui.me.BackTitle
 import com.vplayer.app.ui.theme.Accent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.HourglassTop
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextOverflow
+import com.vplayer.app.ui.components.EmptyBox
+import com.vplayer.app.ui.components.PrimaryButton
+import com.vplayer.app.ui.components.hairlineTop
+import com.vplayer.app.ui.theme.Bad
+import com.vplayer.app.ui.theme.Ok
+import com.vplayer.app.ui.theme.Space
+import com.vplayer.app.ui.theme.Warn
 import kotlinx.coroutines.launch
 
 /** 测速页显示用（纯函数） */
@@ -47,10 +69,10 @@ object SpeedUi {
     }
 
     fun summary(r: SpeedResult): String = buildString {
-        append(if (r.ok) "接口 ${r.apiMs}ms" else "接口 ❌")
+        append(if (r.ok) "接口 ${r.apiMs}ms" else "接口不可用")
         if (r.ok) {
             append(" · ")
-            append(if (r.playOk) "首包 ${r.ttfbMs}ms" else "播放 ❌")
+            append(if (r.playOk) "首包 ${r.ttfbMs}ms" else "播放失败")
             speedText(r.kbps).takeIf { it.isNotEmpty() }?.let { append(" · $it") }
             if (r.viaParse) append(" · 经解析")
         }
@@ -59,7 +81,7 @@ object SpeedUi {
 
 /**
  * v1.4.1「播放源测速」：在手机自己的网络上测每个源（接口延迟 + 示例影片首包 + 下载速度），按速度排序；
- * 长按某个源单独重测。结果参与首页「⚡ 自动（用最快的源）」。
+ * 长按某个源单独重测。结果参与首页「自动 · 最快的源」。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -67,6 +89,7 @@ fun SpeedTestScreen(onBack: () -> Unit) {
     val c = container()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
     val items by c.sources.sources.collectAsStateWithLifecycle()
     val results by c.speedStore.results.collectAsStateWithLifecycle()
     val running by c.speedTest.running.collectAsStateWithLifecycle()
@@ -75,62 +98,81 @@ fun SpeedTestScreen(onBack: () -> Unit) {
     val busy = running.isNotEmpty()
 
     Column(Modifier.fillMaxSize()) {
-        BackTitle("播放源测速", onBack) {
-            if (busy) CircularProgressIndicator(Modifier.size(18.dp).padding(end = 4.dp), color = Accent, strokeWidth = 2.dp)
-            TextButton(enabled = !busy && list.isNotEmpty(), onClick = {
+        BackTitle("测速", onBack)
+        Column(Modifier.padding(horizontal = Space.page)) {
+            Text("在当前网络下测试每个源", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PrimaryButton(
+                if (busy) "测速中 ${list.size - running.size} / ${list.size}" else if (results.isEmpty()) "开始测速" else "全部重测",
+                Icons.Outlined.Speed, Modifier.fillMaxWidth().padding(top = Space.m), enabled = !busy && list.isNotEmpty(),
+            ) {
                 scope.launch {
                     val r = c.speedTest.runAll()
-                    val ok = r.count { it.ok }
-                    Toast.makeText(ctx, "测完了：${ok}/${r.size} 个源可用", Toast.LENGTH_SHORT).show()
-                }
-            }) { Text(if (busy) "测速中" else if (results.isEmpty()) "开始测速" else "全部重测", color = Accent) }
-        }
-        Text(
-            "在你手机当前的网络上测：接口延迟（ac=list）+ 一部示例影片的首包时间和下载速度（不是直链时先用这个源的解析接口解析）。" +
-                "按速度排序，4 个源同时测，每一步 8 秒超时。长按某个源可以单独重测。首页「⚡ 自动」会用这里测出的最快源。",
-            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-        if (list.isEmpty()) {
-            Text("还没有播放源", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            return@Column
-        }
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(list, key = { it.first.id }) { (src, r) ->
-                val testing = src.id in running
-                Surface(
-                    shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth().combinedClickable(
-                        onClick = { Toast.makeText(ctx, "长按可以单独重测「${src.name}」", Toast.LENGTH_SHORT).show() },
-                        onLongClick = { if (!testing) scope.launch { c.speedTest.runOne(src) } },
-                    ),
-                ) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            when { testing -> "⏳"; r == null -> "·"; r.ok && r.playOk -> "✅"; r.ok -> "⚠️"; else -> "❌" },
-                            fontSize = 16.sp,
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(src.name + if (src.id == current?.id) "（当前）" else "", fontSize = 14.sp,
-                                color = if (src.id == current?.id) Accent else MaterialTheme.colorScheme.onSurface)
-                            Text(
-                                when {
-                                    testing -> "测速中…"
-                                    r == null -> "未测"
-                                    else -> SpeedUi.summary(r) + (if (r.error.isNotEmpty()) "\n${r.error}" else "") +
-                                        "\n测于 ${ConfigSyncUi.ago(System.currentTimeMillis(), r.testedAt)}"
-                                },
-                                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (r != null && r.ok && !testing) Text(
-                            "${r.score}ms", fontSize = 12.sp,
-                            color = when { !r.playOk -> Color(0xFFFF8A5A); r.score < 1500 -> Color(0xFF3ECF8E); r.score < 4000 -> Color(0xFFE5B53A); else -> Color(0xFFFF8A5A) },
-                        )
-                    }
+                    Toast.makeText(ctx, "${r.count { it.ok }} / ${r.size} 个源可用", Toast.LENGTH_SHORT).show()
                 }
             }
-            item { Spacer(Modifier.size(24.dp)) }
+        }
+        if (list.isEmpty()) { EmptyBox("还没有源", icon = Icons.Outlined.Speed); return@Column }
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = Space.page), contentPadding = PaddingValues(top = Space.l, bottom = Space.l)) {
+            item {
+                Text("长按单独重测", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = Space.m, bottom = Space.xs))
+            }
+            itemsIndexed(list, key = { _, it -> it.first.id }) { i, (src, r) ->
+                val testing = src.id in running
+                val isCur = src.id == current?.id
+                val shape = when {
+                    list.size == 1 -> RoundedCornerShape(12.dp)
+                    i == 0 -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+                    i == list.lastIndex -> RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
+                    else -> RoundedCornerShape(0.dp)
+                }
+                Row(
+                    Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
+                        .then(if (i > 0) Modifier.hairlineTop(MaterialTheme.colorScheme.outline, inset = 52.dp) else Modifier)
+                        .combinedClickable(
+                            onClick = {},
+                            onLongClick = { if (!testing) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); scope.launch { c.speedTest.runOne(src) } } },
+                        ).padding(horizontal = Space.m, vertical = Space.s),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StatusIcon(testing, r)
+                    Spacer(Modifier.width(Space.m))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(src.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false))
+                            if (isCur) Text("当前", style = MaterialTheme.typography.labelSmall, color = Accent, modifier = Modifier.padding(start = Space.xs))
+                        }
+                        Text(
+                            when {
+                                testing -> "测速中"
+                                r == null -> "未测"
+                                else -> SpeedUi.summary(r) + " · " + ConfigSyncUi.ago(System.currentTimeMillis(), r.testedAt)
+                            },
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+                        )
+                        if (r != null && r.error.isNotEmpty() && !testing) Text(r.error, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (r != null && r.ok && !testing) Text(
+                        if (r.score >= 1000) String.format(java.util.Locale.US, "%.1fs", r.score / 1000.0) else "${r.score}ms",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = when { !r.playOk -> Warn; r.score < 1500 -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.onSurfaceVariant },
+                    )
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun StatusIcon(testing: Boolean, r: SpeedResult?) {
+    val (icon, tint) = when {
+        testing -> Icons.Outlined.HourglassTop to MaterialTheme.colorScheme.onSurfaceVariant
+        r == null -> Icons.Outlined.RadioButtonUnchecked to MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+        r.ok && r.playOk -> Icons.Outlined.CheckCircle to Ok
+        r.ok -> Icons.Outlined.ErrorOutline to Warn
+        else -> Icons.Outlined.Cancel to Bad
+    }
+    Icon(icon, null, Modifier.size(20.dp), tint = tint)
 }

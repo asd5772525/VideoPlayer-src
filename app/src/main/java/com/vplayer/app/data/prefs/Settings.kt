@@ -43,7 +43,7 @@ data class AppSettings(
     val maxDownloadTasks: Int = 2,
     val wifiOnly: Boolean = false,
     val cacheSizeMb: Int = 512,
-    val theme: Int = 0, // 0 跟随系统 1 深色 2 浅色
+    val theme: Int = 1, // 0 跟随系统 1 深色 2 浅色（v1.5 起默认深色）
     val updateUrlOverride: String = "",
     val appLock: Boolean = false,
     val appLockPin: String = "",
@@ -234,7 +234,7 @@ internal fun settingsFrom(p: Preferences, d: PlayerDefaults): AppSettings = AppS
         maxDownloadTasks = (p[K.maxDownloadTasks] ?: d.maxDownloadTasks).coerceIn(1, 5),
         wifiOnly = p[K.wifiOnly] ?: false,
         cacheSizeMb = p[K.cacheSizeMb] ?: d.cacheMb,
-        theme = p[K.theme] ?: 0,
+        theme = p[K.theme] ?: 1,
         updateUrlOverride = p[K.updateUrl] ?: "",
         appLock = p[K.appLock] ?: false,
         appLockPin = p[K.appLockPin] ?: "",

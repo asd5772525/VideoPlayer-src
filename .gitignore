@@ -11,3 +11,4 @@ build/
 *.keystore
 !debug.keystore
 .kotlin/
+/app/branding-res/

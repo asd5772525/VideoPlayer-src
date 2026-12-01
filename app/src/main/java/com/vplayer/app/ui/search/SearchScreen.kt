@@ -73,6 +73,26 @@ import com.vplayer.app.ui.theme.Accent
 import com.vplayer.app.ui.theme.Bad
 import com.vplayer.app.util.AppLog
 import com.vplayer.app.util.ErrorMapper
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.NorthWest
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.ui.graphics.SolidColor
+import com.vplayer.app.ui.components.ScreenHeader
+import com.vplayer.app.ui.components.SkeletonCard
+import com.vplayer.app.ui.components.TextAction
+import com.vplayer.app.ui.components.VodCard
+import com.vplayer.app.ui.components.hairlineBottom
+import com.vplayer.app.ui.theme.ControlShape
+import com.vplayer.app.ui.theme.Ok
+import com.vplayer.app.ui.theme.Space
+import com.vplayer.app.ui.theme.Warn
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -132,128 +152,132 @@ class SearchViewModel(val c: AppContainer) : ViewModel() {
     fun clearHistory() = viewModelScope.launch { c.db.searchDao().clear() }
 }
 
+/**
+ * v1.5 搜索：大输入框 + 最近搜索 + 海报网格结果。点海报打开最快的源，长按可收藏 / 下载 / 换源。
+ * 作为底部导航的一页时 [onBack] 为空。
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SearchScreen(onBack: () -> Unit, onOpen: (Source, Vod) -> Unit) {
+fun SearchScreen(onBack: (() -> Unit)?, onOpen: (Source, Vod) -> Unit, initialQuery: String = "") {
     val vm = appViewModel { SearchViewModel(it) }
     val history by vm.history.collectAsStateWithLifecycle()
     val st by vm.state.collectAsStateWithLifecycle()
-    var input by rememberSaveable { mutableStateOf("") }
-    var keyword by rememberSaveable { mutableStateOf("") }
+    var input by rememberSaveable { mutableStateOf(initialQuery) }
+    var keyword by rememberSaveable { mutableStateOf(initialQuery) }
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (keyword.isEmpty()) runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { if (keyword.isEmpty() && onBack != null) runCatching { focus.requestFocus() } }
     LaunchedEffect(keyword) { if (keyword.isNotBlank()) { filter = null; vm.search(keyword) } }
     val posterMenu = com.vplayer.app.ui.components.rememberPosterMenu()
     com.vplayer.app.ui.components.PosterMenuHost(posterMenu)
+    val submit = { if (input.isNotBlank()) keyword = input.trim() }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-            OutlinedTextField(
-                value = input, onValueChange = { input = it },
-                placeholder = { Text("搜索片名、演员（所有源一起搜）", fontSize = 13.sp) },
-                singleLine = true,
-                shape = RoundedCornerShape(20.dp),
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { if (input.isNotBlank()) keyword = input.trim() }),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Accent),
-                modifier = Modifier.weight(1f).focusRequester(focus),
-            )
-            TextButton(onClick = { if (input.isNotBlank()) keyword = input.trim() }) { Text("搜索", color = Accent) }
+    Column(Modifier.fillMaxSize().padding(horizontal = Space.page)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.padding(end = 4.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
+            ScreenHeader("搜索", Modifier.weight(1f))
+        }
+        // 大输入框：灰底、无描边
+        Row(
+            Modifier.fillMaxWidth().padding(top = Space.xs).height(52.dp).clip(ControlShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = Space.m),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Search, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(Modifier.weight(1f).padding(horizontal = Space.s)) {
+                if (input.isEmpty()) Text("片名、演员", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                BasicTextField(
+                    value = input, onValueChange = { input = it }, singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(Accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { submit() }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+            }
+            if (input.isNotEmpty()) Icon(Icons.Outlined.Cancel, "清除", Modifier.size(20.dp).clip(CircleShape)
+                .clickable { input = ""; keyword = ""; runCatching { focus.requestFocus() } }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (keyword.isBlank()) {
             if (history.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("搜索历史", fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { vm.clearHistory() }) { Text("清空", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Row(Modifier.fillMaxWidth().padding(top = Space.l, bottom = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                    Text("最近搜索", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    TextAction("清除", color = MaterialTheme.colorScheme.onSurfaceVariant) { vm.clearHistory() }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    history.forEach { h -> Chip(h.keyword, false) { input = h.keyword; keyword = h.keyword } }
+                LazyColumn {
+                    items(history.take(12), key = { it.keyword }) { h ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { input = h.keyword; keyword = h.keyword }
+                                .hairlineBottom(MaterialTheme.colorScheme.outline).padding(vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Outlined.History, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(h.keyword, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = Space.m).weight(1f),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Icon(Icons.Outlined.NorthWest, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                        }
+                    }
                 }
-            }
+            } else EmptyBox("搜索所有源", icon = Icons.Outlined.Search)
             return@Column
         }
-        if (st.perSource.isEmpty()) { EmptyBox("还没有可用的数据源，先在 设置 → 源与解析 里添加"); return@Column }
+        if (st.perSource.isEmpty()) { EmptyBox("还没有可用的源"); return@Column }
         val doneN = st.perSource.count { it.done }
         Text(
-            if (st.running) "正在搜索 ${st.perSource.size} 个源（已完成 $doneN）…" else "共 ${st.perSource.size} 个源，找到 ${st.results.size} 部",
-            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
+            if (st.running) "正在搜索 $doneN / ${st.perSource.size} 个源" else "${st.results.size} 个结果 · ${st.perSource.size} 个源",
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Space.m),
         )
         if (st.running) LinearProgressIndicator(
-            progress = { doneN.toFloat() / st.perSource.size.coerceAtLeast(1) }, color = Accent,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).height(2.dp),
+            progress = { doneN.toFloat() / st.perSource.size.coerceAtLeast(1) }, color = Accent, trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth().padding(top = Space.xs).height(2.dp),
         )
-        // 按源筛选：每个 chip 带速度 / 条数，失败的标红
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-            item { Chip("全部 ${st.results.size}", filter == null) { filter = null } }
+        // 按源筛选
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs), modifier = Modifier.padding(vertical = Space.s)) {
+            item { Chip("全部", filter == null) { filter = null } }
             items(st.perSource.sortedWith(compareBy({ !it.done }, { it.error != null }, { it.latencyMs })), key = { it.source.id }) { ps ->
-                val label = ps.source.name + " · " + when {
-                    !ps.done -> "搜索中"
-                    ps.error != null -> ErrorMapper.map(ps.error).title
-                    else -> "${ps.count} · ${ps.latencyMs}ms"
+                val label = ps.source.name + when {
+                    !ps.done -> " · …"
+                    ps.error != null -> " · 失败"
+                    else -> " ${ps.count}"
                 }
                 Chip(label, filter == ps.source.id) { if (ps.done && ps.error == null) filter = if (filter == ps.source.id) null else ps.source.id }
             }
         }
         val shown = if (filter == null) st.results else st.results.filter { m -> m.hits.any { it.source.id == filter } }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3), modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(Space.s), verticalArrangement = Arrangement.spacedBy(Space.m),
+            contentPadding = PaddingValues(top = Space.xs, bottom = Space.l),
+        ) {
             items(shown, key = { it.key + "|" + it.year + "|" + it.order }) { m ->
                 val hits = if (filter == null) m.hits else m.hits.sortedBy { if (it.source.id == filter) 0 else 1 }
-                MergedRow(m, hits, onLong = { h ->
-                    posterMenu.show(com.vplayer.app.ui.components.PosterTarget(h.source.id, h.vod.id, h.vod.name, h.vod.pic.ifBlank { m.pic }, m.year, h.vod))
-                }) { h -> onOpen(h.source, h.vod) }
+                val h = hits.first()
+                val v = h.vod.copy(name = m.title, pic = h.vod.pic.ifBlank { m.pic })
+                VodCard(
+                    v, onClick = { onOpen(h.source, h.vod) },
+                    onLongClick = { posterMenu.show(com.vplayer.app.ui.components.PosterTarget(h.source.id, h.vod.id, h.vod.name, v.pic, m.year, h.vod)) },
+                    badge = if (hits.size > 1) "${hits.size} 源" else null,
+                    subtitle = listOf(m.year, h.source.name).filter { it.isNotBlank() }.joinToString(" · "),
+                )
             }
-            if (st.running && shown.isEmpty()) items(4) { SkeletonRow() }
-            if (!st.running && shown.isEmpty()) item { EmptyBox("没有找到「${st.keyword}」，换个关键字试试") }
+            if (st.running && shown.isEmpty()) items(6) { SkeletonCard() }
+            if (!st.running && shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyBox("没有找到「${st.keyword}」") }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun MergedRow(m: MergedVod, hits: List<SourceHit>, onLong: (SourceHit) -> Unit, onOpen: (SourceHit) -> Unit) {
-    Row(Modifier.fillMaxWidth().combinedClickable(onClick = { onOpen(hits.first()) }, onLongClick = { onLong(hits.first()) }).padding(vertical = 8.dp)) {
-        Poster(m.pic, m.title, Modifier.width(72.dp).height(100.dp).clip(RoundedCornerShape(8.dp)))
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(m.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val v = hits.first().vod
-            val meta = listOf(m.year, v.typeName, v.area, v.remarks).filter { it.isNotBlank() }.joinToString(" · ")
-            if (meta.isNotEmpty()) Text(meta, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${hits.size} 个源有这部，点源名直接打开", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                modifier = Modifier.padding(top = 2.dp))
-            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                hits.forEachIndexed { i, h -> SourceBadge(h, best = i == 0) { onOpen(h) } }
-            }
-        }
-    }
-}
-
-/** 源徽标：源名 · 速度 · 集数 */
+/** 源徽标：源名 · 速度 · 集数（换源面板用） */
 @Composable
 fun SourceBadge(h: SourceHit, best: Boolean, onClick: () -> Unit) {
     val ms = h.latencyMs
-    val color = when { ms < 0 -> Bad; ms < 800 -> Color(0xFF3ECF8E); ms < 2000 -> Color(0xFFE5B53A); else -> Color(0xFFFF8A5A) }
+    val color = when { ms < 0 -> Bad; ms < 800 -> Ok; ms < 2000 -> Warn; else -> Bad.copy(alpha = 0.8f) }
     Row(
-        Modifier.clip(RoundedCornerShape(6.dp)).background(if (best) Accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 2.dp),
+        Modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(color))
+        Box(Modifier.size(6.dp).clip(CircleShape).background(color))
         Text(" ${h.source.name} · ${if (ms >= 0) "${ms}ms" else "超时"}" + if (h.epCount > 0) " · ${h.epCount}集" else "",
-            fontSize = 10.sp, color = if (best) Accent else MaterialTheme.colorScheme.onSurface, maxLines = 1)
-    }
-}
-
-@Composable
-private fun SkeletonRow() {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        SkeletonBlock(Modifier.width(72.dp).height(100.dp))
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            SkeletonBlock(Modifier.fillMaxWidth(0.6f).height(16.dp), 4.dp)
-            SkeletonBlock(Modifier.padding(top = 8.dp).fillMaxWidth(0.4f).height(11.dp), 4.dp)
-            SkeletonBlock(Modifier.padding(top = 10.dp).fillMaxWidth(0.8f).height(18.dp), 6.dp)
-        }
+            style = MaterialTheme.typography.labelSmall, color = if (best) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }

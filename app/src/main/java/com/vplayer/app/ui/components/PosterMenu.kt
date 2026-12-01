@@ -91,7 +91,7 @@ fun PosterMenuHost(state: PosterMenuState) {
             DownloadSheet(d.vod, d.line, null, d.downloaded, d.watched, onDismiss = { close() }) { eps ->
                 val src = d.source
                 scope.launch { if (eps.isNotEmpty()) c.downloads.enqueue(src, d.vod, d.line, eps) }
-                if (eps.isNotEmpty()) Toast.makeText(ctx, "已加入下载队列（${eps.size} 集）", Toast.LENGTH_SHORT).show()
+                if (eps.isNotEmpty()) Toast.makeText(ctx, "已加入下载 · ${eps.size} 集", Toast.LENGTH_SHORT).show()
                 close()
             }
         }
@@ -99,10 +99,10 @@ fun PosterMenuHost(state: PosterMenuState) {
             close()
             c.launcher.open(ctx, h.source, h.vod)
         }
-        else -> ModalBottomSheet(onDismissRequest = { close() }) {
+        else -> ModalBottomSheet(onDismissRequest = { close() }, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-                Text(t.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = 8.dp))
+                Text(t.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
                 MenuRow(Icons.Default.PlayArrow, "播放") { close(); c.launcher.open(ctx, t.sourceId, t.vodId, t.name, t.pic) }
                 MenuRow(if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (fav) "取消收藏" else "收藏", tint = if (fav) Accent else null) {
                     scope.launch {
@@ -116,12 +116,12 @@ fun PosterMenuHost(state: PosterMenuState) {
                     }
                     close()
                 }
-                MenuRow(Icons.Default.Download, if (step == 1) "下载（读取剧集…）" else "下载", busy = step == 1) {
+                MenuRow(Icons.Default.Download, if (step == 1) "读取剧集" else "下载", busy = step == 1) {
                     if (step == 1) return@MenuRow
                     step = 1
                     scope.launch {
                         val d = loadDl(c, t)
-                        if (d == null) { Toast.makeText(ctx, "读取剧集失败，稍后再试", Toast.LENGTH_SHORT).show(); step = 0 }
+                        if (d == null) { Toast.makeText(ctx, "读取剧集失败", Toast.LENGTH_SHORT).show(); step = 0 }
                         else { dl = d; step = 2 }
                     }
                 }
@@ -159,7 +159,7 @@ private fun MenuRow(icon: ImageVector, text: String, tint: androidx.compose.ui.g
         Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Accent, strokeWidth = 2.dp)
+        if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, strokeWidth = 2.dp)
         else Icon(icon, null, tint = tint ?: MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(14.dp))
         Text(text, fontSize = 15.sp, color = tint ?: MaterialTheme.colorScheme.onSurface)
