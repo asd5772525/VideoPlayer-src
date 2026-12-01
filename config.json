@@ -1,5 +1,5 @@
 {
-  "configVersion": 7,
+  "configVersion": 8,
   "sources": [
     {
       "key": "smwyqse75b5yz",
@@ -69,6 +69,18 @@
       "parses": [
         "pmx4oh8zf01nd"
       ]
+    },
+    {
+      "key": "smx4okg5u95ll",
+      "name": "apilsbzy1",
+      "api": "https://apilsbzy1.com/api.php/provide/vod",
+      "type": "json",
+      "enabled": true,
+      "order": 8,
+      "default": false,
+      "parses": [
+        "pmx4okg5uj3ov"
+      ]
     }
   ],
   "parses": [
@@ -89,6 +101,15 @@
       "enabled": true,
       "order": 2,
       "owner": "smx4oh8zfv4wn"
+    },
+    {
+      "key": "pmx4okg5uj3ov",
+      "name": "playlaosebi.com",
+      "url": "https://playlaosebi.com/?url=",
+      "type": "json",
+      "enabled": true,
+      "order": 3,
+      "owner": "smx4okg5u95ll"
     }
   ],
   "player": {
@@ -123,6 +144,6 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 8,
-  "updatedAt": "2026-12-01T12:33:29.373Z"
+  "revision": 9,
+  "updatedAt": "2026-12-01T12:36:00.875Z"
 }
