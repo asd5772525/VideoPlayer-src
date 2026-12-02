@@ -32,13 +32,16 @@
       "default": false
     },
     {
-      "key": "smwyqszvzv82g",
-      "name": "xye",
-      "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
-      "type": "xml",
+      "key": "smx4okg5u95ll",
+      "name": "apilsbzy1",
+      "api": "https://apilsbzy1.com/api.php/provide/vod",
+      "type": "json",
       "enabled": true,
       "order": 4,
-      "default": false
+      "default": false,
+      "parses": [
+        "pmx4okg5uj3ov"
+      ]
     },
     {
       "key": "smwyqrj2okg9o",
@@ -71,16 +74,13 @@
       ]
     },
     {
-      "key": "smx4okg5u95ll",
-      "name": "apilsbzy1",
-      "api": "https://apilsbzy1.com/api.php/provide/vod",
-      "type": "json",
+      "key": "smwyqszvzv82g",
+      "name": "xye",
+      "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
+      "type": "xml",
       "enabled": true,
       "order": 8,
-      "default": false,
-      "parses": [
-        "pmx4okg5uj3ov"
-      ]
+      "default": false
     }
   ],
   "parses": [
@@ -94,22 +94,22 @@
       "owner": "smx1aphohk9o8"
     },
     {
-      "key": "pmx4oh8zf01nd",
-      "name": "www.heiliaozyjx.com",
-      "url": "https://www.heiliaozyjx.com/?url=",
-      "type": "json",
-      "enabled": true,
-      "order": 2,
-      "owner": "smx4oh8zfv4wn"
-    },
-    {
       "key": "pmx4okg5uj3ov",
       "name": "playlaosebi.com",
       "url": "https://playlaosebi.com/?url=",
       "type": "json",
       "enabled": true,
-      "order": 3,
+      "order": 2,
       "owner": "smx4okg5u95ll"
+    },
+    {
+      "key": "pmx4oh8zf01nd",
+      "name": "www.heiliaozyjx.com",
+      "url": "https://www.heiliaozyjx.com/?url=",
+      "type": "json",
+      "enabled": true,
+      "order": 3,
+      "owner": "smx4oh8zfv4wn"
     }
   ],
   "player": {
@@ -144,6 +144,6 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 9,
-  "updatedAt": "2026-12-01T12:36:00.875Z"
+  "revision": 10,
+  "updatedAt": "2026-12-02T02:21:08Z"
 }
