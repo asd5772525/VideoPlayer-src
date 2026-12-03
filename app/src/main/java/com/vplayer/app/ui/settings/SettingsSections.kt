@@ -62,10 +62,13 @@ fun NetworkSection(s: AppSettings, onEdit: (title: String, value: String, hint: 
     val c = container()
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
-    Group("DNS", footer = "系统 DNS 失败时改用 DoH 重试") {
-        OptionRow("DNS 加速") {
-            com.vplayer.app.ui.components.InlineSegmented(DohMode.entries.map { it.id }, s.dohMode,
-                { id -> DohMode.entries.first { it.id == id }.label }) { id -> scope.launch { c.settings.setDohMode(id) } }
+    Group("DNS", footer = "「自动」：先用系统 DNS，解析失败时依次用阿里 / 腾讯 / Cloudflare 的 DoH 重试；选具体服务商则只用它重试") {
+        // v1.5.1：五个选项放不进一行的右侧，单独占一行（放得下两端对齐，放不下横向滚动）
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text("DNS 加速", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            com.vplayer.app.ui.components.Segmented(DohMode.entries.map { it.id }, DohMode.of(s.dohMode).id,
+                { id -> DohMode.entries.first { it.id == id }.label }, { id -> scope.launch { c.settings.setDohMode(id) } },
+                modifier = Modifier.padding(top = 8.dp), scroll = true, fillWidth = true)
         }
     }
     ConfigSyncGroup()

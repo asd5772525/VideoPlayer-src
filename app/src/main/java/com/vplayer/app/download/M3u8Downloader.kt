@@ -1,6 +1,7 @@
 package com.vplayer.app.download
 
 import com.vplayer.app.data.net.Http
+import com.vplayer.app.data.net.ThroughputMeter
 import com.vplayer.app.data.net.await
 import com.vplayer.app.data.net.getString
 import com.vplayer.app.player.ad.AdFilter
@@ -39,6 +40,8 @@ class M3u8Downloader(
     private val controller: AdaptiveThreads? = null,
     /** v1.4 同一集其它线路的播放地址（已解析），分片失败时按需取用 */
     private val mirrors: (suspend () -> List<Pair<String, Map<String, String>>>)? = null,
+    /** v1.5.1 实时网速：边下边记（以前只在整个分片下完时才更新字节数，慢的时候速度大多是 0） */
+    private val meter: ThroughputMeter? = null,
     private val onProgress: (segDone: Int, segTotal: Int, bytes: Long) -> Unit,
 ) {
     /** 从其它线路补下的分片数 */
@@ -185,13 +188,19 @@ class M3u8Downloader(
         repeat(attempts) { attempt ->
             try {
                 val tmp = File(f.path + ".tmp")
-                val resp = Http.client.newCall(
+                // v1.5.1：Http.download（共用连接池 / HTTP/2，不写 http 磁盘缓存、不 gzip）；凑满 256KB 再写盘；边下边记网速
+                val resp = Http.download.newCall(
                     Request.Builder().url(url).apply { hdrs.forEach { (k, v) -> if (k.isNotBlank()) header(k, v) } }.build()
                 ).await()
                 resp.use {
                     if (!it.isSuccessful) throw HttpCodeException(it.code)
                     val body = it.body ?: throw IOException("空响应")
-                    tmp.outputStream().use { o -> body.byteStream().copyTo(o, 64 * 1024) }
+                    val expected = body.contentLength()
+                    val job = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]
+                    val n = tmp.outputStream().use { o ->
+                        StreamCopy.copy(body.byteStream(), meter, cancelled = { job?.isActive == false }) { b, len -> o.write(b, 0, len) }
+                    }
+                    if (expected > 0 && n != expected) throw IOException("分片不完整（$n / $expected）")
                 }
                 if (!tmp.renameTo(f)) throw IOException("重命名失败")
                 ctl?.onSuccess(f.length())
@@ -202,7 +211,7 @@ class M3u8Downloader(
                 val code = (e as? HttpCodeException)?.code ?: 0
                 ctl?.onError(code)
                 if (code in 400..499 && code != 429 && code != 408) throw IOException("分片下载失败：HTTP $code")
-                delay(if (code == 429 || code == 503) 1500L * (attempt + 1) else 500L * (attempt + 1))
+                if (attempt < attempts - 1) delay(DownloadBackoff.delayMs(attempt, code))
             }
         }
         throw IOException("分片下载失败：${lastErr?.message}")

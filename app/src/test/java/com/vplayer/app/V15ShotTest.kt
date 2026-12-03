@@ -101,6 +101,7 @@ class V15ShotTest {
         assumeTrue("只在 -Pvp.shots=true 时运行", System.getProperty("vp.shots") == "true")
         out = File(System.getProperty("vp.shotsDir").orEmpty().ifBlank { "build/shots" }).apply { mkdirs() }
         guardNetwork()
+        runCatching { java.net.URL("$base/__ctl?slow=0").readText() } // v1.5.1：慢速模式只给 playerSpeed / playerDiag 用
     }
 
     private fun seed(theme: Int = 1) = runBlocking {
@@ -197,13 +198,13 @@ class V15ShotTest {
         repeat(frames) { shadowOf(Looper.getMainLooper()).idleFor(16, TimeUnit.MILLISECONDS); Thread.sleep(15) }
     }
 
-    private fun capture(v: View, name: String) {
+    private fun capture(v: View, name: String, prefix: String = "v15") {
         val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
         v.draw(Canvas(bmp))
-        FileOutputStream(File(out, "v15-$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        FileOutputStream(File(out, "$prefix-$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun shoot(name: String, theme: Int = 1, frames: Int = 300, content: @Composable () -> Unit) {
+    private fun shoot(name: String, theme: Int = 1, frames: Int = 300, prefix: String = "v15", content: @Composable () -> Unit) {
         seed(theme)
         warmUp()
         val ctl = Robolectric.buildActivity(ComponentActivity::class.java).setup()
@@ -211,7 +212,7 @@ class V15ShotTest {
         act.setContent { AppTheme(theme) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { content() } } }
         pump(frames)
         settleImages()
-        capture(act.window.decorView, name)
+        capture(act.window.decorView, name, prefix)
         ctl.pause().stop().destroy()
     }
 
@@ -292,4 +293,60 @@ class V15ShotTest {
         capture(ctl.get().window.decorView, "player")
         ctl.pause().stop().destroy()
     }
+
+    // ---------- v1.5.1 ----------
+
+    /** 播放页（竖屏），sim/shots_mock.py 的慢速模式：分片很大、慢慢发，播放器一直在加载 → 中间的实时网速标签有真实数值 */
+    private fun openSlowPlayer(): org.robolectric.android.controller.ActivityController<PlayerActivity> {
+        seed(1)
+        warmUp()
+        java.net.URL("$base/__ctl?slow=1").readText()
+        val src = c.sources.sources.value.first { it.source.api.contains("/a/") }.source
+        // 3 = 模拟源里的剧集（12 集）；4 是电影（只有 1 集），传 ep=2 会停在「没有可用的播放地址」
+        val intent = PlayerActivity.intent(app, src.id, "3", 0, 2, title = "北方以北", pic = "$base/poster/3.png")
+        val ctl = Robolectric.buildActivity(PlayerActivity::class.java, intent).setup()
+        pump(300)
+        waitUntil(30_000) { ctl.get().vm.downloadSpeedBps() > 0 }
+        println("v151 speed bps = ${ctl.get().vm.downloadSpeedBps()}")
+        return ctl
+    }
+
+    @Test fun playerSpeed() {
+        val ctl = openSlowPlayer()
+        // 慢速分片里没有画面、一直在缓冲：8 秒后「自动换线」会把所有线路试一遍并停在错误页，所以收到数据后马上截图
+        pump(30)
+        println(com.vplayer.app.util.AppLog.recent().takeLast(10).joinToString("\n"))
+        capture(ctl.get().window.decorView, "player-speed", "v151")
+        java.net.URL("$base/__ctl?slow=0").readText()
+        ctl.pause().stop().destroy()
+    }
+
+    /** 播放诊断弹窗：和信息面板里点「播放诊断」打开的是同一个 PlaybackDiagDialog（弹窗是单独的窗口，截图时叠在播放页上面） */
+    @Test fun playerDiag() {
+        val ctl = openSlowPlayer()
+        val act = ctl.get()
+        act.setContent {
+            AppTheme(1) {
+                Surface(color = MaterialTheme.colorScheme.background) { com.vplayer.app.ui.player.PlayerScreen(act.vm, act, false) }
+                com.vplayer.app.ui.player.PlaybackDiagDialog(act.vm) {}
+            }
+        }
+        pump(160)
+        val v = act.window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        v.draw(cv)
+        cv.drawColor(0x99000000.toInt())
+        val dv = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.window?.decorView
+        println("v151 dialog view: ${dv?.width}x${dv?.height}")
+        if (dv != null && dv.width > 0 && dv.height > 0) {
+            cv.save(); cv.translate((v.width - dv.width) / 2f, (v.height - dv.height) / 2f); dv.draw(cv); cv.restore()
+        }
+        FileOutputStream(File(out, "v151-player-diag.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        java.net.URL("$base/__ctl?slow=0").readText()
+        ctl.pause().stop().destroy()
+    }
+
+    /** 设置 → 网络：DNS 加速一行（五个选项，默认「自动」） */
+    @Test fun settingsNetwork() = shoot("settings-network", prefix = "v151") { SettingsScreen(onBack = {}, initialSection = 3) }
 }

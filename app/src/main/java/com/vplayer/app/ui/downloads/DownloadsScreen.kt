@@ -96,6 +96,12 @@ fun DownloadsScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
             }
         }
+        // v1.5.1 总速度（下载中各任务速度之和，每秒刷新）
+        val runningNow = active.filter { it.status == DownloadEntity.STATUS_RUNNING }
+        if (tab == 0 && runningNow.isNotEmpty()) Text(
+            DownloadSpeedText.total(runningNow.map { it.speedBps }), style = MaterialTheme.typography.labelMedium,
+            color = Accent, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+        )
         val list = if (tab == 0) active else done
         if (list.isEmpty()) EmptyBox(if (tab == 0) "没有下载任务" else "暂无已完成的下载", icon = Icons.Outlined.Download)
         LazyColumn(Modifier.fillMaxSize()) {
@@ -144,7 +150,13 @@ fun DownloadsScreen() {
     }
 }
 
-private fun speed(bps: Long) = if (bps > 1024 * 1024) "%.1f MB/s".format(bps / 1048576f) else "${bps / 1024} KB/s"
+private fun speed(bps: Long) = com.vplayer.app.data.net.NetFormat.speed(bps)
+
+/** v1.5.1 下载页总速度文字（纯函数） */
+object DownloadSpeedText {
+    fun total(speeds: List<Long>): String =
+        "总速度 ${com.vplayer.app.data.net.NetFormat.speed(speeds.sumOf { it.coerceAtLeast(0) })} · ${speeds.size} 个任务下载中"
+}
 
 private fun subtitle(d: DownloadEntity): String = when (d.status) {
     DownloadEntity.STATUS_DONE -> "离线可播 · ${d.kind.uppercase()}"

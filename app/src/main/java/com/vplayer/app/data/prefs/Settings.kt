@@ -63,7 +63,7 @@ data class AppSettings(
     val dnsPrefetch: Boolean = true,
     val parseRace: Boolean = true,      // 解析竞速（前两个同时请求）
     // ---- v1.3 网络（大陆）----
-    val dohMode: String = "off",        // off / ali / tencent
+    val dohMode: String = "auto",       // v1.5.1：auto（默认：系统 DNS 优先，失败用 DoH）/ off / cloudflare / ali / tencent
     val ghProxyPrefix: String = "",     // GitHub 加速前缀（第三方，用户自选）
     val mirrorDomain: String = "",      // 自有加速域名（Cloudflare Worker）
     val lastGoodUpdateUrl: String = "", // 上次成功读取 update.json 的地址（下次先试它）
@@ -253,7 +253,7 @@ internal fun settingsFrom(p: Preferences, d: PlayerDefaults): AppSettings = AppS
         readTimeoutSec = p[K.readTimeoutSec] ?: d.readTimeout,
         dnsPrefetch = p[K.dnsPrefetch] ?: d.dnsPrefetch,
         parseRace = p[K.parseRace] ?: d.parseRace,
-        dohMode = p[K.dohMode] ?: "off",
+        dohMode = p[K.dohMode] ?: "auto",
         ghProxyPrefix = p[K.ghProxyPrefix] ?: "",
         mirrorDomain = p[K.mirrorDomain] ?: "",
         lastGoodUpdateUrl = p[K.lastGoodUpdateUrl] ?: "",

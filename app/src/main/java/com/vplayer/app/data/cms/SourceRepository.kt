@@ -106,7 +106,15 @@ class SourceRepository(
      * v1.4 当前源：用户固定的源 → 本次启动选定的自动源 → 测速最快 → 配置的默认源 → 第一个。
      * 自动源在设置和测速记录都读到之后才定下来，同一次运行里不会因为后台测速而来回跳。
      */
-    val current: StateFlow<Source?> = combine(sources, settings.state, settings.loaded, itemsLoaded) { list, s, sLoaded, iLoaded ->
+    private val repick = MutableStateFlow(0)
+
+    /**
+     * v1.5.1：用户在「测速」页手动测完一轮后调用——放开本次运行锁定的自动源，按最新的测速结果重新选最快的
+     * （以前自动源在启动时选定后整个运行期间不变，手动测速的新结果要等下次打开 App 才用上）。
+     */
+    fun repickAuto() { stickyAuto = null; repick.value++ }
+
+    val current: StateFlow<Source?> = combine(sources, settings.state, settings.loaded, itemsLoaded, repick) { list, s, sLoaded, iLoaded, _ ->
         if (!sLoaded) return@combine null
         val pick = SourcePick.choose(list, s.currentSourceId, stickyAuto)
         if (iLoaded && pick != null && !SourcePick.isPinned(s.currentSourceId, list)) stickyAuto = pick.id

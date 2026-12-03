@@ -91,17 +91,23 @@ class PlayerManager(private val context: Context, private val settings: Settings
     /** 当前加载策略（极速 / 均衡 / 流畅 / 自定义） */
     fun profile(): PlaybackProfile = PlaybackProfiles.of(settings.state.value)
 
-    // 播放用的 OkHttp：共享全局连接池 / DNS 缓存，超时按加载策略
-    private var mediaClientKey = ""
-    private var mediaClient: OkHttpClient? = null
+    // v1.5.1 播放用的 OkHttp：Http.player —— 共享全局连接池 / DNS 缓存 / HTTP/2，不写 http 磁盘缓存、不要 gzip，
+    // 记录实时网速和播放诊断；超时按加载策略
     private fun mediaClient(): OkHttpClient {
         val pf = profile()
-        val k = "${pf.connectTimeoutSec}|${pf.readTimeoutSec}"
-        mediaClient?.let { if (k == mediaClientKey) return it }
-        return Http.client.newBuilder()
-            .connectTimeout(pf.connectTimeoutSec.toLong(), TimeUnit.SECONDS)
-            .readTimeout(pf.readTimeoutSec.toLong(), TimeUnit.SECONDS)
-            .build().also { mediaClient = it; mediaClientKey = k }
+        return Http.player(pf.connectTimeoutSec, pf.readTimeoutSec)
+    }
+
+    /** v1.5.1 当前播放会话的网络统计（实时网速 / 播放诊断） */
+    val netStats get() = Http.playerStats
+
+    /** 分片失败：指数退避重试，403/404 不重试（交给自动换线） */
+    private val retryPolicy by lazy { MediaRetryPolicy { Http.playerStats } }
+
+    /** 缓冲字节上限（按内存） */
+    val targetBufferBytes: Int by lazy {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        BufferSizing.targetBytes(am?.memoryClass ?: 192, am?.isLowRamDevice == true)
     }
 
     private fun dataSourceFactory(local: Boolean, headers: Map<String, String> = emptyMap()): DataSource.Factory {
@@ -138,13 +144,14 @@ class PlayerManager(private val context: Context, private val settings: Settings
             .build()
         val dsf = dataSourceFactory(local, headers)
         return if (hls) HlsMediaSource.Factory(dsf).setAllowChunklessPreparation(true)
+            .setLoadErrorHandlingPolicy(retryPolicy)
             .apply {
                 if (adRule != null) setPlaylistParserFactory(
                     AdFilteringParserFactory(DefaultHlsPlaylistParserFactory(), adRule) { r -> onAdFiltered(mediaId, r) }
                 )
             }
             .createMediaSource(item)
-        else ProgressiveMediaSource.Factory(dsf).createMediaSource(item)
+        else ProgressiveMediaSource.Factory(dsf).setLoadErrorHandlingPolicy(retryPolicy).createMediaSource(item)
     }
 
     /** 获取（或按最新设置重建）播放器，必须在主线程调用 */
@@ -157,6 +164,8 @@ class PlayerManager(private val context: Context, private val settings: Settings
         preparedKey = null
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(pf.minBufferMs, pf.maxBufferMs, pf.startMs, pf.rebufferMs)
+            // 起播 / 卡顿恢复按时长；最多缓冲多少还受内存大小限制（v1.5.1）
+            .setTargetBufferBytes(targetBufferBytes)
             .setPrioritizeTimeOverSizeThresholds(true)
             .setBackBuffer(10_000, true)
             .build()
@@ -166,7 +175,7 @@ class PlayerManager(private val context: Context, private val settings: Settings
         val p = ExoPlayer.Builder(context, renderers)
             .setLoadControl(loadControl)
             .setBandwidthMeter(bandwidthMeter)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory(false)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory(false)).setLoadErrorHandlingPolicy(retryPolicy))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(10_000)

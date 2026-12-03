@@ -41,9 +41,12 @@ object Http {
     private var _client: OkHttpClient? = null
     val client: OkHttpClient get() = _client ?: error("Http not initialised")
 
-    /** v1.3 DNS 加速（DoH）当前模式，由 App 根据设置更新；默认关闭 */
+    /** DNS 加速（DoH）当前模式，由 App 根据设置更新；v1.5.1 起默认「自动」（系统 DNS 失败才用 DoH） */
     @Volatile
-    var dohMode: DohMode = DohMode.OFF
+    var dohMode: DohMode = DohMode.AUTO
+
+    /** v1.5.1 当前播放会话的网络统计（实时网速 / 播放诊断）；换集、换线、换内核时清零 */
+    val playerStats = NetStats()
 
     fun init(context: Context) {
         if (_client != null) return
@@ -72,15 +75,53 @@ object Http {
     }
 
     /** 仅供 JVM 单元测试：注入不依赖 Context 的客户端 */
-    fun installForTest(c: OkHttpClient) { _client = c }
+    fun installForTest(c: OkHttpClient) { _client = c; _player = null; _download = null }
 
-    /** 测速等需要短超时的场景 */
-    fun quick(timeoutMs: Long): OkHttpClient = client.newBuilder()
-        .cache(null)
-        .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-        .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-        .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-        .build()
+    /**
+     * v1.5.1 播放用客户端：和 [client] 共用连接池 / DNS 缓存 / 调度器（HTTP/2 多路复用、keep-alive 都在池里），
+     * 但不走 OkHttp 的磁盘缓存（以前视频分片会被写进 50MB 的 http 缓存，和 ExoPlayer 自己的 SimpleCache 重复写盘）、
+     * 不要 gzip，并把字节数 / DNS / 建连 / 首字节记到 [playerStats]。只按超时设置重建（共享同一个池，重建很便宜）。
+     */
+    @Volatile private var _player: Pair<String, OkHttpClient>? = null
+    fun player(connectSec: Int, readSec: Int): OkHttpClient {
+        val k = "$connectSec|$readSec"
+        _player?.let { if (it.first == k) return it.second }
+        synchronized(this) {
+            _player?.let { if (it.first == k) return it.second }
+            val c = client.newBuilder().cache(null)
+                .connectTimeout(connectSec.toLong(), TimeUnit.SECONDS)
+                .readTimeout(readSec.toLong(), TimeUnit.SECONDS)
+                .addInterceptor(identityEncoding)
+                .addNetworkInterceptor(countingInterceptor { playerStats.meter })
+                .eventListenerFactory(StatsEventListener.factory { playerStats })
+                .build()
+            _player = k to c
+            return c
+        }
+    }
+
+    /** v1.5.1 下载用客户端：共用连接池，不写 http 磁盘缓存、不要 gzip；读超时放宽到 20 秒（大分片 / 慢源） */
+    @Volatile private var _download: OkHttpClient? = null
+    val download: OkHttpClient
+        get() = _download ?: synchronized(this) {
+            _download ?: client.newBuilder().cache(null)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .addInterceptor(identityEncoding)
+                .build().also { _download = it }
+        }
+
+    /** 测速等需要短超时的场景。v1.5.1：按超时缓存，不再每次请求都新建一个客户端 */
+    private val quickClients = java.util.concurrent.ConcurrentHashMap<Long, OkHttpClient>()
+    fun quick(timeoutMs: Long): OkHttpClient {
+        val base = client
+        quickClients[timeoutMs]?.let { if (it.connectionPool === base.connectionPool) return it }
+        return base.newBuilder()
+            .cache(null)
+            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .build().also { quickClients[timeoutMs] = it }
+    }
 }
 
 /** 可取消的挂起式请求 */

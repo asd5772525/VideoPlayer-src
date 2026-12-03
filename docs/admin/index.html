@@ -244,6 +244,7 @@ details.fold[open]>summary{margin-bottom:6px}
   <section id="t-release" class="hidden">
     <div class="hint">💡 <b>改配置不用编译</b>：播放源、解析接口、播放器默认值、公告、加速域名，点底部「<b>仅保存</b>」就行——App 启动 / 下拉刷新时自动同步，手机约 1 分钟内生效（还没装上新版的旧 App 除外）。<br>
       <b>「编译发布」只在需要更新 App 本身时用</b>（新版本的功能 / 修复、改应用名称和图标等）：GitHub 编译 APK（约 5~10 分钟）→ 创建 Release 并更新 update.json → 已安装的 App 弹出更新。编译时也会把当前配置打包进 App，作为离线兜底。<br>
+      <b>推送代码会自动编译并发布；仅改配置不会编译</b>：往 main 推送 / 上传 App 代码（app/、gradle、branding/ 等）后 GitHub 会自动编译、发布新版并推送更新；连续上传几次只发布最后一次。<br>
       「一键测速」只把结果存进仓库，不会编译。</div>
     <div class="card" id="brandCard">
       <details class="fold" id="brandBox" style="margin-top:0"><summary>应用外观：名称与图标 <span class="opt-tag">可选</span><span class="setmark hidden" id="brandMark">已自定义</span></summary>

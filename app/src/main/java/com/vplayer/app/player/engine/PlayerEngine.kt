@@ -58,6 +58,7 @@ class ExoEngine(private val pm: PlayerManager) : PlayerEngine {
     override val adFilterSupported = true
 
     override suspend fun load(req: MediaRequest, startMs: Long) {
+        pm.netStats.reset() // v1.5.1 新的播放会话：网速 / 诊断从零开始
         exo.setMediaSource(
             pm.buildMediaSource(req.url, req.mediaId, forceHls = req.forceHls, headers = req.headers, adRule = req.adRule),
             startMs.coerceAtLeast(0),
@@ -81,7 +82,11 @@ class ExoEngine(private val pm: PlayerManager) : PlayerEngine {
 
     override fun setFastSeek(fast: Boolean) { exo.setSeekParameters(if (fast) SeekParameters.CLOSEST_SYNC else SeekParameters.DEFAULT) }
 
-    override fun downloadSpeedBps(): Long = pm.bandwidthMeter.bitrateEstimate / 8
+    /**
+     * v1.5.1 实时网速：数 Http.player 实际读到的字节（最近 2 秒）。以前用的是带宽「估计值」
+     * bitrateEstimate —— 攒够 2 秒 / 512KB 才更新、缓冲满了就不动、开播前是按网络类型猜的值，所以看起来没有速度。
+     */
+    override fun downloadSpeedBps(): Long = pm.netStats.meter.bps()
 
     /** 全局共享，不在这里释放（播放页退出时 PlayerManager.stop()） */
     override fun release() {}

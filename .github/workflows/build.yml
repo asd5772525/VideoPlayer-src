@@ -1,11 +1,17 @@
 name: 构建与发布 APK
 
-# 什么时候会编译（v1.2 起）：
-#   1. 后台点「编译发布」/「保存并编译发布」 → workflow_dispatch（release=true，发布 Release + OTA）
-#   2. 推送 v* 标签（例如 v1.2.0）              → 编译并发布
-#   3. 在 Actions 页面手动 Run workflow         → 按勾选决定是否发布
-#   4. 推送到 main 且改了 App 代码 / 构建脚本   → 只编译检查（产物在 Actions 里），不发布、不推 OTA
-# 不会编译：只改了 config.json / status.json / removed.json / update.json / docs / README / scripts（测速、仅保存都属于这种）。
+# 什么时候会编译并发布（v1.5.1 起）：
+#   1. 推送到 main 且改了 App 代码 → 自动编译 + 签名 + 发布 Release + 更新 update.json + dist（手机收到更新提示）
+#      App 代码 = app/**、gradle/**、根目录 *.gradle*（build.gradle.kts / settings.gradle.kts）、gradle.properties、gradlew、
+#                 branding/**、scripts/branding.py
+#   2. 后台点「编译发布」/「保存并编译发布」 → workflow_dispatch（release=true）
+#   3. 推送 v* 标签（例如 v1.5.1）              → 编译并发布
+#   4. 在 Actions 页面手动 Run workflow         → 按勾选决定是否发布
+# 不会编译：只改 config.json / status.json / removed.json / update.json / docs / README / 后台页面 / 测速脚本；
+#           提交信息带 [skip ci]（后台「仅保存」、测速结果、本工作流回写 update.json 都带）。
+# 防抖：同一分支的新推送会取消还在跑的旧编译（concurrency + cancel-in-progress），分几次上传补丁只发布最后一次。
+# 不会死循环：本工作流自己的提交（update.json / docs/update.json / dist 分支）都带 [skip ci]、不在下面的路径里，
+#             用 GITHUB_TOKEN 推送也不会再触发工作流；万一被触发，「计算版本号」也会把 bot 的推送判为不发布。
 on:
   push:
     branches: [main]
@@ -13,12 +19,13 @@ on:
     # 路径过滤对标签推送不生效（GitHub 规则），所以标签总会编译
     paths:
       - 'app/**'
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradle.properties'
       - 'gradle/**'
+      - '*.gradle*'
+      # '*.gradle*' 匹配不到 gradle.properties（版本号 appVersionName 在这里）和 gradlew，单独列出
+      - 'gradle.properties'
       - 'gradlew'
-      - '.github/workflows/build.yml'
+      - 'branding/**'
+      - 'scripts/branding.py'
   workflow_dispatch:
     inputs:
       release:
@@ -37,9 +44,10 @@ on:
 permissions:
   contents: write
 
+# 同一分支 / 标签只保留最新的一次：连续推送（分几次上传补丁）时取消旧的运行，只发布最后一次
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -75,8 +83,9 @@ jobs:
             exit 1
           fi
           VERSION_NAME="${BASE}.${RUN}"
-          # 只有两种情况发布 Release + 更新 update.json：推送 v* 标签；手动 / 后台触发且 release=true。
-          # 普通推送（改了 App 代码）只编译检查，不发布 —— 配置改动不再自动发布（v1.2）。
+          BRANCH="${{ github.event.repository.default_branch }}"
+          # v1.5.1：推送 App 代码到默认分支也发布（paths 过滤已保证只有 App 代码改动才会走到这里）；
+          # 推送 v* 标签发布；手动 / 后台触发看 release 勾选。其它（别的分支）只编译。
           RELEASE=false
           TAG="v${VERSION_NAME}"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
@@ -84,8 +93,17 @@ jobs:
             TAG="$GITHUB_REF_NAME"
           elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
             RELEASE="${{ inputs.release }}"
+          elif [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/${BRANCH}" ]]; then
+            RELEASE=true
           fi
-          BRANCH="${{ github.event.repository.default_branch }}"
+          # 防循环兜底：bot 自己的推送或带 [skip ci] 的提交永远不发布（正常情况下根本不会触发）
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            HEAD_MSG=$(git log -1 --pretty=%B "$GITHUB_SHA" 2>/dev/null || true)
+            if [[ "${GITHUB_ACTOR:-}" == "github-actions[bot]" || "$HEAD_MSG" == *"[skip ci]"* ]]; then
+              RELEASE=false
+              echo "::notice::bot 推送或 [skip ci] 提交，不发布"
+            fi
+          fi
           REPO="${{ github.repository }}"
           OWNER_LC=$(printf '%s' "${REPO%%/*}" | tr '[:upper:]' '[:lower:]')
           # v1.3：自有加速域名（config.json 的 mirror，后台「网络加速」里填），只接受 https://域名[:端口]，其它忽略
@@ -262,6 +280,7 @@ jobs:
         env:
           INPUT_CHANGELOG: ${{ inputs.changelog }}
           INPUT_FORCE: ${{ inputs.force }}
+          BEFORE: ${{ github.event.before }}
           VNAME: ${{ steps.meta.outputs.name }}
           VCODE: ${{ steps.meta.outputs.code }}
           TAG: ${{ steps.meta.outputs.tag }}
@@ -272,6 +291,9 @@ jobs:
           if [ -z "$INPUT_CHANGELOG" ]; then
             if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
               INPUT_CHANGELOG=$(git tag -l --format='%(contents:subject)' "$GITHUB_REF_NAME" || true)
+            elif [[ "$GITHUB_EVENT_NAME" == "push" ]] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+              # 推送代码自动发布：用这次推送里的提交标题（去掉 [skip ci] 的，最多 5 条）
+              INPUT_CHANGELOG=$(git log --no-merges --format=%s "${BEFORE}..${GITHUB_SHA}" 2>/dev/null | grep -vF '[skip ci]' | head -5 | paste -sd '|' - || true)
             fi
             [ -z "$INPUT_CHANGELOG" ] && INPUT_CHANGELOG=$(git log -1 --pretty=%s)
           fi

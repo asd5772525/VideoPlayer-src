@@ -255,7 +255,7 @@ class V13Test {
         val r = FallbackDns(sysBad, { mode }, { m -> usedMode = m; doh }).lookup("your-api.example")
         assertEquals(1, r.size); assertEquals(DohMode.ALI, usedMode)
 
-        mode = DohMode.OFF                                          // 默认关闭：直接抛出原错误
+        mode = DohMode.OFF                                          // 关闭：直接抛出原错误
         val off = FakeDns(true)
         try { FallbackDns(FakeDns(false), { mode }, { off }).lookup("your-api.example"); throw AssertionError("应该失败") } catch (e: UnknownHostException) {}
         assertEquals(0, off.calls)
@@ -264,10 +264,11 @@ class V13Test {
         try { FallbackDns(FakeDns(false), { mode }, { FakeDns(false) }).lookup("your-api.example"); throw AssertionError("应该失败") } catch (e: UnknownHostException) {
             assertTrue(e.message!!.contains("腾讯"))
         }
-        assertEquals(DohMode.OFF, DohMode.of(null)); assertEquals(DohMode.OFF, DohMode.of("bogus"))
+        // v1.5.1：没设置过 / 不认识的值 = 自动（系统 DNS 优先，失败才用 DoH）
+        assertEquals(DohMode.AUTO, DohMode.of(null)); assertEquals(DohMode.AUTO, DohMode.of("bogus")); assertEquals(DohMode.OFF, DohMode.of("off"))
         assertEquals("https://dns.alidns.com/dns-query", DohMode.of("ali").url)
         assertEquals("https://doh.pub/dns-query", DohMode.of("TENCENT").url)
-        assertEquals("off", com.vplayer.app.data.prefs.AppSettings().dohMode)
+        assertEquals("auto", com.vplayer.app.data.prefs.AppSettings().dohMode)
     }
 
     // ---------- 5. 界面小逻辑 ----------

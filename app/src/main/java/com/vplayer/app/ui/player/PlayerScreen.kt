@@ -1,5 +1,8 @@
 package com.vplayer.app.ui.player
 
+import com.vplayer.app.data.net.NetFormat
+import com.vplayer.app.util.PlaybackDiag
+
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.DownloadDone
@@ -123,6 +126,15 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import com.vplayer.app.util.SleepTimer
 import kotlin.math.abs
 
+/** v1.5.1 加载中网速标签的文字（纯函数）：拿不到（-1）不显示，0 =「连接中…」 */
+object SpeedBadgeText {
+    fun of(bps: Long): String? = when {
+        bps < 0 -> null
+        bps == 0L -> "连接中…"
+        else -> NetFormat.speed(bps)
+    }
+}
+
 private val SPEEDS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f)
 private val RATIOS = listOf("适应", "填充", "拉伸", "16:9", "4:3")
 
@@ -191,7 +203,7 @@ private fun SideDrawer(vm: PlayerViewModel, st: PlayerUiState, onClose: () -> Un
                 .clickable(enabled = false) {}.padding(14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                listOf("选集", "线路").forEachIndexed { i, t ->
+                listOf("选集", "线路", "诊断").forEachIndexed { i, t ->
                     Text(t, color = if (tab == i) Accent else Color.White, fontSize = 15.sp, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal,
                         modifier = Modifier.clickable { tab = i }.padding(end = 18.dp, top = 4.dp, bottom = 4.dp))
                 }
@@ -206,6 +218,17 @@ private fun SideDrawer(vm: PlayerViewModel, st: PlayerUiState, onClose: () -> Un
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         eps.forEachIndexed { i, e -> Chip(e.name, i == st.ep) { vm.playEpisode(st.line, i); onClose() } }
                     }
+                } else if (tab == 2) {
+                    // v1.5.1 横屏侧栏里的播放诊断
+                    var rows by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    LaunchedEffect(Unit) { while (true) { rows = runCatching { PlaybackDiag.rows(vm.diagInput()) }.getOrDefault(emptyList()); delay(1000) } }
+                    DiagRows(rows, Color(0xFFAAAAAA), Color.White)
+                    Text("复制诊断", color = Accent, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp).clickable {
+                        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("播放诊断", vm.diagText()))
+                        android.widget.Toast.makeText(ctx, "已复制诊断（网址已打码）", android.widget.Toast.LENGTH_SHORT).show()
+                    }.padding(vertical = 6.dp))
                 } else {
                     lines.forEachIndexed { i, l ->
                         Text("${l.name} · ${l.episodes.size} 集", color = if (i == st.line) Accent else Color.White, fontSize = 14.sp,
@@ -365,6 +388,8 @@ private fun PlayerOverlay(vm: PlayerViewModel, st: PlayerUiState, activity: Play
             }
     ) {
         if (st.loading && st.error == null) CircularProgressIndicator(color = Accent, modifier = Modifier.align(Alignment.Center).size(40.dp), strokeWidth = 3.dp)
+        // v1.5.1 加载 / 缓冲时一直显示实时网速（不受「显示网速」开关影响）
+        if (st.loading && st.error == null) SpeedBadge(vm, Modifier.align(Alignment.Center).padding(top = 76.dp))
         st.error?.let { err ->
             // v1.3 人话错误 + 重试 / 换个源；彻底播不了时自动推荐其它源里最快的
             val sug = st.suggestion
@@ -503,12 +528,65 @@ private fun NetOverlay(vm: PlayerViewModel, modifier: Modifier) {
         while (true) {
             val bps = vm.downloadSpeedBps()
             val buf = ((vm.player.bufferedPosition - vm.player.currentPosition).coerceAtLeast(0) / 1000)
-            val sp = if (bps < 0) "—" else if (bps > 1024 * 1024) "%.1f MB/s".format(bps / 1048576f) else "${bps / 1024} KB/s"
-            text = "$sp · 缓冲 ${buf}s"
+            text = "${NetFormat.speed(bps)} · 缓冲 ${buf}s"
             delay(1000)
         }
     }
     Text(text, color = Color.White, fontSize = 11.sp, modifier = modifier.background(Color(0x88000000), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
+}
+
+/** v1.5.1 加载 / 缓冲中的网速小标签：「1.2 MB/s」；还没收到数据时「连接中…」；内核拿不到速度时不显示 */
+@Composable
+fun SpeedBadge(vm: PlayerViewModel, modifier: Modifier) {
+    var text by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            text = SpeedBadgeText.of(vm.downloadSpeedBps())
+            delay(500)
+        }
+    }
+    text?.let {
+        Text(it, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            modifier = modifier.background(Color(0x99000000), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
+    }
+}
+
+/** v1.5.1 播放诊断（信息面板 / 横屏侧栏里打开），每秒刷新；「复制诊断」主机名打码 */
+@Composable
+fun PlaybackDiagDialog(vm: PlayerViewModel, onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var rows by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            rows = runCatching { PlaybackDiag.rows(vm.diagInput()) }.getOrDefault(emptyList())
+            delay(1000)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("播放诊断") },
+        text = { DiagRows(rows, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.onSurface) },
+        confirmButton = {
+            TextButton(onClick = {
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("播放诊断", vm.diagText()))
+                android.widget.Toast.makeText(ctx, "已复制诊断（网址已打码）", android.widget.Toast.LENGTH_SHORT).show()
+            }) { Text("复制诊断") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
+    )
+}
+
+@Composable
+private fun DiagRows(rows: List<Pair<String, String>>, keyColor: Color, valueColor: Color) {
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        rows.forEach { (k, v) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                Text(k, style = MaterialTheme.typography.bodySmall, color = keyColor, modifier = Modifier.width(76.dp))
+                Text(v, style = MaterialTheme.typography.bodySmall, color = valueColor, modifier = Modifier.weight(1f))
+            }
+        }
+    }
 }
 
 @Composable
@@ -540,6 +618,7 @@ private fun InfoPanel(vm: PlayerViewModel, st: PlayerUiState, onSwitch: () -> Un
     var playing by remember { mutableStateOf(false) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var showSkip by remember { mutableStateOf(false) }
+    var showDiag by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         var n = 0
         while (true) {
@@ -548,7 +627,8 @@ private fun InfoPanel(vm: PlayerViewModel, st: PlayerUiState, onSwitch: () -> Un
             if (n++ % 2 == 0) {
                 bufferPct = vm.player.bufferedPercentage.toFloat()
                 val bps = vm.downloadSpeedBps()
-                speedText = if (bps < 0) "" else if (bps > 1024 * 1024) "%.1f MB/s".format(bps / 1048576f) else "${bps / 1024} KB/s"
+                // v1.5.1：实时速度；空闲（缓冲已满、没在下载）时不显示 0
+                speedText = if (bps > 0) NetFormat.speed(bps) else ""
             }
             delay(500)
         }
@@ -665,6 +745,7 @@ private fun InfoPanel(vm: PlayerViewModel, st: PlayerUiState, onSwitch: () -> Un
                 SwitchRow("自动下一集", st.autoNext) { vm.setAutoNext(it) }
                 SwitchRow("片尾倒计时", settings.nextCountdown) { v -> scope.launch { vm.c.settings.setNextCountdown(v) } }
                 SwitchRow("显示网速", settings.netOverlay) { v -> scope.launch { vm.c.settings.setNetOverlay(v) } }
+                OptionRow("播放诊断", "DNS / 建连 / 首字节 / 速度 / 缓冲，可复制发给维护者", onClick = { showDiag = true })
                 SwitchRow("后台播放", settings.bgAudio, "切到后台只播放声音") { v -> scope.launch { vm.c.settings.setBgAudio(v) } }
             }
             Group("画面与内核", footer = "内核仅对本片生效") {
@@ -692,6 +773,7 @@ private fun InfoPanel(vm: PlayerViewModel, st: PlayerUiState, onSwitch: () -> Un
             android.widget.Toast.makeText(ctx, "已加入下载 · ${list.size} 集", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
+    if (showDiag) PlaybackDiagDialog(vm) { showDiag = false }
     if (showSkip) SkipDialog(st.introSec, st.outroSec, st.skipIsCustom, onDismiss = { showSkip = false },
         onReset = { vm.resetSkipToDefault(); showSkip = false }) { a, b, def -> vm.setSkip(a, b, def); showSkip = false }
     if (showSleep) AlertDialog(

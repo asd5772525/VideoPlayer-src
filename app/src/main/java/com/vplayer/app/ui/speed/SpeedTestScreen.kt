@@ -107,6 +107,7 @@ fun SpeedTestScreen(onBack: () -> Unit) {
             ) {
                 scope.launch {
                     val r = c.speedTest.runAll()
+                    c.sources.repickAuto() // v1.5.1 自动源按这次的结果重新选最快的
                     Toast.makeText(ctx, "${r.count { it.ok }} / ${r.size} 个源可用", Toast.LENGTH_SHORT).show()
                 }
             }

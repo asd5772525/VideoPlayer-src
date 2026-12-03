@@ -87,6 +87,7 @@ class NativeEngine(
     }
 
     override suspend fun load(req: MediaRequest, startMs: Long) {
+        com.vplayer.app.data.net.Http.playerStats.reset() // v1.5.1 播放诊断：新会话
         var playUrl = req.url
         var local = false
         val rule = req.adRule

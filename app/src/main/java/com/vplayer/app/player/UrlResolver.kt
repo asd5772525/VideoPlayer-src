@@ -110,9 +110,10 @@ class UrlResolver(
 
     private suspend fun tryJson(p: ParseApi, target: String): String? {
         val timeout = (if (p.timeoutSec > 0) p.timeoutSec else 10).toLong()
-        val client = Http.client.newBuilder().callTimeout(timeout, TimeUnit.SECONDS).build()
         val req = Request.Builder().url(target).apply { p.headers.forEach { (k, v) -> if (k.isNotBlank()) header(k, v) } }.build()
-        val body = client.newCall(req).await().use { r ->
+        // v1.5.1：单次请求的超时用 Call.timeout()，不再为每个请求新建一个 OkHttpClient
+        val call = Http.client.newCall(req).apply { timeout().timeout(timeout, TimeUnit.SECONDS) }
+        val body = call.await().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             r.body?.string().orEmpty()
         }

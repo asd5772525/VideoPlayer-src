@@ -15,6 +15,7 @@ import androidx.work.WorkerParameters
 import com.vplayer.app.App
 import com.vplayer.app.R
 import com.vplayer.app.data.db.DownloadEntity
+import com.vplayer.app.data.net.DownloadMeters
 import com.vplayer.app.data.net.Http
 import com.vplayer.app.data.net.await
 import com.vplayer.app.player.AdRules
@@ -57,7 +58,6 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         runCatching { setForeground(foregroundInfo("准备下载…", 0)) }
         coroutineScope {
             val running = mutableMapOf<String, Job>()
-            val lastBytes = mutableMapOf<String, Long>()
             var idleRounds = 0
             while (isActive) {
                 val active = dao.byStatus(listOf(DownloadEntity.STATUS_QUEUED, DownloadEntity.STATUS_RUNNING))
@@ -66,8 +66,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 val it = running.entries.iterator()
                 while (it.hasNext()) {
                     val (id, job) = it.next()
-                    if (id !in activeIds) { job.cancel(); it.remove(); live.remove(id) }
-                    else if (!job.isActive) { it.remove(); live.remove(id) }
+                    if (id !in activeIds) { job.cancel(); it.remove(); live.remove(id); DownloadMeters.remove(id) }
+                    else if (!job.isActive) { it.remove(); live.remove(id); DownloadMeters.remove(id) }
                 }
                 val max = container.settings.current().maxDownloadTasks
                 for (t in active) {
@@ -75,12 +75,11 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     if (t.id in running) continue
                     running[t.id] = launch { runTask(t) }
                 }
-                // 每秒把进度与速度写入数据库
+                // 每秒把进度与速度写入数据库。v1.5.1：速度来自边下边记的网速表（最近 3 秒），
+                // 以前用「已完成分片的字节数」每秒的差值——分片没下完的那几秒速度都是 0，看起来「没有速度」
                 var totalSpeed = 0L
                 for ((id, l) in live) {
-                    val prev = lastBytes[id] ?: l.bytes
-                    val speed = (l.bytes - prev).coerceAtLeast(0)
-                    lastBytes[id] = l.bytes
+                    val speed = DownloadMeters.of(id).bps()
                     totalSpeed += speed
                     dao.setProgress(id, l.bytes, l.total, l.segDone, l.segTotal, speed)
                 }
@@ -107,21 +106,22 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             else container.resolver.resolveFull(t.originUrl, src, null)
             val url = resolved.url
             val adRule = AdRules.effective(src?.adFilter, container.settings.current().adFilter)
-            val kind = t.kind.ifBlank { detectKind(url) }
+            val kind = t.kind.ifBlank { detectKind(url, resolved.headers) }
             dao.get(t.id)?.let { dao.update(it.copy(resolvedUrl = url, kind = kind, status = DownloadEntity.STATUS_RUNNING)) }
             val dir = container.downloads.dirFor(t.id)
             val st = container.settings.current()
             val threads = st.downloadThreads
             var file = if (kind == "m3u8") {
                 val ctl = AdaptiveThreads.fromSetting(threads, st.downloadAuto)
-                val dl = M3u8Downloader(dir, threads, resolved.headers, adRule, ctl, mirrors = { mirrorUrls(t, src) }) { d, total, b ->
+                val dl = M3u8Downloader(dir, threads, resolved.headers, adRule, ctl, mirrors = { mirrorUrls(t, src) }, meter = DownloadMeters.of(t.id)) { d, total, b ->
                     l.segDone = d; l.segTotal = total; l.bytes = b
                 }
                 dl.download(url).also {
                     if (dl.mirroredSegments > 0) AppLog.i("download", "${t.name} ${t.epName}：${dl.mirroredSegments} 个分片从其它线路补下")
                 }
             } else {
-                Mp4Downloader(dir, if (st.downloadAuto) 8 else threads) { b, total -> l.bytes = b; l.total = total }.download(url)
+                // v1.5.1：MP4 也带上解析接口的请求头（以前没带，要 Referer 的源 MP4 下载会 403）
+                Mp4Downloader(dir, if (st.downloadAuto) 8 else threads, meter = DownloadMeters.of(t.id), headers = resolved.headers) { b, total -> l.bytes = b; l.total = total }.download(url)
             }
             // v1.4（实验）合并成一个 MP4，失败保留分片
             if (kind == "m3u8" && st.mergeMp4) {
@@ -146,6 +146,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             dao.setStatus(t.id, DownloadEntity.STATUS_FAILED, e.message ?: "下载失败")
         } finally {
             live.remove(t.id)
+            DownloadMeters.remove(t.id)
         }
     }
 
@@ -185,11 +186,12 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         nm.notify(DONE_BASE + (t.id.hashCode() and 0xFFFF), n)
     }
 
-    private suspend fun detectKind(url: String): String {
+    private suspend fun detectKind(url: String, headers: Map<String, String>): String {
         if (PlayerManager.isHlsUrl(url)) return "m3u8"
         if (url.lowercase().contains(".mp4")) return "mp4"
         return try {
-            Http.client.newCall(Request.Builder().url(url).header("Range", "bytes=0-511").build()).await().use { r ->
+            Http.download.newCall(Request.Builder().url(url).apply { headers.forEach { (k, v) -> if (k.isNotBlank()) header(k, v) } }
+                .header("Range", "bytes=0-511").build()).await().use { r ->
                 val ct = r.header("Content-Type").orEmpty().lowercase()
                 val head = r.body?.source()?.let { s -> s.request(7); s.buffer.snapshot(minOf(7L, s.buffer.size).toInt()).utf8() } ?: ""
                 if (ct.contains("mpegurl") || head.startsWith("#EXTM3U")) "m3u8" else "mp4"
@@ -199,10 +201,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
     }
 
-    private fun formatSpeed(bps: Long): String = when {
-        bps > 1024 * 1024 -> "%.1f MB/s".format(bps / 1024f / 1024f)
-        else -> "${bps / 1024} KB/s"
-    }
+    private fun formatSpeed(bps: Long): String = com.vplayer.app.data.net.NetFormat.speed(bps)
 
     private fun foregroundInfo(text: String, count: Int): ForegroundInfo {
         val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

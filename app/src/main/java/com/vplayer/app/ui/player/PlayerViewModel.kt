@@ -22,6 +22,8 @@ import com.vplayer.app.player.NextPreload
 import com.vplayer.app.player.Resolved
 import com.vplayer.app.player.ad.AdRule
 import com.vplayer.app.util.AppLog
+import com.vplayer.app.util.DiagInput
+import com.vplayer.app.util.PlaybackDiag
 import com.vplayer.app.player.engine.Kernel
 import com.vplayer.app.player.engine.KernelPolicy
 import com.vplayer.app.player.engine.MediaRequest
@@ -281,7 +283,36 @@ class PlayerViewModel(
         val k = engine.kind
         AppLog.i("ttff", "${k.label} 首帧 ${ms}ms（解析 ${ttffResolveMs}ms）$ttffNote · ${c.player.profile().id}")
         if (!ttffNote.contains("预热")) c.kernelStats.record(k, ms)
+        lastTtffMs = ms
+        lastResolveMs = ttffResolveMs
+        // v1.5.1 播放诊断同时写进日志（导出日志里能看到每次起播的 DNS / 建连 / 首字节 / 速度）
+        runCatching { AppLog.i("diag", "首帧 " + PlaybackDiag.logLine(diagInput())) }
     }
+
+    private var lastTtffMs = 0L
+    private var lastResolveMs = 0L
+
+    /** v1.5.1 播放诊断的数据（界面每秒取一次） */
+    fun diagInput(): DiagInput {
+        val e = engine
+        val p = player
+        val st = _state.value
+        return DiagInput(
+            kernel = e.kind.label,
+            appNetwork = e.kind == Kernel.EXO,
+            snap = c.player.netStats.snapshot(),
+            speedBps = e.downloadSpeedBps(),
+            bufferMs = (p.bufferedPosition - p.currentPosition).coerceAtLeast(0),
+            bufferPct = p.bufferedPercentage,
+            url = currentUrl.orEmpty(),
+            isLocal = st.isLocal,
+            preset = com.vplayer.app.player.engine.PlaybackProfiles.label(c.player.profile().id),
+            ttffMs = lastTtffMs,
+            resolveMs = lastResolveMs,
+        )
+    }
+
+    fun diagText(): String = PlaybackDiag.text(diagInput(), "App ${com.vplayer.app.BuildConfig.VERSION_NAME}")
 
     private fun startTtff(note: String) {
         ttffStart = System.currentTimeMillis()
@@ -919,6 +950,7 @@ class PlayerViewModel(
     }
 
     override fun onCleared() {
+        if (currentUrl != null) runCatching { AppLog.i("diag", "退出 " + PlaybackDiag.logLine(diagInput())) }
         c.launcher.forget(key)
         holdJob?.cancel()
         c.player.adListener = null
