@@ -1,84 +1,84 @@
 {
   "sources": {
     "https://hsckzy888.com/api.php/provide/vod/at/xml/": {
-      "latency": -1,
-      "ok": false,
-      "lastCheck": 1796542081,
-      "failCount": 1,
-      "error": "HTTP Error 523: <none>"
+      "latency": 768,
+      "ok": true,
+      "lastCheck": 1796588904,
+      "failCount": 0,
+      "error": ""
     },
     "https://xyezy.com/api.php/provide/vod/at/xml/": {
-      "latency": 632,
+      "latency": 1032,
       "ok": true,
-      "lastCheck": 1796542081,
+      "lastCheck": 1796588904,
       "failCount": 0,
       "error": ""
     },
     "https://dadiapi.com/api.php/provide/vod/": {
-      "latency": 1032,
+      "latency": 1029,
       "ok": true,
-      "lastCheck": 1796542081,
+      "lastCheck": 1796588904,
       "failCount": 0,
       "error": ""
     },
     "https://naixxzy.com/api.php/provide/vod/at/xml/": {
-      "latency": 482,
+      "latency": 734,
       "ok": true,
-      "lastCheck": 1796542081,
+      "lastCheck": 1796588904,
       "failCount": 0,
       "error": ""
     },
     "https://api.ddapi.cc/api.php/provide/vod": {
-      "latency": -1,
-      "ok": false,
-      "lastCheck": 1796542081,
-      "failCount": 2,
-      "error": "<urlopen error [SSL: TLSV1_ALERT_INTERNAL_ERROR] tlsv1 alert internal error (_ssl.c:1011)>"
+      "latency": 278,
+      "ok": true,
+      "lastCheck": 1796588904,
+      "failCount": 0,
+      "error": ""
     },
     "https://155api.com/api.php/provide/vod": {
-      "latency": 102,
+      "latency": 152,
       "ok": true,
-      "lastCheck": 1796542081,
+      "lastCheck": 1796588904,
       "failCount": 0,
       "error": ""
     },
     "https://apilsbzy1.com/api.php/provide/vod": {
-      "latency": 238,
+      "latency": 285,
       "ok": true,
-      "lastCheck": 1796542081,
+      "lastCheck": 1796588904,
       "failCount": 0,
       "error": ""
     },
     "https://www.heiliaozyapi.com/api.php/provide/vod": {
-      "latency": 991,
+      "latency": 883,
       "ok": true,
-      "lastCheck": 1796542081,
+      "lastCheck": 1796588904,
       "failCount": 0,
       "error": ""
     }
   },
   "parses": {
     "https://www.155jx.com/?url=": {
-      "latency": 252,
+      "latency": 194,
       "ok": true,
-      "lastCheck": 1796542081,
+      "lastCheck": 1796588904,
       "failCount": 0,
       "error": ""
     },
     "https://playlaosebi.com/?url=": {
-      "latency": 717,
+      "latency": 647,
       "ok": true,
-      "lastCheck": 1796542081,
+      "lastCheck": 1796588904,
       "failCount": 0,
       "error": ""
     },
     "https://www.heiliaozyjx.com/?url=": {
-      "latency": 1181,
+      "latency": 1115,
       "ok": true,
-      "lastCheck": 1796542081,
+      "lastCheck": 1796588904,
       "failCount": 0,
       "error": ""
     }
   },
-  "updatedAt": 1796542081
+  "updatedAt": 1796588904
 }
