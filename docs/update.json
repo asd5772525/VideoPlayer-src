@@ -1,67 +1,67 @@
 {
-  "versionCode": 10020,
-  "versionName": "1.5.1.20",
-  "apkUrl": "https://prot.qzz.io/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-universal.apk",
-  "size": "20.1 MB",
+  "versionCode": 10021,
+  "versionName": "1.5.2.21",
+  "apkUrl": "https://prot.qzz.io/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-universal.apk",
+  "size": "22.9 MB",
   "changelog": [
     "1"
   ],
   "force": false,
-  "md5": "f0542e1cea98089696d072ecc4cb2140",
+  "md5": "a989f772b7b6df9bb8f8789ea760b99d",
   "apks": {
     "arm64-v8a": {
-      "url": "https://prot.qzz.io/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-arm64-v8a.apk",
-      "md5": "6aca3abf5418d78f7e0afd2bfaa8b02f",
-      "size": "9.1 MB",
+      "url": "https://prot.qzz.io/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-arm64-v8a.apk",
+      "md5": "94e75857f80123bded64796ae32cec39",
+      "size": "9.8 MB",
       "mirrors": [
-        "https://prot.qzz.io/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-arm64-v8a.apk",
-        "https://fastly.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.1.20-arm64-v8a.apk",
-        "https://cdn.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.1.20-arm64-v8a.apk",
-        "https://gcore.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.1.20-arm64-v8a.apk",
-        "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-arm64-v8a.apk"
+        "https://prot.qzz.io/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-arm64-v8a.apk",
+        "https://fastly.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.2.21-arm64-v8a.apk",
+        "https://cdn.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.2.21-arm64-v8a.apk",
+        "https://gcore.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.2.21-arm64-v8a.apk",
+        "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-arm64-v8a.apk"
       ],
       "route": "domain"
     },
     "armeabi-v7a": {
-      "url": "https://prot.qzz.io/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-armeabi-v7a.apk",
-      "md5": "ae7194955aceb2fa0bbe59be9bf8d99c",
-      "size": "8.8 MB",
+      "url": "https://prot.qzz.io/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-armeabi-v7a.apk",
+      "md5": "c5d1d08dab44e9d4fe5fdd2f441971d2",
+      "size": "9.5 MB",
       "mirrors": [
-        "https://prot.qzz.io/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-armeabi-v7a.apk",
-        "https://fastly.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.1.20-armeabi-v7a.apk",
-        "https://cdn.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.1.20-armeabi-v7a.apk",
-        "https://gcore.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.1.20-armeabi-v7a.apk",
-        "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-armeabi-v7a.apk"
+        "https://prot.qzz.io/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-armeabi-v7a.apk",
+        "https://fastly.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.2.21-armeabi-v7a.apk",
+        "https://cdn.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.2.21-armeabi-v7a.apk",
+        "https://gcore.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.2.21-armeabi-v7a.apk",
+        "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-armeabi-v7a.apk"
       ],
       "route": "domain"
     },
     "universal": {
-      "url": "https://prot.qzz.io/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-universal.apk",
-      "md5": "f0542e1cea98089696d072ecc4cb2140",
-      "size": "20.1 MB",
+      "url": "https://prot.qzz.io/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-universal.apk",
+      "md5": "a989f772b7b6df9bb8f8789ea760b99d",
+      "size": "22.9 MB",
       "mirrors": [
-        "https://prot.qzz.io/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-universal.apk",
-        "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-universal.apk"
+        "https://prot.qzz.io/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-universal.apk",
+        "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-universal.apk"
       ],
       "route": "domain"
     },
     "x86_64": {
-      "url": "https://prot.qzz.io/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-x86_64.apk",
-      "md5": "ba163910f0fbb75998099b31e0206284",
-      "size": "9.7 MB",
+      "url": "https://prot.qzz.io/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-x86_64.apk",
+      "md5": "ff772845ce6be59e06bbe8a6a6d0a0f9",
+      "size": "10.4 MB",
       "mirrors": [
-        "https://prot.qzz.io/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-x86_64.apk",
-        "https://fastly.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.1.20-x86_64.apk",
-        "https://cdn.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.1.20-x86_64.apk",
-        "https://gcore.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.1.20-x86_64.apk",
-        "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-x86_64.apk"
+        "https://prot.qzz.io/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-x86_64.apk",
+        "https://fastly.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.2.21-x86_64.apk",
+        "https://cdn.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.2.21-x86_64.apk",
+        "https://gcore.jsdelivr.net/gh/asd5772525/VideoPlayer-src@dist/VideoPlayer-v1.5.2.21-x86_64.apk",
+        "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-x86_64.apk"
       ],
       "route": "domain"
     }
   },
   "mirrors": [
-    "https://prot.qzz.io/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-universal.apk",
-    "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.5.1.20/VideoPlayer-v1.5.1.20-universal.apk"
+    "https://prot.qzz.io/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-universal.apk",
+    "https://github.com/asd5772525/VideoPlayer-src/releases/download/v1.5.2.21/VideoPlayer-v1.5.2.21-universal.apk"
   ],
-  "releaseUrl": "https://github.com/asd5772525/VideoPlayer-src/releases/tag/v1.5.1.20"
+  "releaseUrl": "https://github.com/asd5772525/VideoPlayer-src/releases/tag/v1.5.2.21"
 }
