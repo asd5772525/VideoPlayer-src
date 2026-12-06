@@ -11,8 +11,8 @@ fun prop(name: String): String? = (project.findProperty(name) as String?)?.takeI
 
 // v1.3.1：基础版本号只写在 gradle.properties 的 appVersionName（CI 也读它）。
 // CI：versionCode = 10000 + 运行编号，versionName = appVersionName + "." + 运行编号（例如 1.4.0.57）。
-// 本地默认 versionCode 191（v1.5.1），永远小于 CI 的 10000+N，所以本地包能被正式版在线更新覆盖（签名相同时）。
-val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 191
+// 本地默认 versionCode 192（v1.5.2），永远小于 CI 的 10000+N，所以本地包能被正式版在线更新覆盖（签名相同时）。
+val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 192
 val appVersionName = prop("versionName") ?: prop("appVersionName") ?: error("gradle.properties 缺少 appVersionName")
 // update.json 地址，多个用英文逗号分隔，按顺序作为镜像兜底（CI 自动注入 raw.githubusercontent + jsDelivr）
 val updateUrls = prop("updateUrls") ?: ""
@@ -186,6 +186,10 @@ dependencies {
     implementation("androidx.media3:media3-session:$media3")
     // v1.4：下载完成后合并 MP4（实验，默认关）
     implementation("androidx.media3:media3-transformer:$media3")
+    // v1.5.2 软解兜底：Jellyfin 发布在 Maven Central 的 Media3 FFmpeg 解码扩展（预编译 .so，GPL-3.0，见 README「开源许可」）。
+    // 1.5.0+1 对应 Media3 1.5.0（和本项目 1.5.1 同一小版本）。这个版本里 FFmpeg 只做音频（AC3 / E-AC3 / DTS / TrueHD / MP3 / FLAC…），
+    // 视频软解走系统软件解码器（c2.android.* / OMX.google.*），再不行「自动」内核换 IJK（也是 FFmpeg 软解）。
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
 
     // v1.2 备选内核 IJK（ijkplayer + FFmpeg）：GSYVideoPlayer 发布在 Maven Central 的构建，只取 Java 接口 + 3 个 ABI 的 .so
     // （每个 ABI 压缩后约 5.3~6.2MB；x86 32 位 / armv5 不带，这些设备会自动退回系统播放器内核）
@@ -219,4 +223,8 @@ dependencies {
     testImplementation("net.sf.kxml:kxml2:2.3.0")
     // v1.5 JVM 界面截图（Robolectric 原生图形，支持 linux-arm64）；只在 -Pvp.shots=true 时运行
     testImplementation("org.robolectric:robolectric:4.18.1")
+    // v1.5.2 换线计时测试（虚拟时钟）
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    // v1.5.2 截图：Robolectric 里的假解码器（让 ExoPlayer 真的起播，播放诊断里有「起播」和解码器）
+    testImplementation("androidx.media3:media3-test-utils-robolectric:$media3")
 }

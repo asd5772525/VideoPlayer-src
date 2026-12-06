@@ -43,6 +43,9 @@ interface PlayerEngine {
     /** 当前下载速度（字节 / 秒），拿不到返回 -1 */
     fun downloadSpeedBps(): Long = -1
 
+    /** v1.5.2 播放诊断：正在用的视频 / 音频解码器（「名字 · 硬解 / 软解」，不知道 = 「—」） */
+    fun decoders(): Pair<String, String> = "—" to "—"
+
     /** 是否支持 M3U8 去插播广告 */
     val adFilterSupported: Boolean
 
@@ -87,6 +90,8 @@ class ExoEngine(private val pm: PlayerManager) : PlayerEngine {
      * bitrateEstimate —— 攒够 2 秒 / 512KB 才更新、缓冲满了就不动、开播前是按网络类型猜的值，所以看起来没有速度。
      */
     override fun downloadSpeedBps(): Long = pm.netStats.meter.bps()
+
+    override fun decoders(): Pair<String, String> = pm.videoDecoderLabel() to pm.audioDecoderLabel()
 
     /** 全局共享，不在这里释放（播放页退出时 PlayerManager.stop()） */
     override fun release() {}

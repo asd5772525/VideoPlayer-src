@@ -107,6 +107,13 @@ class NativeEngine(
 
     override fun downloadSpeedBps(): Long = (facade.mp as? IjkMediaPlayer)?.tcpSpeed ?: -1
 
+    /** v1.5.2：IJK 按设置用 MediaCodec 硬解或 FFmpeg 软解；系统播放器自己选解码器 */
+    override fun decoders(): Pair<String, String> = when {
+        kind == Kernel.SYSTEM -> "系统选择" to "系统选择"
+        hwDecode() -> "IJK MediaCodec · 硬解" to "IJK FFmpeg · 软解"
+        else -> "IJK FFmpeg · 软解" to "IJK FFmpeg · 软解"
+    }
+
     override fun release() = facade.release()
 
     private inner class Facade : SimpleBasePlayer(Looper.getMainLooper()) {

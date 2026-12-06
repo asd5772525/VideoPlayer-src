@@ -101,7 +101,7 @@ class V15ShotTest {
         assumeTrue("只在 -Pvp.shots=true 时运行", System.getProperty("vp.shots") == "true")
         out = File(System.getProperty("vp.shotsDir").orEmpty().ifBlank { "build/shots" }).apply { mkdirs() }
         guardNetwork()
-        runCatching { java.net.URL("$base/__ctl?slow=0").readText() } // v1.5.1：慢速模式只给 playerSpeed / playerDiag 用
+        runCatching { java.net.URL("$base/__ctl?slow=0&real=0").readText() } // v1.5.1 慢速 / v1.5.2 真实画面模式只给对应用例用
     }
 
     private fun seed(theme: Int = 1) = runBlocking {
@@ -349,4 +349,81 @@ class V15ShotTest {
 
     /** 设置 → 网络：DNS 加速一行（五个选项，默认「自动」） */
     @Test fun settingsNetwork() = shoot("settings-network", prefix = "v151") { SettingsScreen(onBack = {}, initialSection = 3) }
+
+    // ---------- v1.5.2 ----------
+
+    /** 设置 → 播放：「解码方式」一行（自动 / 硬解优先 / 软解优先） */
+    @Test fun settingsDecode() = shoot("settings-decode", prefix = "v152") { SettingsScreen(onBack = {}, initialSection = 0) }
+
+    /** 设置 → 下载：「下载并发数」一行（2 / 3 / 4） */
+    @Test fun settingsDownload() = shoot("settings-download", prefix = "v152") { SettingsScreen(onBack = {}, initialSection = 2) }
+
+    /** 电影只有 1 集却选第 3 集：「该集不存在」（v1.5.1 是「解析失败」） */
+    @Test fun noEpisode() {
+        seed(1)
+        warmUp()
+        val src = c.sources.sources.value.first { it.source.api.contains("/a/") }.source
+        val intent = PlayerActivity.intent(app, src.id, "4", 0, 2, title = "北方以北", pic = "$base/poster/4.png")
+        val ctl = Robolectric.buildActivity(PlayerActivity::class.java, intent).setup()
+        pump(420)
+        settleImages()
+        println("v152 noEpisode error=${ctl.get().vm.state.value.error}")
+        capture(ctl.get().window.decorView, "no-episode", "v152")
+        ctl.pause().stop().destroy()
+    }
+
+    /**
+     * 播放诊断（真的起播）：shots_mock 的 real=1 给 ffmpeg 生成的 6 秒测试画面（H.264 / AAC），
+     * Robolectric 里用 media3 测试库的假解码器（ShadowMediaCodecConfig），ExoPlayer 能走到播放 → 「起播」有数值、解码器有名字。
+     */
+    @Test fun playerDiagStarted() {
+        val rule = androidx.media3.test.utils.robolectric.ShadowMediaCodecConfig.forAllSupportedMimeTypes()
+        rule.apply(object : org.junit.runners.model.Statement() {
+            override fun evaluate() {
+                seed(1)
+                warmUp()
+                java.net.URL("$base/__ctl?real=1").readText()
+                val src = c.sources.sources.value.first { it.source.api.contains("/a/") }.source
+                val intent = PlayerActivity.intent(app, src.id, "3", 0, 2, title = "北方以北", pic = "$base/poster/3.png")
+                val ctl = Robolectric.buildActivity(PlayerActivity::class.java, intent).setup()
+                val act = ctl.get()
+                pump(200)
+                waitUntil(40_000) { act.vm.diagInput().ttffMs > 0 }
+                val d = act.vm.diagInput()
+                println("v152 diag ttff=${d.ttffMs} video=${d.videoDecoder} audio=${d.audioDecoder} mode=${d.decodeMode} prewarm=${d.prewarm}")
+                println(com.vplayer.app.util.AppLog.recent().takeLast(25).joinToString("\n"))
+                act.setContent {
+                    AppTheme(1) {
+                        Surface(color = MaterialTheme.colorScheme.background) { com.vplayer.app.ui.player.PlayerScreen(act.vm, act, false) }
+                        com.vplayer.app.ui.player.PlaybackDiagDialog(act.vm) {}
+                    }
+                }
+                pump(160)
+                val v = act.window.decorView
+                val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+                val cv = Canvas(bmp)
+                v.draw(cv)
+                cv.drawColor(0x99000000.toInt())
+                val dv = org.robolectric.shadows.ShadowDialog.getLatestDialog()?.window?.decorView
+                if (dv != null && dv.width > 0 && dv.height > 0) {
+                    cv.save(); cv.translate((v.width - dv.width) / 2f, (v.height - dv.height) / 2f); dv.draw(cv); cv.restore()
+                }
+                FileOutputStream(File(out, "v152-player-diag.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                java.net.URL("$base/__ctl?real=0").readText()
+                ctl.pause().stop().destroy()
+            }
+        }, org.junit.runner.Description.EMPTY).evaluate()
+    }
+
+    /** v1.5.1 观察到「3 条线路不到 1 秒试完」：重跑慢速场景，打印换线原因（卡顿 / 播放失败）看是不是计时问题 */
+    @Test fun lineSwitchObserve() {
+        val t0 = System.currentTimeMillis()
+        val f0 = android.os.SystemClock.elapsedRealtime()
+        val ctl = openSlowPlayer()
+        waitUntil(60_000) { ctl.get().vm.state.value.error != null }
+        println("v152 observe real=${System.currentTimeMillis() - t0}ms fake=${android.os.SystemClock.elapsedRealtime() - f0}ms error=${ctl.get().vm.state.value.error?.title}")
+        println(com.vplayer.app.util.AppLog.recent().filter { it.contains("failover") || it.contains("卡顿") || it.contains("kernel") || it.contains("播放失败") }.takeLast(20).joinToString("\n"))
+        java.net.URL("$base/__ctl?slow=0").readText()
+        ctl.pause().stop().destroy()
+    }
 }

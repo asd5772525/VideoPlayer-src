@@ -110,9 +110,10 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             dao.get(t.id)?.let { dao.update(it.copy(resolvedUrl = url, kind = kind, status = DownloadEntity.STATUS_RUNNING)) }
             val dir = container.downloads.dirFor(t.id)
             val st = container.settings.current()
-            val threads = st.downloadThreads
+            // v1.5.2 下载并发数（设置 2 / 3 / 4，默认 3）：每个任务最多同时这么多个连接；限流时自动减少，恢复后再加回去
+            val threads = st.downloadConc
             var file = if (kind == "m3u8") {
-                val ctl = AdaptiveThreads.fromSetting(threads, st.downloadAuto)
+                val ctl = DownloadConcurrency.controller(threads)
                 val dl = M3u8Downloader(dir, threads, resolved.headers, adRule, ctl, mirrors = { mirrorUrls(t, src) }, meter = DownloadMeters.of(t.id)) { d, total, b ->
                     l.segDone = d; l.segTotal = total; l.bytes = b
                 }
@@ -121,7 +122,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 }
             } else {
                 // v1.5.1：MP4 也带上解析接口的请求头（以前没带，要 Referer 的源 MP4 下载会 403）
-                Mp4Downloader(dir, if (st.downloadAuto) 8 else threads, meter = DownloadMeters.of(t.id), headers = resolved.headers) { b, total -> l.bytes = b; l.total = total }.download(url)
+                Mp4Downloader(dir, threads, meter = DownloadMeters.of(t.id), headers = resolved.headers) { b, total -> l.bytes = b; l.total = total }.download(url)
             }
             // v1.4（实验）合并成一个 MP4，失败保留分片
             if (kind == "m3u8" && st.mergeMp4) {

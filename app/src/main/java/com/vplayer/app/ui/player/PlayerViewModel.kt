@@ -18,6 +18,11 @@ import com.vplayer.app.data.model.vodKey
 import com.vplayer.app.player.AdRules
 import com.vplayer.app.player.Failover
 import com.vplayer.app.player.HoldSeek
+import com.vplayer.app.player.StallWatchdog
+import com.vplayer.app.player.EpisodeCheck
+import com.vplayer.app.player.DecodeMode
+import com.vplayer.app.player.DecodePolicy
+import com.vplayer.app.data.net.MediaPrewarm
 import com.vplayer.app.player.NextPreload
 import com.vplayer.app.player.Resolved
 import com.vplayer.app.player.ad.AdRule
@@ -175,7 +180,8 @@ class PlayerViewModel(
     private val triedLines = mutableSetOf<Int>()
     private val triedParses = mutableSetOf<String>()
     private var failingOver = false
-    private var stallMs = 0L
+    /** v1.5.2 卡顿换线按真实时间计（SystemClock，测试里可换成虚拟时钟），每次换集 / 换线 / 换解析 / 换内核都重新计时 */
+    private val stall = StallWatchdog(HoldSeek.STALL_FAILOVER_MS) { android.os.SystemClock.elapsedRealtime() }
     private val adNotified = mutableSetOf<String>()
 
     // ---- 长按快进 / 快退 ----
@@ -193,7 +199,7 @@ class PlayerViewModel(
             when (playbackState) {
                 Player.STATE_READY -> {
                     _state.update { it.copy(loading = false, error = null, suggestion = null, suggesting = false) }
-                    stallMs = 0
+                    stall.reset()
                     maybePreloadNext()
                 }
                 Player.STATE_BUFFERING -> _state.update { it.copy(loading = true) }
@@ -253,6 +259,16 @@ class PlayerViewModel(
                 return
             }
             AppLog.e("player", "播放失败[${engine.kind.label}] ${error.errorCodeName} line=${st.line} ep=${st.ep} url=${url?.take(120)}", error)
+            // v1.5.2「自动」解码：硬解失败 → 同一内核、同一进度整体换软解（系统软件解码器 + FFmpeg 音频）重试一次
+            if (engine.kind == Kernel.EXO && url != null &&
+                DecodePolicy.shouldSoftRetry(DecodeMode.of(c.settings.state.value.decodeMode), error.errorCode, c.player.softRetry)) {
+                c.player.softRetry = true
+                val pos = player.currentPosition.takeIf { it > 0 } ?: lastPos
+                AppLog.i("decode", "硬解失败（${error.errorCodeName}）→ 改用软解重试")
+                toasts.tryEmit("硬解失败，已改用软解")
+                viewModelScope.launch { reloadWith(Kernel.EXO, pos, rebuild = true) }
+                return
+            }
             // 「自动」内核：解码 / 格式类错误 → 换下一个内核（Exo → IJK → 系统），同一地址、同一进度
             val userKernel = if (st.kernelPick != Kernel.AUTO) st.kernelPick else Kernel.of(c.settings.state.value.kernel)
             val fb = if (url == null || st.isLocal) null
@@ -307,8 +323,13 @@ class PlayerViewModel(
             url = currentUrl.orEmpty(),
             isLocal = st.isLocal,
             preset = com.vplayer.app.player.engine.PlaybackProfiles.label(c.player.profile().id),
-            ttffMs = lastTtffMs,
-            resolveMs = lastResolveMs,
+            ttffMs = if (ttffPending) 0 else lastTtffMs,
+            resolveMs = if (ttffPending) ttffResolveMs else lastResolveMs,
+            decodeMode = if (e.kind == Kernel.EXO) c.player.decodeMode().label + if (c.player.softRetry) "（硬解失败后）" else "" else "",
+            videoDecoder = e.decoders().first,
+            audioDecoder = e.decoders().second,
+            prewarm = if (e.kind == Kernel.EXO && !st.isLocal) MediaPrewarm.label(currentUrl.orEmpty()) else "",
+            ttffWaitMs = if (ttffPending && st.error == null) System.currentTimeMillis() - ttffStart else -1,
         )
     }
 
@@ -322,9 +343,9 @@ class PlayerViewModel(
     }
 
     /** 换内核：旧内核停掉，新内核接上监听；ExoPlayer 是全局共享的，只 stop 不释放 */
-    private fun useEngine(kind: Kernel) {
+    private fun useEngine(kind: Kernel, rebuild: Boolean = false) {
         val cur = _engine.value
-        if (cur.kind == kind) return
+        if (cur.kind == kind && !rebuild) return
         cur.player.removeListener(listener)
         if (cur.kind == Kernel.EXO) c.player.stop() else cur.release()
         val e = c.player.engine(kind)
@@ -335,13 +356,13 @@ class PlayerViewModel(
         AppLog.i("kernel", "使用 ${kind.label} 内核")
     }
 
-    /** 用指定内核重新加载当前地址（保持进度） */
-    private suspend fun reloadWith(kind: Kernel, pos: Long) {
+    /** 用指定内核重新加载当前地址（保持进度）；[rebuild] = 同一内核也重建（v1.5.2 换软解） */
+    private suspend fun reloadWith(kind: Kernel, pos: Long, rebuild: Boolean = false) {
         val st = _state.value
         val url = currentUrl ?: return
-        useEngine(kind)
+        useEngine(kind, rebuild)
         startTtff("（换内核）")
-        stallMs = 0
+        stall.reset()
         nextPreloaded = false
         _state.update { it.copy(loading = true, error = null) }
         engine.load(MediaRequest(url, "$key|${st.line}|${st.ep}", currentResolved?.headers.orEmpty(), if (st.isLocal) null else adRule()), pos)
@@ -495,10 +516,8 @@ class PlayerViewModel(
             val st0 = _state.value
             val stalled = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady &&
                 holdJob == null && currentUrl != null && !st0.isLocal && st0.error == null
-            stallMs = if (stalled) stallMs + 500 else 0
-            if (stallMs >= HoldSeek.STALL_FAILOVER_MS) {
-                stallMs = 0
-                AppLog.w("player", "卡顿超过 8 秒 line=${st0.line} ep=${st0.ep}")
+            if (stall.update(stalled)) {
+                AppLog.w("player", "卡顿超过 8 秒 line=${st0.line} ep=${st0.ep}（elapsedRealtime ${android.os.SystemClock.elapsedRealtime()}ms）")
                 failover("卡顿超过 8 秒")
             }
             // 跳过片尾
@@ -558,7 +577,7 @@ class PlayerViewModel(
         _state.update { it.copy(loading = false, error = err) }
         val st = _state.value
         val title = st.vod?.name ?: return
-        if (st.isLocal || suggestJob?.isActive == true) return
+        if (st.isLocal || err.noRetry || suggestJob?.isActive == true) return
         _state.update { it.copy(suggesting = true, suggestion = null) }
         suggestJob = viewModelScope.launch {
             runCatching {
@@ -655,9 +674,31 @@ class PlayerViewModel(
             var startPos = startAtMs ?: savedPos
             val intro = _state.value.introSec
             if (startPos == 0L && intro > 0) startPos = intro * 1000L
-            stallMs = 0
+            stall.reset()
 
             val localFile = localFilePath?.takeIf { ep == startEp && line == startLine } ?: c.downloads.completedFile(key, ep)
+            // v1.5.2 选的集不存在（越界 / 这条线路没有）：单独的「该集不存在」，不再走解析、也不当成「解析失败」
+            if (localFile == null && vod != null && vod.lines.isNotEmpty()) {
+                when (val other = EpisodeCheck.missing(vod.lines, line, ep)) {
+                    null -> {}
+                    -1 -> {
+                        val total = vod.lines.getOrNull(line)?.episodes?.size ?: vod.lines.maxOf { it.episodes.size }
+                        AppLog.w("player", "该集不存在 line=$line ep=$ep（共 $total 集）")
+                        ttffPending = false
+                        fatal(FriendlyError.noEpisode(EpisodeCheck.detail(total, ep)))
+                        return@launch
+                    }
+                    else -> {
+                        toasts.tryEmit("这条线路没有这一集，已换到「${vod.lines[other].name}」")
+                        playEpisode(other, ep, fromStart, startAtMs, auto, pre)
+                        return@launch
+                    }
+                }
+            }
+            // v1.5.2 起播提速：解析的同时先对这一集地址的主机做 DNS + 预连接（直链地址就是媒体主机）
+            if (localFile == null && c.player.profile().dnsPrefetch) episode?.url?.let { u ->
+                launch { runCatching { MediaPrewarm.warm(u, c.player.prewarmClient(), currentResolved?.headers.orEmpty()) } }
+            }
             val wantKernel = wantedKernel(line, localFile != null)
             if (wantKernel != engine.kind) useEngine(wantKernel)
             engine.setPauseAtEnd(!willAutoNext())
@@ -853,7 +894,7 @@ class PlayerViewModel(
         currentResolved = r
         forceHls = false
         nextPreloaded = false
-        stallMs = 0
+        stall.reset()
         _state.update { it.copy(loading = true, error = null, isDirect = r.parse == null, parseName = r.parse?.name ?: "") }
         startTtff("（换解析）")
         viewModelScope.launch {
@@ -957,6 +998,7 @@ class PlayerViewModel(
         saveProgress()
         player.removeListener(listener)
         c.player.inUse = false
+        c.player.softRetry = false
         c.player.stop()
         if (engine.kind != Kernel.EXO) engine.release()
     }

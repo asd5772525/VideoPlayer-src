@@ -106,3 +106,13 @@ object DownloadPick {
     fun unwatched(epCount: Int, watched: Set<Int>, downloaded: Set<Int>): List<Int> =
         (0 until epCount).filter { it !in watched && it !in downloaded }
 }
+
+/**
+ * v1.5.2 下载并发数（设置 → 下载 → 下载并发数：2 / 3 / 4，默认 3）。
+ * 以前默认「自动」4–16 个线程，很多源的 CDN 对同一个 IP 的并发连接有限制（超过就 429 / 断开），所以改成少量固定并发：
+ * 同时最多 [n] 个分片在下；遇到 429 / 503 时 [AdaptiveThreads] 照样减半，之后再慢慢加回 [n]，不会超过 [n]。
+ */
+object DownloadConcurrency {
+    fun clamp(n: Int): Int = n.coerceIn(com.vplayer.app.data.prefs.DOWNLOAD_CONC_MIN, com.vplayer.app.data.prefs.DOWNLOAD_CONC_MAX)
+    fun controller(n: Int): AdaptiveThreads = clamp(n).let { AdaptiveThreads(start = it, min = 1, max = it, fixed = false) }
+}

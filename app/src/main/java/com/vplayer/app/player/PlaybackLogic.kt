@@ -54,3 +54,42 @@ object Failover {
         return null
     }
 }
+
+/**
+ * v1.5.2 卡顿换线计时：按时钟算「连续卡了多久」，不再数 ticker 的次数（以前每次 +500ms，主线程忙时实际等得更久）。
+ * [clock] 可注入：App 里是 SystemClock.elapsedRealtime，测试里是虚拟时钟。
+ * - 想播但一直在缓冲：第一次看到卡顿时开始计时，满 [thresholdMs] 返回 true（调用方换线），并重新计时
+ * - 不卡了 / [reset]（换集、换线、换解析、换内核）→ 清零，下一条线路重新等满 [thresholdMs]
+ */
+class StallWatchdog(val thresholdMs: Long = HoldSeek.STALL_FAILOVER_MS, private val clock: () -> Long) {
+    private var since = -1L
+
+    fun reset() { since = -1L }
+
+    /** 已经连续卡了多少毫秒（没在卡 = 0） */
+    fun stalledMs(): Long = if (since < 0) 0 else clock() - since
+
+    fun update(stalled: Boolean): Boolean {
+        if (!stalled) { since = -1L; return false }
+        val now = clock()
+        if (since < 0) { since = now; return false }
+        if (now - since >= thresholdMs) { since = -1L; return true }
+        return false
+    }
+}
+
+/** v1.5.2 选集检查：这一集在不在（越界 / 线路里没有这一集 → 「该集不存在」，不再归成「解析失败」） */
+object EpisodeCheck {
+    /**
+     * @return null = 这条线路有这一集；否则返回有这一集的另一条线路（按同名 → 同序号），都没有 = -1
+     */
+    fun missing(lines: List<PlayLine>, line: Int, ep: Int): Int? {
+        if (lines.getOrNull(line)?.episodes?.getOrNull(ep) != null) return null
+        if (ep < 0) return -1
+        return lines.indices.firstOrNull { it != line && ep in lines[it].episodes.indices } ?: -1
+    }
+
+    const val TITLE = "该集不存在"
+    fun detail(total: Int, ep: Int): String =
+        if (total > 0) "这部片子共 $total 集，没有第 ${ep + 1} 集" else "这部片子还没有可播放的集数"
+}

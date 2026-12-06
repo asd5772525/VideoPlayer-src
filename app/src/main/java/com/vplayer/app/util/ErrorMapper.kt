@@ -23,9 +23,22 @@ enum class ErrKind(val title: String, val hint: String) {
 /** 阶段：同一个 IOException，在解析阶段归为「解析失败」，在加载列表阶段归为「源返回异常」 */
 enum class ErrStage { LOAD, PARSE, PLAY }
 
-data class FriendlyError(val kind: ErrKind, val detail: String) {
-    val title get() = kind.title
-    val hint get() = kind.hint
+data class FriendlyError(
+    val kind: ErrKind,
+    val detail: String,
+    /** v1.5.2 不属于五类网络 / 源错误的情况（例如「该集不存在」）用自己的标题和建议 */
+    val customTitle: String? = null,
+    val customHint: String? = null,
+    /** 重试没有意义（例如没有这一集）：不显示「重试」 */
+    val noRetry: Boolean = false,
+) {
+    val title get() = customTitle ?: kind.title
+    val hint get() = customHint ?: kind.hint
+
+    companion object {
+        /** v1.5.2 选的集数不存在（越界 / 这部片子没有这一集） */
+        fun noEpisode(detail: String) = FriendlyError(ErrKind.SOURCE, detail, com.vplayer.app.player.EpisodeCheck.TITLE, "在选集里换一集，或换个源", noRetry = true)
+    }
 }
 
 object ErrorMapper {

@@ -134,7 +134,8 @@ class NetStats(windowMs: Long = 2000, clock: () -> Long = { System.nanoTime() / 
 
     fun snapshot() = NetSnapshot(
         dns.last, dns.avg(), connect.last, connect.avg(), ttfb.last, ttfb.avg(),
-        meter.bps(), meter.avgBps(), meter.totalBytes, requests, ok, failures, retries, protocol, host, lastError,
+        // v1.5.2：换集清零时还在进行的请求，结束后只记了「成功 / 失败」—— 请求次数至少等于两者之和（以前会显示「0 次 · 成功 1」）
+        meter.bps(), meter.avgBps(), meter.totalBytes, maxOf(requests, ok + failures), ok, failures, retries, protocol, host, lastError,
     )
 }
 

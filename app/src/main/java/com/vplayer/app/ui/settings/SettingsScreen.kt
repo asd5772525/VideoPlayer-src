@@ -174,7 +174,13 @@ fun SettingsScreen(onBack: () -> Unit, initialSection: Int = 0, openAdd: Boolean
                     stats.joinToString("\n") { "${it.kernel.label}：平均 ${fmtMs(it.avgMs)}，最快 ${fmtMs(it.bestMs)}，最近 ${fmtMs(it.lastMs)}（${it.count} 次）" },
                     onClick = { c.kernelStats.reset(); statsVer++; Toast.makeText(ctx, "已清空", Toast.LENGTH_SHORT).show() },
                 )
-                SwitchRow("硬件解码", s.hwDecode) { v -> scope.launch { c.settings.setHwDecode(v) } }
+                // v1.5.2 解码方式（替代原来的「硬件解码」开关；关过硬解的升级后是「软解优先」）
+                val decodeNow = com.vplayer.app.player.DecodeMode.of(s.decodeMode)
+                OptionRow("解码方式", decodeNow.hint) {
+                    com.vplayer.app.ui.components.InlineSegmented(com.vplayer.app.player.DecodeMode.entries.toList(), decodeNow, { it.label }) { m ->
+                        scope.launch { c.settings.setDecodeMode(m.id); c.settings.setHwDecode(m != com.vplayer.app.player.DecodeMode.SW) }
+                    }
+                }
                 SwitchRow("去除插播广告", s.adFilter, "仅 M3U8，系统内核不支持") { v ->
                     scope.launch { c.settings.setAdFilter(v) }
                 }
@@ -239,12 +245,11 @@ fun SettingsScreen(onBack: () -> Unit, initialSection: Int = 0, openAdd: Boolean
           }
           if (section == 2) {
             Group("下载") {
-                SwitchRow("自动线程数", s.downloadAuto, "按速度在 4–16 之间调整") { v ->
-                    scope.launch { c.settings.setDownloadAuto(v) }
+                // v1.5.2 下载并发数：每个任务同时下几个分片（HLS）/ 分块（MP4）；遇到限流（429 / 503）自动减少
+                OptionRow("下载并发数", "每个任务同时下几段") {
+                    com.vplayer.app.ui.components.InlineSegmented((com.vplayer.app.data.prefs.DOWNLOAD_CONC_MIN..com.vplayer.app.data.prefs.DOWNLOAD_CONC_MAX).toList(),
+                        s.downloadConc, { "$it" }) { n -> scope.launch { c.settings.setDownloadConc(n) } }
                 }
-                if (!s.downloadAuto) OptionRow("线程数", value = "${s.downloadThreads}", onClick = {
-                    dlg = Dlg.IntSlider("下载线程数", s.downloadThreads, 1..16, "") { v -> scope.launch { c.settings.setDownloadThreads(v) } }
-                })
                 OptionRow("同时下载", value = "${s.maxDownloadTasks}", onClick = {
                     dlg = Dlg.IntSlider("最大同时下载任务", s.maxDownloadTasks, 1..5, "") { v -> scope.launch { c.settings.setMaxDownloadTasks(v) } }
                 })

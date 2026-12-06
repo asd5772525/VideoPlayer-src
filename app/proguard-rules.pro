@@ -29,3 +29,8 @@
 # ---- IJK 内核（native 代码按名字回调 Java，不能混淆 / 删除） ----
 -keep class tv.danmaku.ijk.media.player.** { *; }
 -dontwarn tv.danmaku.ijk.media.player.**
+
+# ---- v1.5.2 FFmpeg 软解（DefaultRenderersFactory 按类名反射创建；.so 回调 Java） ----
+-keep class androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer { <init>(...); }
+-keep class androidx.media3.decoder.ffmpeg.FfmpegLibrary { *; }
+-dontwarn androidx.media3.decoder.ffmpeg.**

@@ -76,6 +76,9 @@ data class AppSettings(
     // ---- v1.4 ----
     val downloadAuto: Boolean = true,   // 下载线程「自动」（4–16 之间按吞吐 / 错误 / 限流调整）
     val mergeMp4: Boolean = false,      // 下载完成后合并成一个 MP4（实验）
+    // ---- v1.5.2 ----
+    val decodeMode: String = "auto",    // 解码方式：auto（默认）/ hw 硬解优先 / sw 软解优先（见 player/DecodePolicy）
+    val downloadConc: Int = 3,          // 下载并发数（每个任务同时下几个分片 / 分块）：2 / 3 / 4
 )
 
 /**
@@ -105,7 +108,7 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, de
         skipOutro = d.skipOutro, downloadThreads = d.downloadConcurrency, maxDownloadTasks = d.maxDownloadTasks,
         cacheSizeMb = d.cacheMb, kernel = d.kernel, preset = d.preset, minBufferSeconds = d.minBufferSeconds,
         startMs = d.startMs, rebufferMs = d.rebufferMs, connectTimeoutSec = d.connectTimeout, readTimeoutSec = d.readTimeout,
-        dnsPrefetch = d.dnsPrefetch, parseRace = d.parseRace,
+        dnsPrefetch = d.dnsPrefetch, parseRace = d.parseRace, decodeMode = if (d.hwDecode) "auto" else "sw",
     ) })
 
     suspend fun current(): AppSettings = flow.first()
@@ -163,7 +166,14 @@ class SettingsRepository(private val context: Context, scope: CoroutineScope, de
     suspend fun setBgAudio(v: Boolean) = set(K.bgAudio, v)
     suspend fun setNetOverlay(v: Boolean) = set(K.netOverlay, v)
     suspend fun setNextCountdown(v: Boolean) = set(K.nextCountdown, v)
+    suspend fun setDecodeMode(v: String) = set(K.decodeMode, v)
+    suspend fun setDownloadConc(v: Int) = set(K.downloadConc, v.coerceIn(DOWNLOAD_CONC_MIN, DOWNLOAD_CONC_MAX))
 }
+
+/** v1.5.2 下载并发数的可选值 */
+const val DOWNLOAD_CONC_MIN = 2
+const val DOWNLOAD_CONC_MAX = 4
+const val DOWNLOAD_CONC_DEFAULT = 3
 
 private object K {
     val currentSource = stringPreferencesKey("current_source")
@@ -211,6 +221,8 @@ private object K {
     val nextCountdown = booleanPreferencesKey("next_countdown")
     val downloadAuto = booleanPreferencesKey("download_auto")
     val mergeMp4 = booleanPreferencesKey("merge_mp4")
+    val decodeMode = stringPreferencesKey("decode_mode")
+    val downloadConc = intPreferencesKey("download_conc")
 }
 
 /**
@@ -265,4 +277,7 @@ internal fun settingsFrom(p: Preferences, d: PlayerDefaults): AppSettings = AppS
         // 以前手动设过线程数的用户保留手动值；其他人默认「自动」
         downloadAuto = p[K.downloadAuto] ?: (p[K.downloadThreads] == null),
         mergeMp4 = p[K.mergeMp4] ?: false,
+        // v1.5.2：以前关掉「硬件解码」的用户升级后是「软解优先」；其他人默认「自动」
+        decodeMode = com.vplayer.app.player.DecodeMode.of(p[K.decodeMode] ?: if ((p[K.hwDecode] ?: d.hwDecode) == false) "sw" else "auto").id,
+        downloadConc = (p[K.downloadConc] ?: DOWNLOAD_CONC_DEFAULT).coerceIn(DOWNLOAD_CONC_MIN, DOWNLOAD_CONC_MAX),
     )

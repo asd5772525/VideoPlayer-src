@@ -394,7 +394,7 @@ private fun PlayerOverlay(vm: PlayerViewModel, st: PlayerUiState, activity: Play
             // v1.3 人话错误 + 重试 / 换个源；彻底播不了时自动推荐其它源里最快的
             val sug = st.suggestion
             ErrorPanel(
-                err, onRetry = { vm.retry() },
+                err, onRetry = if (err.noRetry) null else ({ vm.retry() }),
                 onSwitch = { if (sug != null) vm.switchSource(sug) else onSwitch() },
                 switchLabel = when {
                     sug != null -> "换到「${sug.source.name}」${sug.latencyMs}ms"

@@ -262,7 +262,7 @@ class UpdateManager(
             val name = UpdatePolicy.apkFileName(info.versionCode, pick.abi, pick.md5)
             val file = File(dir, name)
             val part = File(dir, "$name.part")
-            cleanStale(info.versionCode, setOf(name, part.name))
+            cleanStale(info.versionCode, setOf(name, part.name, ApkDownloader.stateFile(part).name))
             AppLog.i("update", "下载 v${info.versionName} 安装包：${pick.abi}" + if (part.exists()) "（续传，已有 ${part.length()} 字节）" else "")
             if (!(file.exists() && pick.md5.isNotBlank() && UpdateLogic.md5Matches(file, pick.md5))) {
                 file.delete()
