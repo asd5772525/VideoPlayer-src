@@ -23,21 +23,12 @@
       ]
     },
     {
-      "key": "smx1asnnfldhh",
-      "name": "滴滴",
-      "api": "https://api.ddapi.cc/api.php/provide/vod",
-      "type": "json",
-      "enabled": true,
-      "order": 3,
-      "default": false
-    },
-    {
       "key": "smx4okg5u95ll",
       "name": "apilsbzy1",
       "api": "https://apilsbzy1.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 4,
+      "order": 3,
       "default": false,
       "parses": [
         "pmx4okg5uj3ov"
@@ -49,7 +40,7 @@
       "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
-      "order": 5,
+      "order": 4,
       "default": true
     },
     {
@@ -58,7 +49,7 @@
       "api": "https://www.heiliaozyapi.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 6,
+      "order": 5,
       "default": false,
       "parses": [
         "pmx4oh8zf01nd"
@@ -70,13 +61,22 @@
       "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
-      "order": 7,
+      "order": 6,
       "default": false
     },
     {
       "key": "smwyqruumrwa2",
       "name": "大地",
       "api": "https://dadiapi.com/api.php/provide/vod/",
+      "type": "json",
+      "enabled": true,
+      "order": 7,
+      "default": false
+    },
+    {
+      "key": "smx1asnnfldhh",
+      "name": "滴滴",
+      "api": "https://api.ddapi.cc/api.php/provide/vod",
       "type": "json",
       "enabled": true,
       "order": 8,
@@ -144,6 +144,6 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 11,
-  "updatedAt": "2026-12-04T20:48:16Z"
+  "revision": 12,
+  "updatedAt": "2026-12-05T20:27:20Z"
 }
