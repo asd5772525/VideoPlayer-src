@@ -2,21 +2,12 @@
   "configVersion": 8,
   "sources": [
     {
-      "key": "smwyqse75b5yz",
-      "name": "仓库",
-      "api": "https://hsckzy888.com/api.php/provide/vod/at/xml/",
-      "type": "xml",
-      "enabled": true,
-      "order": 1,
-      "default": false
-    },
-    {
       "key": "smx1aphohk9o8",
       "name": "155",
       "api": "https://155api.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 2,
+      "order": 1,
       "default": false,
       "parses": [
         "pmx1aryts1k2k"
@@ -28,7 +19,7 @@
       "api": "https://apilsbzy1.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 3,
+      "order": 2,
       "default": false,
       "parses": [
         "pmx4okg5uj3ov"
@@ -40,7 +31,7 @@
       "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
-      "order": 4,
+      "order": 3,
       "default": true
     },
     {
@@ -49,7 +40,7 @@
       "api": "https://www.heiliaozyapi.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 5,
+      "order": 4,
       "default": false,
       "parses": [
         "pmx4oh8zf01nd"
@@ -61,7 +52,7 @@
       "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
-      "order": 6,
+      "order": 5,
       "default": false
     },
     {
@@ -69,6 +60,15 @@
       "name": "大地",
       "api": "https://dadiapi.com/api.php/provide/vod/",
       "type": "json",
+      "enabled": true,
+      "order": 6,
+      "default": false
+    },
+    {
+      "key": "smwyqse75b5yz",
+      "name": "仓库",
+      "api": "https://hsckzy888.com/api.php/provide/vod/at/xml/",
+      "type": "xml",
       "enabled": true,
       "order": 7,
       "default": false
@@ -144,6 +144,6 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 12,
-  "updatedAt": "2026-12-05T20:27:20Z"
+  "revision": 13,
+  "updatedAt": "2026-12-06T07:28:01Z"
 }
