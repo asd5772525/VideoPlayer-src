@@ -23,42 +23,12 @@
       "default": true
     },
     {
-      "key": "smwyqszvzv82g",
-      "name": "xye",
-      "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
-      "type": "xml",
-      "enabled": true,
-      "order": 3,
-      "default": false
-    },
-    {
-      "key": "smx4oh8zfv4wn",
-      "name": "heiliao",
-      "api": "https://www.heiliaozyapi.com/api.php/provide/vod",
-      "type": "json",
-      "enabled": true,
-      "order": 4,
-      "default": false,
-      "parses": [
-        "pmx4oh8zf01nd"
-      ]
-    },
-    {
-      "key": "smwyqruumrwa2",
-      "name": "大地",
-      "api": "https://dadiapi.com/api.php/provide/vod/",
-      "type": "json",
-      "enabled": true,
-      "order": 5,
-      "default": false
-    },
-    {
       "key": "smx4okg5u95ll",
       "name": "apilsbzy1",
       "api": "https://apilsbzy1.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 6,
+      "order": 3,
       "default": false,
       "parses": [
         "pmx4okg5uj3ov"
@@ -70,7 +40,7 @@
       "api": "https://api.ddapi.cc/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 7,
+      "order": 4,
       "default": false
     },
     {
@@ -78,6 +48,36 @@
       "name": "仓库",
       "api": "https://hsckzy888.com/api.php/provide/vod/at/xml/",
       "type": "xml",
+      "enabled": true,
+      "order": 5,
+      "default": false
+    },
+    {
+      "key": "smwyqszvzv82g",
+      "name": "xye",
+      "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
+      "type": "xml",
+      "enabled": true,
+      "order": 6,
+      "default": false
+    },
+    {
+      "key": "smx4oh8zfv4wn",
+      "name": "heiliao",
+      "api": "https://www.heiliaozyapi.com/api.php/provide/vod",
+      "type": "json",
+      "enabled": true,
+      "order": 7,
+      "default": false,
+      "parses": [
+        "pmx4oh8zf01nd"
+      ]
+    },
+    {
+      "key": "smwyqruumrwa2",
+      "name": "大地",
+      "api": "https://dadiapi.com/api.php/provide/vod/",
+      "type": "json",
       "enabled": true,
       "order": 8,
       "default": false
@@ -144,6 +144,6 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 16,
-  "updatedAt": "2026-12-08T01:57:24Z"
+  "revision": 17,
+  "updatedAt": "2026-12-08T18:19:48Z"
 }
