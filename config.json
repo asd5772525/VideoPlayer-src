@@ -14,21 +14,12 @@
       ]
     },
     {
-      "key": "smwyqrj2okg9o",
-      "name": "naixx",
-      "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
-      "type": "xml",
-      "enabled": true,
-      "order": 2,
-      "default": true
-    },
-    {
       "key": "smx4okg5u95ll",
       "name": "apilsbzy1",
       "api": "https://apilsbzy1.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 3,
+      "order": 2,
       "default": false,
       "parses": [
         "pmx4okg5uj3ov"
@@ -40,17 +31,17 @@
       "api": "https://api.ddapi.cc/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 4,
+      "order": 3,
       "default": false
     },
     {
-      "key": "smwyqse75b5yz",
-      "name": "仓库",
-      "api": "https://hsckzy888.com/api.php/provide/vod/at/xml/",
+      "key": "smwyqrj2okg9o",
+      "name": "naixx",
+      "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
-      "order": 5,
-      "default": false
+      "order": 4,
+      "default": true
     },
     {
       "key": "smwyqszvzv82g",
@@ -58,7 +49,7 @@
       "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
-      "order": 6,
+      "order": 5,
       "default": false
     },
     {
@@ -67,7 +58,7 @@
       "api": "https://www.heiliaozyapi.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 7,
+      "order": 6,
       "default": false,
       "parses": [
         "pmx4oh8zf01nd"
@@ -78,6 +69,15 @@
       "name": "大地",
       "api": "https://dadiapi.com/api.php/provide/vod/",
       "type": "json",
+      "enabled": true,
+      "order": 7,
+      "default": false
+    },
+    {
+      "key": "smwyqse75b5yz",
+      "name": "仓库",
+      "api": "https://hsckzy888.com/api.php/provide/vod/at/xml/",
+      "type": "xml",
       "enabled": true,
       "order": 8,
       "default": false
@@ -144,6 +144,6 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 17,
-  "updatedAt": "2026-12-08T18:19:48Z"
+  "revision": 18,
+  "updatedAt": "2026-12-09T11:16:23Z"
 }
