@@ -35,22 +35,22 @@
       "default": false
     },
     {
+      "key": "smwyqse75b5yz",
+      "name": "仓库",
+      "api": "https://hsckzy888.com/api.php/provide/vod/at/xml/",
+      "type": "xml",
+      "enabled": true,
+      "order": 4,
+      "default": false
+    },
+    {
       "key": "smwyqrj2okg9o",
       "name": "naixx",
       "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
-      "order": 4,
-      "default": true
-    },
-    {
-      "key": "smwyqszvzv82g",
-      "name": "xye",
-      "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
-      "type": "xml",
-      "enabled": true,
       "order": 5,
-      "default": false
+      "default": true
     },
     {
       "key": "smx4oh8zfv4wn",
@@ -74,9 +74,9 @@
       "default": false
     },
     {
-      "key": "smwyqse75b5yz",
-      "name": "仓库",
-      "api": "https://hsckzy888.com/api.php/provide/vod/at/xml/",
+      "key": "smwyqszvzv82g",
+      "name": "xye",
+      "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
       "order": 8,
@@ -144,6 +144,6 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 18,
-  "updatedAt": "2026-12-09T11:16:23Z"
+  "revision": 19,
+  "updatedAt": "2026-12-10T02:58:16Z"
 }
