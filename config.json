@@ -44,25 +44,25 @@
       "default": false
     },
     {
-      "key": "smwyqrj2okg9o",
-      "name": "naixx",
-      "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
-      "type": "xml",
-      "enabled": true,
-      "order": 5,
-      "default": true
-    },
-    {
       "key": "smx4oh8zfv4wn",
       "name": "heiliao",
       "api": "https://www.heiliaozyapi.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 6,
+      "order": 5,
       "default": false,
       "parses": [
         "pmx4oh8zf01nd"
       ]
+    },
+    {
+      "key": "smwyqszvzv82g",
+      "name": "xye",
+      "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
+      "type": "xml",
+      "enabled": true,
+      "order": 6,
+      "default": false
     },
     {
       "key": "smwyqruumrwa2",
@@ -74,13 +74,13 @@
       "default": false
     },
     {
-      "key": "smwyqszvzv82g",
-      "name": "xye",
-      "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
+      "key": "smwyqrj2okg9o",
+      "name": "naixx",
+      "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
       "order": 8,
-      "default": false
+      "default": true
     }
   ],
   "parses": [
@@ -144,6 +144,6 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 19,
-  "updatedAt": "2026-12-10T02:58:16Z"
+  "revision": 20,
+  "updatedAt": "2026-12-10T22:37:14Z"
 }
