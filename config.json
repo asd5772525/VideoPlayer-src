@@ -2,24 +2,12 @@
   "configVersion": 8,
   "sources": [
     {
-      "key": "smx1aphohk9o8",
-      "name": "155",
-      "api": "https://155api.com/api.php/provide/vod",
-      "type": "json",
-      "enabled": true,
-      "order": 1,
-      "default": false,
-      "parses": [
-        "pmx1aryts1k2k"
-      ]
-    },
-    {
       "key": "smx4okg5u95ll",
       "name": "apilsbzy1",
       "api": "https://apilsbzy1.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 2,
+      "order": 1,
       "default": false,
       "parses": [
         "pmx4okg5uj3ov"
@@ -31,8 +19,20 @@
       "api": "https://api.ddapi.cc/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 3,
+      "order": 2,
       "default": false
+    },
+    {
+      "key": "smx1aphohk9o8",
+      "name": "155",
+      "api": "https://155api.com/api.php/provide/vod",
+      "type": "json",
+      "enabled": true,
+      "order": 3,
+      "default": false,
+      "parses": [
+        "pmx1aryts1k2k"
+      ]
     },
     {
       "key": "smwyqse75b5yz",
@@ -144,6 +144,6 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 20,
-  "updatedAt": "2026-12-10T22:37:14Z"
+  "revision": 21,
+  "updatedAt": "2026-12-12T09:31:25Z"
 }
