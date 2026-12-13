@@ -1,84 +1,84 @@
 {
   "sources": {
     "https://hsckzy888.com/api.php/provide/vod/at/xml/": {
-      "latency": 502,
+      "latency": 355,
       "ok": true,
-      "lastCheck": 1797067885,
+      "lastCheck": 1797135774,
       "failCount": 0,
       "error": ""
     },
     "https://xyezy.com/api.php/provide/vod/at/xml/": {
-      "latency": 969,
+      "latency": 1198,
       "ok": true,
-      "lastCheck": 1797067885,
+      "lastCheck": 1797135774,
       "failCount": 0,
       "error": ""
     },
     "https://dadiapi.com/api.php/provide/vod/": {
-      "latency": 924,
+      "latency": 1006,
       "ok": true,
-      "lastCheck": 1797067885,
+      "lastCheck": 1797135774,
       "failCount": 0,
       "error": ""
     },
     "https://naixxzy.com/api.php/provide/vod/at/xml/": {
-      "latency": 1111,
+      "latency": 534,
       "ok": true,
-      "lastCheck": 1797067885,
+      "lastCheck": 1797135774,
       "failCount": 0,
       "error": ""
     },
     "https://api.ddapi.cc/api.php/provide/vod": {
-      "latency": 332,
-      "ok": true,
-      "lastCheck": 1797067885,
-      "failCount": 0,
-      "error": ""
+      "latency": -1,
+      "ok": false,
+      "lastCheck": 1797135774,
+      "failCount": 1,
+      "error": "syntax error: line 1, column 0"
     },
     "https://155api.com/api.php/provide/vod": {
-      "latency": 662,
+      "latency": 125,
       "ok": true,
-      "lastCheck": 1797067885,
+      "lastCheck": 1797135774,
       "failCount": 0,
       "error": ""
     },
     "https://apilsbzy1.com/api.php/provide/vod": {
-      "latency": 255,
+      "latency": 175,
       "ok": true,
-      "lastCheck": 1797067885,
+      "lastCheck": 1797135774,
       "failCount": 0,
       "error": ""
     },
     "https://www.heiliaozyapi.com/api.php/provide/vod": {
-      "latency": 712,
+      "latency": 1230,
       "ok": true,
-      "lastCheck": 1797067885,
+      "lastCheck": 1797135774,
       "failCount": 0,
       "error": ""
     }
   },
   "parses": {
     "https://www.155jx.com/?url=": {
-      "latency": 152,
+      "latency": 260,
       "ok": true,
-      "lastCheck": 1797067885,
+      "lastCheck": 1797135774,
       "failCount": 0,
       "error": ""
     },
     "https://playlaosebi.com/?url=": {
-      "latency": 607,
+      "latency": 956,
       "ok": true,
-      "lastCheck": 1797067885,
+      "lastCheck": 1797135774,
       "failCount": 0,
       "error": ""
     },
     "https://www.heiliaozyjx.com/?url=": {
-      "latency": 1014,
+      "latency": 1089,
       "ok": true,
-      "lastCheck": 1797067885,
+      "lastCheck": 1797135774,
       "failCount": 0,
       "error": ""
     }
   },
-  "updatedAt": 1797067885
+  "updatedAt": 1797135774
 }
