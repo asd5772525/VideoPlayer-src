@@ -35,11 +35,13 @@ const env = [
   /function cleanApi\(u\) \{[^\n]*\}/.exec(main)[0],
   /function isMirror\(u\) \{[^\n]*\}/.exec(main)[0],
   line(/const PBKDF2_ITER = \d+;/), line(/const b64e = [^\n]+/), line(/const b64d = [^\n]+/),
-  ...['autoName', 'apiVariants', 'detectFromUrl', 'stampRevision', 'purgeUrl', 'deriveKey', 'encryptWithKey', 'encryptToken', 'decryptToken', 'speedRank', 'buildSummary', 'fmtDur', 'pickApkLink', 'qrSvg', 'validateAppName', 'normBookSubs', 'bookSubUrlOk', 'bookSubErrors'].map(fn),
+  ...['autoName', 'apiVariants', 'detectFromUrl', 'stampRevision', 'purgeUrl', 'deriveKey', 'encryptWithKey', 'encryptToken', 'decryptToken', 'speedRank', 'buildSummary', 'fmtDur', 'pickApkLink', 'qrSvg', 'validateAppName', 'normBookSubs', 'bookSubUrlOk', 'bookSubErrors',
+    'lintStr', 'lintRules', 'isRssSource', 'lintRss', 'rssMissing', 'rssFirstUrl', 'lintSource', 'sourceKind', 'sourceMissing', 'jsonErrorAt', 'checkSources', 'srcHash', 'workerBaseOf', 'groupLogs', 'fmtTime', 'logText', 'devBundle'].map(fn),
   line(/const BS_TYPES = [^\n]+/),
+  ...[/const LINT_FEATURES = [^\n]+/, /const LINT_RULE_GROUPS = [^\n]+/, /const LINT_WEBVIEW = [^\n]+/, /const LINT_WEBVIEW_OPT = [^\n]+/, /const LINT_COMPLEX_PAGE = [^\n]+/, /const LINT_COMIC = [^\n]+/, /const LOG_CAT = [^\n]+/, /const RSS_UNSUPPORTED = [^\n]+/].map(line),
 ].join('\n');
 const qrcodegen = new Function(scripts[0] + '\nreturn qrcodegen;')();
-const api = new Function('qrcodegen', env + '\nreturn { autoName, apiVariants, detectFromUrl, stampRevision, purgeUrl, encryptToken, decryptToken, encryptWithKey, PBKDF2_ITER, b64d, speedRank, buildSummary, fmtDur, pickApkLink, qrSvg, validateAppName, normBookSubs, bookSubUrlOk, bookSubErrors };')(qrcodegen);
+const api = new Function('qrcodegen', env + '\nreturn { autoName, apiVariants, detectFromUrl, stampRevision, purgeUrl, encryptToken, decryptToken, encryptWithKey, PBKDF2_ITER, b64d, speedRank, buildSummary, fmtDur, pickApkLink, qrSvg, validateAppName, normBookSubs, bookSubUrlOk, bookSubErrors, lintSource, sourceKind, sourceMissing, jsonErrorAt, checkSources, srcHash, workerBaseOf, groupLogs, devBundle, logText, LINT_FEATURES, isRssSource, rssFirstUrl };')(qrcodegen);
 
 let passed = 0;
 async function t(name, f) { try { await f(); passed++; console.log('PASS', name) } catch (e) { console.log('FAIL', name, '\n ', e.stack || e.message); process.exitCode = 1 } }
@@ -174,7 +176,7 @@ await t('v1.6 书源订阅：规范化、地址校验、重复检查；后台没
   assert.deepEqual(api.bookSubErrors(n), []);
   const e = api.bookSubErrors([{ url: 'https://your-api.example/a.json' }, { url: 'https://your-api.example/a.json' }, { url: 'nope' }]);
   assert.equal(e.length, 2); assert.match(e[0], /重复/); assert.match(e[1], /第 3 个/);
-  assert.ok(html.includes('填返回书源 JSON 的地址（不是网页）'), '提示文字');
+  assert.ok(html.includes('填返回书源 / 订阅源 JSON 的地址（不是网页）'), '提示文字（v1.6.1 起书源 / 订阅源都行）');
   assert.ok(html.includes('placeholder="https://your-api.example/sources.json"'), '占位符只用示例域名');
   assert.ok(/id="bookSubsBox"/.test(html) && /id="bsList"/.test(html), '书源订阅折叠区');
   // 后台里不出现任何真实书源站点：订阅地址只能是用户填的
@@ -182,4 +184,104 @@ await t('v1.6 书源订阅：规范化、地址校验、重复检查；后台没
   assert.deepEqual([...new Set(urls)].filter(u => /book|novel|comic|txt|read|shu/.test(u)), [], '没有书源站点地址');
 });
 
-console.log(`\n${passed}/8 admin checks passed`);
+
+/* ================= v1.6.1 ================= */
+const fixture = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'app', 'src', 'test', 'resources', 'v161', 'lint-sources.json'), 'utf8'));
+
+await t('v1.6.1 书源格式检查：和 App 的 SourceLint 同一份夹具（不支持的写法 / 类型 / 缺字段）', () => {
+  assert.deepEqual(Object.keys(api.LINT_FEATURES), ['allinone', 'webview', 'login', 'audio', 'file', 'pagelist'], '和 SourceLint.FEATURES 同一张表、同样顺序');
+  for (const c of fixture.cases) {
+    const name = c.source.bookSourceName || c.source.bookSourceUrl;
+    assert.deepEqual([...new Set(api.lintSource(c.source).map(x => x.code))].sort(), [...c.expect.issues].sort(), name + ' issues');
+    assert.equal(api.sourceKind(c.source), c.expect.kind, name + ' kind');
+    assert.deepEqual(api.sourceMissing(c.source), c.expect.missing, name + ' missing');
+  }
+});
+
+await t('v1.6.1 格式检查：JSON 出错给行 / 列，重复、停用、非对象、统计', () => {
+  const bad = api.checkSources('[\n  {"bookSourceName": "a",\n   "bookSourceUrl": "https://your-api.example/x",}\n]');
+  assert.match(bad.error, /第 3 行/); assert.equal(bad.line, 3); assert.ok(bad.col > 1);
+  assert.match(api.checkSources("{'a':1}").error, /双引号/);
+  assert.match(api.checkSources('[{"a":1}').error, /第 1 行/);
+  assert.equal(api.checkSources('').error, '没有内容');
+  assert.match(api.checkSources('"x"').error, /不是书源/);
+  const arr = fixture.cases.map(c => c.source);
+  const r = api.checkSources(JSON.stringify([...arr, { ...arr[0], enabled: false }, 5]));
+  assert.equal(r.stats.total, arr.length + 2);
+  assert.equal(r.stats.dup, 2, '同一个 bookSourceUrl 两次都标重复');
+  assert.equal(r.stats.disabled, 1);
+  assert.equal(r.items[r.items.length - 1].invalid, true);
+  assert.equal(r.stats.comic, 3);
+  assert.equal(r.stats.unsupported, 4);
+  // 单个对象也行，前面有 BOM 也行
+  assert.equal(api.checkSources('\uFEFF' + JSON.stringify(arr[0])).stats.total, 1);
+});
+
+await t('v1.6.1 书源哈希和 App 一样（sha256 前 12 位），Worker 地址选择', async () => {
+  assert.equal(await api.srcHash(' https://your-api.example/a '), '9ed8d6540ce7', '前后空格去掉；和 V161Test 里 ErrorLog.sourceHash 的值相同');
+  assert.equal(await api.srcHash('https://your-api.example/a'), createHash('sha256').update('https://your-api.example/a').digest('hex').slice(0, 12));
+  assert.equal(api.workerBaseOf('https://gh.example.com/api', ''), 'https://gh.example.com');
+  assert.equal(api.workerBaseOf('https://api.github.com', 'https://gh.example.com/'), 'https://gh.example.com');
+  assert.equal(api.workerBaseOf('https://api.github.com', ''), '');
+  assert.equal(api.workerBaseOf('', 'https://gh.example.com/path'), '', '带路径的不算加速域名');
+});
+
+await t('v1.6.1 报错日志：按签名合并计数、按分类 / 版本 / 时间筛选、复制给开发者的摘要', () => {
+  const now = Date.parse('2026-12-14T12:00:00Z');
+  const e = (sig, cat, ver, last, count = 1, extra = {}) => ({ sig, cat, ver, last, first: last - 1000, count, msg: 'msg ' + sig, stack: 'java.lang.IllegalStateException: x\n' + Array.from({ length: 30 }, (_, i) => '\tat a.b.C' + i + '(C.kt)').join('\n'), step: 'line=1', model: 'Pixel 8', sdk: 34, abi: 'arm64-v8a', ...extra });
+  const entries = [e('s1', 'player', '1.6.1', now - 1000, 3), e('s1', 'player', '1.6.0', now - 5000, 2, { model: 'Mi 13' }), e('s2', 'crash', '1.6.1', now - 2 * 86400000), e('s3', 'book', '1.6.1', now - 100)];
+  const g = api.groupLogs(entries, {}, now);
+  assert.equal(g.length, 3);
+  const s1 = g.find(x => x.sig === 's1');
+  assert.equal(s1.count, 5); assert.deepEqual(s1.vers.sort(), ['1.6.0', '1.6.1']); assert.equal(s1.devices.length, 2);
+  assert.equal(g[0].sig, 's3', '最近的在前');
+  assert.equal(api.groupLogs(entries, { cat: 'crash' }, now).length, 1);
+  assert.equal(api.groupLogs(entries, { ver: '1.6.0' }, now)[0].count, 2);
+  assert.equal(api.groupLogs(entries, { range: 86400000 }, now).length, 2);
+  const many = Array.from({ length: 40 }, (_, i) => e('k' + i, 'player', '1.6.1', now - i, 40 - i));
+  const b = api.devBundle(api.groupLogs(many, {}, now), many);
+  assert.match(b, /^# GH影视 报错摘要\n版本：1\.6\.1\n设备：Pixel 8 SDK34 arm64-v8a/);
+  assert.ok(b.length <= 12100, '摘要不超过 12KB：' + b.length);
+  assert.ok((b.match(/^## /gm) || []).length <= 10, '最多 10 个堆栈');
+  assert.match(b, /## \[player\] x40 1\.6\.1 k0/, '按次数排序');
+  assert.ok(!/\tat a\.b\.C20\(/.test(b), '每个堆栈只留前 14 行');
+  assert.match(api.logText(s1), /次数 5/);
+});
+
+await t('v1.6.1 后台新分区：影视 | 小说漫画 | 日志，新文字里没有 emoji，没有任何预填书源地址', () => {
+  for (const id of ['areas', 't-booksubs', 't-booktest', 't-logs', 'bookSubsCard', 'btText', 'lgList']) assert.ok(html.includes(`id="${id}"`), id);
+  const a = html.indexOf('<!-- v1.6.1 小说漫画：书源订阅 -->'), b = html.indexOf('</main>');
+  const sec = html.slice(a, b) + html.slice(html.indexOf('<nav class="areas"'), html.indexOf('<nav class="tabs"'));
+  const js = main.slice(main.indexOf('/* ================= v1.6.1 分区'), main.indexOf('/* ================= 启动'));
+  assert.ok(js.length > 5000);
+  const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}\u{2B00}-\u{2BFF}\u{FE0F}]/u;
+  assert.ok(!emoji.test(sec), '新分区的 HTML 不带 emoji');
+  assert.ok(!emoji.test(js), '新功能的 JS 文字不带 emoji');
+  const urls = [...(sec + js).matchAll(/https?:\/\/[a-z0-9.-]+/gi)].map(m => m[0].toLowerCase());
+  assert.deepEqual([...new Set(urls)].filter(u => !/your-api\.example|api\.github\.com/.test(u)), [], '只有占位地址');
+});
+
+await t('v1.6.1 格式检查也认订阅源（阅读 RssSource）：类型、缺字段、不支持的字段、第一个分类地址', () => {
+  const rss = [{ sourceUrl: 'https://your-api.example/feed', sourceName: '订阅一', sourceGroup: '新闻', ruleArticles: 'li', ruleTitle: 'a@text', injectJs: 'x', style: 'body{}' },
+    { sourceUrl: 'https://your-api.example/one', sourceName: '单页', singleUrl: true }, { sourceUrl: 'https://your-api.example/feed', sourceName: '重复', ruleArticles: 'li' }];
+  const r = api.checkSources(JSON.stringify([...rss, fixture.cases[0].source]));
+  assert.equal(r.stats.rss, 3); assert.equal(r.stats.novel, 1);
+  assert.equal(r.items[0].kind, 'rss'); assert.deepEqual(r.items[0].issues.map(x => x.label), ['网页注入 JS', '网页样式']);
+  assert.equal(r.items[1].single, true);
+  assert.equal(r.stats.dup, 2);
+  assert.deepEqual(r.items[2].missing, ['ruleTitle']);
+  assert.ok(!api.isRssSource({ bookSourceUrl: 'https://your-api.example', sourceUrl: 'x', sourceName: 'y' }), '有 bookSourceUrl 的是书源');
+  assert.equal(api.rssFirstUrl({ sourceUrl: 'https://your-api.example', sortUrl: '甲::/list?p={{page}}\n乙::/b' }), 'https://your-api.example/list?p=1');
+  assert.equal(api.rssFirstUrl({ sourceUrl: 'https://your-api.example', sortUrl: '[{"title":"a","url":"https://your-api.example/j"}]' }), 'https://your-api.example/j');
+  assert.equal(api.rssFirstUrl({ sourceUrl: 'https://your-api.example', sortUrl: '@js:1' }), '');
+  assert.equal(api.rssFirstUrl({ sourceUrl: 'https://your-api.example/feed' }), 'https://your-api.example/feed');
+});
+
+await t('v1.6.1 整个后台页面没有 emoji（提示用 CSS 图标，状态用 ✓ / ✗ / ! 文字）', () => {
+  const bad = [...html.matchAll(/[\p{Extended_Pictographic}\u{FE0F}]/gu)].map(m => m[0]);
+  assert.deepEqual([...new Set(bad)], [], '页面里不能有 emoji');
+  assert.ok(html.includes('.hint.tip::before'), '提示前的 CSS 图标');
+  assert.ok(html.includes('id="setupBtn"'), '连接按钮');
+});
+
+console.log(`\n${passed}/15 admin checks passed`);

@@ -29,6 +29,8 @@ data class ReaderConfig(
     val shelfTab: Int = 0,
     val searchConcurrency: Int = 4,
     val searchTimeoutSec: Int = 20,
+    /** v1.6.1 订阅里删掉的书源：本机改过的也删（默认）；打开后保留并标「已从订阅移除」 */
+    val keepEditedSubSources: Boolean = false,
 )
 
 class ReaderPrefs(context: Context) {
@@ -55,6 +57,7 @@ class ReaderPrefs(context: Context) {
         shelfTab = sp.getInt("shelfTab", 0),
         searchConcurrency = sp.getInt("searchConcurrency", 4),
         searchTimeoutSec = sp.getInt("searchTimeoutSec", 20),
+        keepEditedSubSources = sp.getBoolean("keepEditedSubSources", false),
     )
 
     fun update(f: (ReaderConfig) -> ReaderConfig) {
@@ -67,6 +70,7 @@ class ReaderPrefs(context: Context) {
             .putBoolean("comicStrip", n.comicStrip).putStringSet("hiddenGroups", n.hiddenGroups)
             .putString("checkKeyword", n.checkKeyword).putInt("shelfSort", n.shelfSort).putInt("shelfTab", n.shelfTab)
             .putInt("searchConcurrency", n.searchConcurrency.coerceIn(1, 8)).putInt("searchTimeoutSec", n.searchTimeoutSec.coerceIn(5, 60))
+            .putBoolean("keepEditedSubSources", n.keepEditedSubSources)
             .apply()
         _state.value = load()
     }

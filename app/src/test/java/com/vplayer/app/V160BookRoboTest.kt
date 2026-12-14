@@ -252,12 +252,12 @@ class V160BookRoboTest {
         assertEquals("", sub.error)
         assertEquals(hitsBefore + 1, mock.hits["/subs/sources.json"]!!.get())
         assertEquals("我改过的A", m.sources.entity(a.url)!!.name)
-        // 上游变了：A 保留本机修改，B 标记上游已删除（不删），C 新增
+        // 上游变了：A 保留本机修改，B 被删掉（v1.6.1 起镜像删除，以前只标记），C 新增
         mock.subsVersion = 2
         sub = m.sources.updateSub(sub)
         assertEquals(2, sub.count)
         assertEquals("我改过的A", m.sources.entity(a.url)!!.name)
-        assertTrue(m.sources.entity("${mock.base}/subB")!!.removedUpstream)
+        assertEquals(null, m.sources.entity("${mock.base}/subB"))
         assertEquals("订阅C", m.sources.entity("${mock.base}/subC")!!.name)
         // 网页、10MB、超时
         m.sources.addLocalSub("网页", "${mock.base}/subs/page.html")
@@ -270,10 +270,10 @@ class V160BookRoboTest {
         assertTrue(m.sources.updateSub(m.db.sources().subs().first { it.name == "慢" }).error.isNotBlank())
         mock.slowMs = 0
         try { m.sources.addLocalSub("x", "ftp://a"); throw AssertionError() } catch (e: IllegalArgumentException) { }
-        // 后台把订阅删了：订阅没了，书源还在
+        // 后台把订阅删了：订阅和它的书源都删掉（v1.6.1 起；以前书源保留）
         m.sources.syncAdminSubs(emptyList())
         assertTrue(m.db.sources().subs().none { it.fromAdmin })
-        assertNotNull(m.sources.entity("${mock.base}/subC"))
+        assertEquals(null, m.sources.entity("${mock.base}/subC"))
     }
 
     @Test fun sourceCheck() = runBlocking {

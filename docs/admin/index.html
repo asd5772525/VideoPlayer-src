@@ -32,6 +32,8 @@ header{position:sticky;top:0;z-index:20;background:rgba(11,11,12,.92);backdrop-f
 .sp{flex:1}
 .hint{background:#ffffff08;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;color:#c7c7cc;font-size:13px;margin:14px 0}
 .hint b{color:#fff}
+.hint.tip::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:8px;vertical-align:2px}
+.ico-dl{display:inline-block;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 2px 3px}
 .sec{margin:18px 0 10px;display:flex;align-items:center;gap:8px}
 .sec h2{font-size:16px;flex:1}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:10px;position:relative}
@@ -159,6 +161,22 @@ details.fold[open]>summary{margin-bottom:6px}
 .ip.logo img{padding:8%;object-fit:contain}
 .brandrow{display:flex;align-items:center;gap:12px;margin-top:8px}
 .brandname{font-size:13px;color:var(--txt)}
+/* v1.6.1 分区（影视 | 小说漫画 | 日志）、书源测试、报错日志 */
+.areas{display:flex;gap:6px;padding:0 0 8px}
+.areas button{flex:0 0 auto;background:var(--card2);border:1px solid var(--line);color:var(--sub);font-size:13px;padding:6px 14px;border-radius:10px;cursor:pointer;font-family:inherit}
+.areas button.on{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600}
+.bt-item,.lg-item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;min-width:0}
+.bt-item .bt-h,.lg-item .lg-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
+.bt-item .bt-name{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.bt-item .bt-url,.lg-item .lg-sub{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
+.bt-issue{font-size:12px;color:var(--warn);margin-top:4px}
+.bt-err{font-size:12px;color:var(--bad);margin-top:4px}
+.bt-res{margin-top:8px;font-size:12px}
+.bt-step{background:var(--card2);border-radius:8px;padding:8px 10px;margin-top:6px;overflow-wrap:anywhere}
+pre.code{background:#0e0e10;border:1px solid var(--line);border-radius:8px;padding:8px;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto;margin-top:6px;color:#c7c7cc}
+.lg-item{cursor:pointer}.lg-item .lg-msg{font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+.lg-count{margin-left:auto;color:var(--acc);font-size:12px;font-weight:600}
+@media(min-width:900px){#btList{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-items:start}}
 </style>
 </head>
 <body>
@@ -168,16 +186,24 @@ details.fold[open]>summary{margin-bottom:6px}
       <div class="logo"><svg viewBox="18 18 72 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="lgHead" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c1f"/><stop offset="1" stop-color="#0b0b0c"/></linearGradient></defs><rect x="0" y="0" width="108" height="108" fill="url(#lgHead)"/><path d="M50.98,46.7 A10.32,10.32 0 1,0 54,54 M47.12,54 H74.64 M62.6,43.68 V64.32 M74.64,43.68 V64.32" fill="none" stroke="#e8b04b" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <h1><span id="brandTitle">GH影视</span> · 管理后台<small id="repoLabel">未连接仓库</small></h1>
       <button class="btn sm" onclick="reloadAll()" title="从 GitHub 重新读取配置">⟳<span class="lbl"> 刷新</span></button>
-      <button class="btn sm" id="btnOffline" onclick="downloadOffline()" title="下载离线后台：把这个后台保存成一个本地 HTML 文件，打不开 GitHub Pages 时双击就能用">⬇<span class="lbl"> 下载离线后台</span></button>
-      <button class="btn sm" onclick="openSetup()" title="仓库、令牌、API 地址与管理密码">⚙ 连接</button>
+      <button class="btn sm" id="btnOffline" onclick="downloadOffline()" title="下载离线后台：把这个后台保存成一个本地 HTML 文件，打不开 GitHub Pages 时双击就能用"><i class="ico-dl"></i><span class="lbl"> 下载离线后台</span></button>
+      <button class="btn sm" id="setupBtn" onclick="openSetup()" title="仓库、令牌、API 地址与管理密码">连接</button>
     </div>
     <div id="netErr" class="res bad hidden" style="margin:0 0 8px"></div>
+    <nav class="areas" id="areas">
+      <button data-a="video" class="on">影视</button>
+      <button data-a="books">小说漫画</button>
+      <button data-a="logs">日志</button>
+    </nav>
     <nav class="tabs" id="tabs">
-      <button data-t="sources" class="on">播放源</button>
-      <button data-t="parses">通用解析</button>
-      <button data-t="player">播放器设置</button>
-      <button data-t="notice">公告</button>
-      <button data-t="release">版本与发布</button>
+      <button data-t="sources" data-area="video" class="on">播放源</button>
+      <button data-t="parses" data-area="video">通用解析</button>
+      <button data-t="player" data-area="video">播放器设置</button>
+      <button data-t="notice" data-area="video">公告</button>
+      <button data-t="release" data-area="video">版本与发布</button>
+      <button data-t="booksubs" data-area="books">书源订阅</button>
+      <button data-t="booktest" data-area="books">书源测试</button>
+      <button data-t="logs" data-area="logs">报错日志</button>
     </nav>
   </div>
 </header>
@@ -187,21 +213,21 @@ details.fold[open]>summary{margin-bottom:6px}
 
   <!-- 播放源 -->
   <section id="t-sources" class="hidden">
-    <div class="hint">💡 <b>播放源</b>就是苹果CMS（v10）的采集接口地址，例如 <code>https://your-api.example/api.php/provide/vod</code>。
+    <div class="hint tip"><b>播放源</b>就是苹果CMS（v10）的采集接口地址，例如 <code>https://your-api.example/api.php/provide/vod</code>。
       改完点底部「仅保存」，<b>手机约 1 分钟内自动同步，不用编译</b>（下次「编译发布」时也会内置进 App，作为离线兜底）。拖动卡片（或点 ↑↓）调整顺序，带「默认」标记的源是用户还没测速时的首页默认源。<br>
       如果某个源的播放地址不是 m3u8 / mp4 直链，可以在添加或「编辑」这个源时，顺手填上它的<b>解析接口（可选）</b>，大多数源都不需要。<br>
-      测速用「⚡ 一键测速」（在 GitHub 服务器上测，不受浏览器跨域限制）；App 里也有「播放源测速」，按用户自己的网络选最快的源。</div>
+      测速用「一键测速」（在 GitHub 服务器上测，不受浏览器跨域限制）；App 里也有「播放源测速」，按用户自己的网络选最快的源。</div>
     <div class="row">
       <button class="btn pri big" onclick="openAdd('sources')">＋ 添加播放源</button>
-      <button class="btn" onclick="openBulk('sources')">📋 批量添加</button>
+      <button class="btn" onclick="openBulk('sources')">批量添加</button>
       <span class="sp"></span>
-      <button class="btn" onclick="runSpeedTest()" title="在 GitHub 服务器上测试所有源，不受浏览器跨域限制">⚡ 一键测速</button>
+      <button class="btn" onclick="runSpeedTest()" title="在 GitHub 服务器上测试所有源，不受浏览器跨域限制">一键测速</button>
     </div>
     <div class="row" style="margin-top:8px">
       <button class="btn sm" onclick="sortBySpeed()" title="按测速结果排序：快的在前，失败的在最后">⇅ 按速度排序</button>
-      <button class="btn sm danger" onclick="cleanDead()" title="把测速失败的源移到「已移除」（可以恢复）">🧹 一键清理失效源</button>
+      <button class="btn sm danger" onclick="cleanDead()" title="把测速失败的源移到「已移除」（可以恢复）">一键清理失效源</button>
     </div>
-    <div id="speedBanner" class="banner hidden"><span>✅ <b>测速结果已保存</b>（排序 / 自动移除已写进仓库）。测速不会编译，手机约 1 分钟内自动同步新的顺序。</span><span class="sp"></span>
+    <div id="speedBanner" class="banner hidden"><span>✓ <b>测速结果已保存</b>（排序 / 自动移除已写进仓库）。测速不会编译，手机约 1 分钟内自动同步新的顺序。</span><span class="sp"></span>
       <button class="btn sm ghost" onclick="hideSpeedBanner()">知道了</button></div>
     <div class="sec"><h2>播放源列表 <span class="tag" id="srcCount">0</span></h2><span class="meta" id="statusTime"></span></div>
     <div id="srcList"></div>
@@ -209,26 +235,18 @@ details.fold[open]>summary{margin-bottom:6px}
       <div class="sec"><h2>已自动移除的源</h2><span class="meta">连续 3 次测速失败会被自动移除，可随时恢复</span></div>
       <div id="srcRemoved"></div>
     </div>
-    <!-- v1.6 书源订阅（小说 / 漫画） -->
-    <div class="card" id="bookSubsCard" style="margin-top:18px">
-      <details class="fold" id="bookSubsBox" style="margin-top:0"><summary>书源订阅（小说 / 漫画） <span class="opt-tag">可选</span><span class="setmark hidden" id="bookSubsMark"></span></summary>
-        <div class="meta" style="margin-top:6px">填返回书源 JSON 的地址（不是网页）。App 不带任何书源。改完点「仅保存」，手机约 1 分钟同步，不用编译。</div>
-        <div class="bs-grid" id="bsList"></div>
-        <div class="row"><button class="btn" id="bsAddBtn" onclick="bsAdd()">＋ 添加订阅</button><span class="meta" id="bsCount"></span></div>
-      </details>
-    </div>
   </section>
 
   <!-- 通用解析 -->
   <section id="t-parses" class="hidden">
-    <div class="hint">💡 <b>这一页可以不填。</b>解析接口一般跟着播放源走：在「播放源」页添加或编辑某个源时，直接在它的「解析接口（可选）」里填，只给那个源用。<br>
+    <div class="hint tip"><b>这一页可以不填。</b>解析接口一般跟着播放源走：在「播放源」页添加或编辑某个源时，直接在它的「解析接口（可选）」里填，只给那个源用。<br>
       这里的<b>通用解析</b>是所有源共用的兜底：某个源自己的解析都失败了、或者没填时，App 会按测速顺序依次尝试这些。<br>
       格式：解析地址的<b>前缀</b>，App 会把播放地址拼在后面，例如 <code>https://your-parse.example/?url=</code>；类型「JSON」= 接口返回 <code>{"url":"真实地址"}</code>，「网页嗅探」= 接口返回网页，App 在后台打开网页抓视频地址。</div>
     <div class="row">
       <button class="btn pri big" onclick="openAdd('parses')">＋ 添加通用解析</button>
-      <button class="btn" onclick="openBulk('parses')">📋 批量添加</button>
+      <button class="btn" onclick="openBulk('parses')">批量添加</button>
       <span class="sp"></span>
-      <button class="btn" onclick="runSpeedTest()">⚡ 一键测速</button>
+      <button class="btn" onclick="runSpeedTest()">一键测速</button>
     </div>
     <div class="sec"><h2>通用解析 <span class="tag" id="parCount">0</span> <span class="opt-tag">可选</span></h2></div>
     <div id="parList"></div>
@@ -244,14 +262,14 @@ details.fold[open]>summary{margin-bottom:6px}
 
   <!-- 播放器 -->
   <section id="t-player" class="hidden">
-    <div class="hint">💡 这些是 App 的<b>默认设置</b>（「仅保存」后约 1 分钟同步到手机）。用户在 App 里自己改过的设置会保留，不会被覆盖。<br>
+    <div class="hint tip">这些是 App 的<b>默认设置</b>（「仅保存」后约 1 分钟同步到手机）。用户在 App 里自己改过的设置会保留，不会被覆盖。<br>
       <b>播放内核</b>：「自动」= 先用 ExoPlayer（起播快、去广告最完整），遇到它不支持的格式自动换 IJK（FFmpeg，格式最全）。每个播放源也可以在「编辑」里单独指定首选内核。</div>
     <div class="card" id="playerForm"></div>
   </section>
 
   <!-- 公告 -->
   <section id="t-notice" class="hidden">
-    <div class="hint">💡 公告会显示在 App 首页顶部，用户可以关闭。修改公告内容后，关闭过的用户会再次看到新公告。</div>
+    <div class="hint tip">公告会显示在 App 首页顶部，用户可以关闭。修改公告内容后，关闭过的用户会再次看到新公告。</div>
     <div class="card">
       <div class="opt"><div class="l">显示公告<small>关闭后 App 不显示任何公告</small></div><label class="sw"><input type="checkbox" id="nEnabled"><span></span></label></div>
       <label class="f">标题</label><input type="text" id="nTitle" maxlength="20" placeholder="公告">
@@ -263,7 +281,7 @@ details.fold[open]>summary{margin-bottom:6px}
 
   <!-- 版本与发布 -->
   <section id="t-release" class="hidden">
-    <div class="hint">💡 <b>改配置不用编译</b>：播放源、解析接口、播放器默认值、公告、加速域名，点底部「<b>仅保存</b>」就行——App 启动 / 下拉刷新时自动同步，手机约 1 分钟内生效（还没装上新版的旧 App 除外）。<br>
+    <div class="hint tip"><b>改配置不用编译</b>：播放源、解析接口、播放器默认值、公告、加速域名，点底部「<b>仅保存</b>」就行——App 启动 / 下拉刷新时自动同步，手机约 1 分钟内生效（还没装上新版的旧 App 除外）。<br>
       <b>「编译发布」只在需要更新 App 本身时用</b>（新版本的功能 / 修复、改应用名称和图标等）：GitHub 编译 APK（约 5~10 分钟）→ 创建 Release 并更新 update.json → 已安装的 App 弹出更新。编译时也会把当前配置打包进 App，作为离线兜底。<br>
       <b>推送代码会自动编译并发布；仅改配置不会编译</b>：往 main 推送 / 上传 App 代码（app/、gradle、branding/ 等）后 GitHub 会自动编译、发布新版并推送更新；连续上传几次只发布最后一次。<br>
       「一键测速」只把结果存进仓库，不会编译。</div>
@@ -303,12 +321,12 @@ details.fold[open]>summary{margin-bottom:6px}
       <label class="f">更新说明（每行一条，会显示在 App 的更新弹窗里）</label>
       <textarea id="relLog" placeholder="新增播放源&#10;修复若干问题"></textarea>
       <div class="opt"><div class="l">强制更新<small>开启后旧版本必须更新才能继续使用（慎用）</small></div><label class="sw"><input type="checkbox" id="relForce"><span></span></label></div>
-      <div class="row" style="margin-top:8px"><button class="btn" onclick="triggerBuild()">🚀 不改配置，直接编译发布</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn" onclick="triggerBuild()">不改配置，直接编译发布</button></div>
     </div>
     <div class="card">
       <div class="sec" style="margin-top:0"><h2>当前线上版本</h2><button class="btn sm" onclick="loadRelease()">⟳</button></div>
       <div id="relInfo" class="meta">加载中…</div>
-      <div class="row" style="margin-top:10px"><button class="btn" id="liveBtn" onclick="checkLiveUpdate()">🔎 检查线上更新文件</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="liveBtn" onclick="checkLiveUpdate()">检查线上更新文件</button></div>
       <div id="liveRes" style="overflow-wrap:anywhere;word-break:break-word"></div>
     </div>
     <div class="card">
@@ -319,6 +337,70 @@ details.fold[open]>summary{margin-bottom:6px}
       <div class="sec" style="margin-top:0"><h2>最近的测速</h2></div>
       <div id="checkRuns" class="meta">加载中…</div>
     </div>
+  </section>
+
+  <!-- v1.6.1 小说漫画：书源订阅 -->
+  <section id="t-booksubs" class="hidden">
+    <div class="hint"><b>小说漫画</b>和影视分开管理。App 不带任何书源，书源由你自己添加。订阅改完点底部「仅保存」，手机约 1 分钟同步，不用编译。</div>
+    <!-- v1.6 书源订阅（小说 / 漫画） -->
+    <div class="card" id="bookSubsCard">
+      <details class="fold" id="bookSubsBox" style="margin-top:0" open><summary>书源订阅（小说 / 漫画） <span class="opt-tag">可选</span><span class="setmark hidden" id="bookSubsMark"></span></summary>
+        <div class="meta" style="margin-top:6px">填返回书源 / 订阅源 JSON 的地址（不是网页），两种混在一起也行，App 自动区分。订阅里删掉的源、这里删掉的订阅，手机同步后也会删掉（手动导入的不动）。改完点「仅保存」，手机约 1 分钟同步，不用编译。</div>
+        <div class="bs-grid" id="bsList"></div>
+        <div class="row"><button class="btn" id="bsAddBtn" onclick="bsAdd()">＋ 添加订阅</button><span class="meta" id="bsCount"></span></div>
+      </details>
+    </div>
+    <div class="card" id="bookCfgCard">
+      <div class="sec" style="margin-top:0"><h2>阅读设置</h2></div>
+      <div class="meta" id="bookCfgInfo">config.json 里目前没有阅读相关的默认设置。字体、翻页、去广告在手机「我的 → 阅读设置」里改，只对那台手机生效。</div>
+    </div>
+  </section>
+
+  <!-- v1.6.1 小说漫画：书源测试 -->
+  <section id="t-booktest" class="hidden">
+    <div class="hint">先在浏览器里<b>检查格式</b>（不联网）；再经你自己的 Worker 做<b>联网测试</b>（只测搜索和第一本的详情页）。需要 JS 或复杂规则的书源，请在 App 内「书源调试」测试，开了「上传错误日志」后结果会显示在这里。</div>
+    <div class="card">
+      <label class="f" for="btText">书源 JSON（单个对象或数组）</label>
+      <textarea id="btText" spellcheck="false" placeholder='[{"bookSourceName":"名称","bookSourceUrl":"https://your-api.example","searchUrl":"/search?q={{key}}","ruleSearch":{"bookList":"..."}}]' style="min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px"></textarea>
+      <div class="row" style="margin-top:8px">
+        <label class="btn" for="btFile">选择文件</label><input type="file" id="btFile" accept=".json,.txt,application/json" class="hidden">
+        <input type="url" id="btUrl" placeholder="或填订阅地址 https://your-api.example/sources.json" style="flex:1;min-width:180px">
+        <button class="btn" id="btUrlBtn" onclick="btLoadUrl()">读取</button>
+      </div>
+      <div class="row" id="btSubPick" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn pri" id="btCheckBtn" onclick="btCheck()">检查格式</button>
+        <input type="text" id="btKey" value="我的" maxlength="20" style="width:110px" title="联网测试用的搜索关键字">
+        <button class="btn" id="btNetAll" onclick="btNetAll()" disabled>联网测试全部</button>
+        <span class="sp"></span>
+        <button class="btn sm" onclick="btLoadPhone()">刷新手机结果</button>
+      </div>
+      <div class="meta" id="btWorker" style="margin-top:8px"></div>
+    </div>
+    <div id="btSummary"></div>
+    <div id="btList"></div>
+  </section>
+
+  <!-- v1.6.1 报错日志 -->
+  <section id="t-logs" class="hidden">
+    <div class="hint">手机里打开「我的 → 错误日志 → 上传错误日志到后台」后，错误会打码后传到你的 Worker（要先绑定 KV：LOGS，见 README「报错日志」）。相同堆栈合并计数，保留最近 500 条 / 7 天。点「复制给开发者」把摘要发给开发者即可。</div>
+    <div class="card">
+      <div class="row">
+        <button class="btn pri" id="lgLoad" onclick="lgLoad()">读取日志</button>
+        <select id="lgCat" style="width:auto" onchange="lgRender()"><option value="">全部分类</option></select>
+        <select id="lgVer" style="width:auto" onchange="lgRender()"><option value="">全部版本</option></select>
+        <select id="lgTime" style="width:auto" onchange="lgRender()"><option value="0">全部时间</option><option value="3600000">1 小时内</option><option value="86400000">24 小时内</option><option value="604800000">7 天内</option></select>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="lgDev" onclick="lgCopyDev()" disabled>复制给开发者</button>
+        <button class="btn" id="lgCopyAll" onclick="lgCopyAll()" disabled>复制全部</button>
+        <button class="btn" id="lgExport" onclick="lgExport()" disabled>导出 txt</button>
+        <span class="sp"></span>
+        <button class="btn danger" id="lgClear" onclick="lgClear()" disabled>清空</button>
+      </div>
+      <div class="meta" id="lgState" style="margin-top:8px"></div>
+    </div>
+    <div id="lgList"></div>
   </section>
 </main>
 
@@ -387,7 +469,7 @@ const NET_HINT = '连接 GitHub 失败：大陆网络可尝试 离线后台 / �
 function showNetErr(on) {
   const el = $('#netErr'); if (!el) return;
   el.classList.toggle('hidden', !on);
-  if (on) el.innerHTML = `⚠ ${NET_HINT}<div class="row" style="margin-top:8px"><button class="btn sm" onclick="downloadOffline()">⬇ 下载离线后台</button><button class="btn sm" onclick="openSetup()">设置 API 地址</button><button class="btn sm" onclick="reloadAll()">重试</button></div><div class="meta" style="margin-top:6px">当前 API 地址：${esc(apiBase())}</div>`;
+  if (on) el.innerHTML = `${NET_HINT}<div class="row" style="margin-top:8px"><button class="btn sm" onclick="downloadOffline()">下载离线后台</button><button class="btn sm" onclick="openSetup()">设置 API 地址</button><button class="btn sm" onclick="reloadAll()">重试</button></div><div class="meta" style="margin-top:6px">当前 API 地址：${esc(apiBase())}</div>`;
 }
 function downloadOffline() {
   const a = document.createElement('a');
@@ -418,7 +500,7 @@ const dec = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, 
 /* ================= GitHub API ================= */
 async function gh(path, opts = {}) {
   // v1.3.1：所有 API 请求都带令牌；没有令牌绝不发写请求（自有域名 Worker 的出口 IP 是共享的，不能匿名改仓库）
-  if (!conf.token) { const e = new Error('请先在「⚙ 连接」里填写 GitHub 令牌'); e.status = 401; throw e }
+  if (!conf.token) { const e = new Error('请先在「连接」里填写 GitHub 令牌'); e.status = 401; throw e }
   let r;
   try {
     r = await fetch(apiBase() + path, {
@@ -597,17 +679,22 @@ async function reloadAll() {
     renderAll(); loadRelease(); loadBrandIcon();
   } catch (e) {
     $('#loading').innerHTML = e.network
-      ? `<div class="res bad">${esc(NET_HINT)}</div><br><button class="btn pri" onclick="reloadAll()">重试</button> <button class="btn" onclick="openSetup()">设置 API 地址</button> <button class="btn" onclick="downloadOffline()">⬇ 下载离线后台</button>`
+      ? `<div class="res bad">${esc(NET_HINT)}</div><br><button class="btn pri" onclick="reloadAll()">重试</button> <button class="btn" onclick="openSetup()">设置 API 地址</button> <button class="btn" onclick="downloadOffline()">下载离线后台</button>`
       : `<div class="res bad">读取失败：${esc(e.message)}<br>请检查仓库名、分支和令牌权限。</div><br><button class="btn pri" onclick="openSetup()">重新设置</button>`;
   }
 }
 
 /* ================= 渲染 ================= */
 function switchTab(t) {
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  // v1.6.1 分区：只显示当前分区的标签
+  const area = areaOf(t);
+  lastTab[area] = t;
+  document.querySelectorAll('#areas button').forEach(b => b.classList.toggle('on', b.dataset.a === area));
+  document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === t); b.classList.toggle('hidden', (b.dataset.area || 'video') !== area) });
   document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
   $('#t-' + t).classList.remove('hidden');
   if (t === 'release') loadRelease();
+  if (t === 'booktest') { btWorkerLine(); btRenderSubs(); if (bt.items && bt.items.length) btRenderList() }
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => switchTab(b.dataset.t));
 
@@ -625,18 +712,18 @@ async function testMirror(u) {
   const box = $('#mirrorRes');
   if (!isMirror(u)) { box.innerHTML = '<div class="res bad">请先填写 https://域名，例如 https://gh.example.com</div>'; return }
   box.innerHTML = '<div class="res info">测试中…</div>';
-  // check 返回 { msg, warn }：warn=true 显示 ⚠️（能用但有问题）
+  // check 返回 { msg, warn }：warn=true 显示 !（能用但有问题）
   const one = async (label, path, check, opts) => {
     const t0 = performance.now(), ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 8000);
     let r;
     try {
       try { r = await fetch(u + path, { ...(opts || {}), signal: ctrl.signal, cache: 'no-store' }) }
-      catch (e) { return { level: 'bad', html: `<div>❌ ${label}：${e.name === 'AbortError' ? '超时（8 秒）' : '浏览器拦截（CORS）或网络失败'}</div>` } }
-      if (!r.ok) return { level: 'bad', html: `<div>❌ ${label}：HTTP ${r.status}${r.status === 404 ? '（Worker 没有这个路由，可能是旧版 worker.js）' : r.status === 401 ? '（令牌无效）' : r.status === 403 ? '（OWNER / REPO 不匹配或额度用完）' : ''}</div>` };
+      catch (e) { return { level: 'bad', html: `<div>✗ ${label}：${e.name === 'AbortError' ? '超时（8 秒）' : '浏览器拦截（CORS）或网络失败'}</div>` } }
+      if (!r.ok) return { level: 'bad', html: `<div>✗ ${label}：HTTP ${r.status}${r.status === 404 ? '（Worker 没有这个路由，可能是旧版 worker.js）' : r.status === 401 ? '（令牌无效）' : r.status === 403 ? '（OWNER / REPO 不匹配或额度用完）' : ''}</div>` };
       const res = await check(r);
       const ms = Math.round(performance.now() - t0);
-      return { level: res.warn ? 'warn' : 'ok', html: `<div>${res.warn ? '⚠️' : '✅'} ${label}：${res.msg}（${ms}ms）</div>` };
-    } catch (e) { return { level: 'bad', html: `<div>❌ ${label}：${esc(e.name === 'AbortError' ? '超时（8 秒）' : e.message)}</div>` } } finally { clearTimeout(tm) }
+      return { level: res.warn ? 'warn' : 'ok', html: `<div>${res.warn ? '!' : '✓'} ${label}：${res.msg}（${ms}ms）</div>` };
+    } catch (e) { return { level: 'bad', html: `<div>✗ ${label}：${esc(e.name === 'AbortError' ? '超时（8 秒）' : e.message)}</div>` } } finally { clearTimeout(tm) }
   };
   const auth = conf.token ? { headers: { 'Authorization': 'Bearer ' + conf.token, 'Accept': 'application/vnd.github+json' } } : undefined;
   const lines = await Promise.all([
@@ -652,7 +739,7 @@ async function testMirror(u) {
     }, auth),
   ]);
   const level = lines.some(l => l.level === 'bad') ? 'bad' : lines.some(l => l.level === 'warn') ? 'warn' : 'ok';
-  box.innerHTML = `<div class="res ${level === 'bad' ? 'warn' : level}">${lines.map(l => l.html).join('')}${level !== 'bad' ? `<div style="margin-top:6px">可以把「⚙ 连接」里的 API 地址设为 <code>${esc(u)}/api</code></div>` : '<div style="margin-top:6px">失败项请对照 README「用自己的域名加速」检查 Worker 的 OWNER / REPO 和域名绑定；更新过 App 源码后，Cloudflare 上的 worker.js 需要重新粘贴</div>'}</div>`;
+  box.innerHTML = `<div class="res ${level === 'bad' ? 'warn' : level}">${lines.map(l => l.html).join('')}${level !== 'bad' ? `<div style="margin-top:6px">可以把「连接」里的 API 地址设为 <code>${esc(u)}/api</code></div>` : '<div style="margin-top:6px">失败项请对照 README「用自己的域名加速」检查 Worker 的 OWNER / REPO 和域名绑定；更新过 App 源码后，Cloudflare 上的 worker.js 需要重新粘贴</div>'}</div>`;
 }
 function renderAll() { renderList('sources'); renderList('parses'); renderPlayer(); renderNotice(); renderMirror(); renderBrand(); renderBookSubs(); refreshBar(); if (document.querySelector('main section:not(.hidden)') == null) switchTab('sources') }
 
@@ -725,7 +812,7 @@ function ownedOf(src) { return cfg.parses.filter(p => p.owner === src.key) }
 function ownedLines(src) { const m = {}; Object.entries(src.lineParses || {}).forEach(([n, ks]) => ks.forEach(k => { (m[k] = m[k] || []).push(n) })); return m }
 function sourceChips(it) {
   const parts = [], owned = ownedOf(it), ownKeys = new Set(owned.map(p => p.key)), lines = ownedLines(it);
-  if (owned.length) parts.push(`<span class="meta">🔗 解析接口</span>${owned.map(p => chip(p.key) + (lines[p.key] && !(it.parses || []).includes(p.key) ? `<span class="meta">（仅线路 ${esc(lines[p.key].join('、'))}）</span>` : '')).join('')}`);
+  if (owned.length) parts.push(`<span class="meta">解析接口</span>${owned.map(p => chip(p.key) + (lines[p.key] && !(it.parses || []).includes(p.key) ? `<span class="meta">（仅线路 ${esc(lines[p.key].join('、'))}）</span>` : '')).join('')}`);
   const g = (it.parses || []).filter(k => !ownKeys.has(k));
   if (g.length) parts.push(`<span class="meta">优先通用解析</span>${g.map(chip).join('')}`);
   Object.entries(it.lineParses || {}).forEach(([n, ks]) => { const gk = ks.filter(k => !ownKeys.has(k)); if (gk.length) parts.push(`<span class="meta">线路「${esc(n)}」</span>${gk.map(chip).join('')}`) });
@@ -1087,7 +1174,7 @@ function renderNotice() {
   $('#nEnabled').checked = !!n.enabled; $('#nTitle').value = n.title || ''; $('#nText').value = n.text || ''; $('#nLink').value = n.link || '';
   const upd = () => {
     n.enabled = $('#nEnabled').checked; n.title = $('#nTitle').value.trim() || '公告'; n.text = $('#nText').value.trim(); n.link = $('#nLink').value.trim();
-    $('#nPreview').innerHTML = n.enabled && n.text ? `📣 <b>${esc(n.title)}</b>：${esc(n.text)}${n.link ? ' ›' : ''}` : '<span style="color:var(--sub)">（App 中不显示公告）</span>';
+    $('#nPreview').innerHTML = n.enabled && n.text ? `<b>${esc(n.title)}</b>：${esc(n.text)}${n.link ? ' ›' : ''}` : '<span style="color:var(--sub)">（App 中不显示公告）</span>';
     refreshBar();
   };
   ['#nEnabled', '#nTitle', '#nText', '#nLink'].forEach(s => $(s).oninput = $(s).onchange = upd); upd();
@@ -1119,8 +1206,8 @@ function validate() {
   return errs;
 }
 /* ================= v1.6 书源订阅 ================= */
-const BS_TYPES = ['novel', 'comic', 'mixed'];
-const BS_LABEL = { novel: '小说', comic: '漫画', mixed: '混合' };
+const BS_TYPES = ['novel', 'comic', 'mixed', 'rss'];
+const BS_LABEL = { novel: '小说', comic: '漫画', mixed: '混合', rss: '订阅源' };
 function normBookSubs(a) {
   return (Array.isArray(a) ? a : []).filter(b => b && typeof b === 'object').map(b => ({ name: String(b.name || ''), url: String(b.url || '').trim(), enabled: b.enabled !== false, type: BS_TYPES.includes(b.type) ? b.type : 'mixed' }));
 }
@@ -1196,33 +1283,33 @@ function summaryHtml() {
         const ownSig = c => J(c.parses.filter(p => p.owner === x.key).map(p => [p.name, p.url, p.type, p.headers, p.timeout, p.jsonPath]));
         if (J(y.parses) !== J(z.parses) || J(y.lineParses) !== J(z.lineParses) || ownSig(old) !== ownSig(now)) {
           const lp = Object.entries(z.lineParses).map(([n, ks]) => `线路「${esc(n)}」→ ${ks.map(nmK).join('、')}`);
-          out.push(`🔗 「${nm(x, f)}」解析接口：${z.parses.length ? z.parses.map(nmK).join('、') : '不指定（直链直接播，非直链用通用解析）'}${lp.length ? '；' + lp.join('；') : ''}`);
+          out.push(`「${nm(x, f)}」解析接口：${z.parses.length ? z.parses.map(nmK).join('、') : '不指定（直链直接播，非直链用通用解析）'}${lp.length ? '；' + lp.join('；') : ''}`);
         }
-        if ((y.kernel || '') !== (z.kernel || '')) out.push(`🎬 「${nm(x, f)}」首选内核：${esc(KERNEL_NAME[z.kernel] || '跟随 App 设置')}`);
+        if ((y.kernel || '') !== (z.kernel || '')) out.push(`「${nm(x, f)}」首选内核：${esc(KERNEL_NAME[z.kernel] || '跟随 App 设置')}`);
         if (J(y.adFilter && adIsDefault(y.adFilter) ? null : y.adFilter) !== J(z.adFilter && adIsDefault(z.adFilter) ? null : z.adFilter)) {
           const a = z.adFilter;
-          out.push(`🧹 「${nm(x, f)}」去广告：${a && !a.enabled ? '本源关闭' : a ? `智能识别 + ${a.keywords.length} 个关键词${a.regex ? ' + 正则' : ''}` : '智能识别（默认）'}`);
+          out.push(`「${nm(x, f)}」去广告：${a && !a.enabled ? '本源关闭' : a ? `智能识别 + ${a.keywords.length} 个关键词${a.regex ? ' + 正则' : ''}` : '智能识别（默认）'}`);
         }
       });
       added.forEach(x => {
         const z = normalize({ sources: [x] }).sources[0], a = z.adFilter;
-        if (z.kernel) out.push(`🎬 「${nm(x, f)}」首选内核：${esc(KERNEL_NAME[z.kernel])}`);
-        if (z.parses.length || Object.keys(z.lineParses).length) out.push(`🔗 「${nm(x, f)}」解析接口：${z.parses.length ? z.parses.map(nmK).join('、') : '—'}${Object.entries(z.lineParses).map(([n, ks]) => `；线路「${esc(n)}」→ ${ks.map(nmK).join('、')}`).join('')}`);
-        if (a && !adIsDefault(a)) out.push(`🧹 「${nm(x, f)}」去广告：${!a.enabled ? '本源关闭' : `智能识别 + ${a.keywords.length} 个关键词${a.regex ? ' + 正则' : ''}`}`);
+        if (z.kernel) out.push(`「${nm(x, f)}」首选内核：${esc(KERNEL_NAME[z.kernel])}`);
+        if (z.parses.length || Object.keys(z.lineParses).length) out.push(`「${nm(x, f)}」解析接口：${z.parses.length ? z.parses.map(nmK).join('、') : '—'}${Object.entries(z.lineParses).map(([n, ks]) => `；线路「${esc(n)}」→ ${ks.map(nmK).join('、')}`).join('')}`);
+        if (a && !adIsDefault(a)) out.push(`「${nm(x, f)}」去广告：${!a.enabled ? '本源关闭' : `智能识别 + ${a.keywords.length} 个关键词${a.regex ? ' + 正则' : ''}`}`);
       });
     }
     const moved = pick(now[kind]).filter(x => o.has(x.key)).map(x => x.key).join() !== pick(old[kind]).filter(x => n.has(x.key)).map(x => x.key).join();
-    if (added.length) out.push(`➕ 新增${label} ${added.length} 个：${added.map(x => nm(x, f)).join('、')}`);
-    if (gone.length) out.push(`🗑 删除${label} ${gone.length} 个：${gone.map(x => nm(x, f)).join('、')}`);
-    if (changed.length) out.push(`✏️ 修改${label}：${changed.map(x => nm(x, f)).join('、')}`);
-    if (moved) out.push(`↕️ 调整了${label}顺序`);
+    if (added.length) out.push(`新增${label} ${added.length} 个：${added.map(x => nm(x, f)).join('、')}`);
+    if (gone.length) out.push(`删除${label} ${gone.length} 个：${gone.map(x => nm(x, f)).join('、')}`);
+    if (changed.length) out.push(`修改${label}：${changed.map(x => nm(x, f)).join('、')}`);
+    if (moved) out.push(`调整了${label}顺序`);
   }
   const PL = [['kernel', 0, '默认内核'], ['preset', 0, '加载策略'], ...PLAYER_FIELDS];
   const fv = (k, v) => k === 'kernel' ? (KERNEL_NAME[v] || v) : k === 'preset' ? ((PRESETS.find(x => x[0] === v) || [, v])[1]) : typeof v === 'boolean' ? (v ? '开' : '关') : v;
   const pc = PL.filter(([k]) => old.player[k] !== now.player[k]).map(([k, , l]) => `${l} ${fv(k, old.player[k])} → ${fv(k, now.player[k])}`);
-  if (pc.length) out.push('⚙️ 播放器：' + esc(pc.join('；')));
-  if (JSON.stringify(old.notice) !== JSON.stringify(now.notice)) out.push(now.notice.enabled ? `📣 公告：${esc(now.notice.title)}：${esc(now.notice.text)}` : '📣 关闭公告');
-  if (pretty(removed) !== removedOrig) out.push('♻️ 更新了「已自动移除」列表');
+  if (pc.length) out.push('播放器：' + esc(pc.join('；')));
+  if (JSON.stringify(old.notice) !== JSON.stringify(now.notice)) out.push(now.notice.enabled ? `公告：${esc(now.notice.title)}：${esc(now.notice.text)}` : '关闭公告');
+  if (pretty(removed) !== removedOrig) out.push('更新了「已自动移除」列表');
   return out.length ? `<div class="res info" style="color:var(--txt)">${out.join('<br>')}</div>` : '';
 }
 function diffHtml() {
@@ -1243,7 +1330,7 @@ async function save(publish) {
   if (saving) return;
   const errs = validate();
   if (errs.length) {
-    const fix = danglingBindings().length ? '<button class="btn" onclick="cleanDangling()">🧹 一键清理失效绑定</button>' : '';
+    const fix = danglingBindings().length ? '<button class="btn" onclick="cleanDangling()">一键清理失效绑定</button>' : '';
     modal(`<h3>还有问题需要修正</h3><div class="res bad">${errs.map(esc).join('<br>')}</div><div class="foot">${fix}<button class="btn pri" onclick="closeModal()">好的</button></div>`); return
   }
   const dirty = isDirty();
@@ -1270,12 +1357,12 @@ async function save(publish) {
     if (publish) {
       await dispatch('build.yml', { release: 'true', changelog: $('#relLog').value.split('\n').map(s => s.trim()).filter(Boolean).join('|'), force: $('#relForce').checked ? 'true' : 'false' });
       hideSpeedBanner();
-      expectRun('build.yml'); trackBuild(Date.now()); toast('✅ 已保存，并已开始编译发布（约 5~10 分钟）', 4000); switchTab('release');
-    } else toast(cfgWritten ? '✅ 已保存，手机约 1 分钟内自动同步（无需编译）' : '✅ 已保存', 4000);
+      expectRun('build.yml'); trackBuild(Date.now()); toast('✓ 已保存，并已开始编译发布（约 5~10 分钟）', 4000); switchTab('release');
+    } else toast(cfgWritten ? '✓ 已保存，手机约 1 分钟内自动同步（无需编译）' : '✓ 已保存', 4000);
   } catch (e) {
-    if (e.status === 409 || e.status === 422) toast('❌ 保存冲突：仓库里的配置已被其他地方修改，请点「刷新」后重试', 5000);
-    else if (e.status === 403 || e.status === 404) toast('❌ 没有权限：请确认令牌有本仓库的 Contents 读写和 Actions 读写权限', 5000);
-    else toast('❌ 保存失败：' + esc(e.message), 5000);
+    if (e.status === 409 || e.status === 422) toast('✗ 保存冲突：仓库里的配置已被其他地方修改，请点「刷新」后重试', 5000);
+    else if (e.status === 403 || e.status === 404) toast('✗ 没有权限：请确认令牌有本仓库的 Contents 读写和 Actions 读写权限', 5000);
+    else toast('✗ 保存失败：' + esc(e.message), 5000);
   } finally { saving = false; renderAll() }
 }
 
@@ -1401,10 +1488,10 @@ async function runSpeedTest() {
   }
   if (!confirm('在 GitHub 服务器上测试所有播放源和解析接口？\n约需 1~2 分钟。测速只会保存结果（按速度排序、连续 3 次失败的自动移除），不会编译。\n测完后手机约 1 分钟内自动同步新的顺序。')) return;
   // rebuild=false：测速只保存，不触发编译（编译只由「编译发布」按钮触发）
-  try { await dispatch('source-check.yml', { rebuild: 'false' }); expectRun('source-check.yml'); toast('⚡ 已开始测速（约 1~2 分钟），完成后会自动刷新结果', 4000); switchTab('release') }
-  catch (e) { toast('❌ 触发失败：' + esc(e.message) + '（令牌需要 Actions 读写权限）', 5000) }
+  try { await dispatch('source-check.yml', { rebuild: 'false' }); expectRun('source-check.yml'); toast('已开始测速（约 1~2 分钟），完成后会自动刷新结果', 4000); switchTab('release') }
+  catch (e) { toast('✗ 触发失败：' + esc(e.message) + '（令牌需要 Actions 读写权限）', 5000) }
 }
-const RUN_ICON = r => r.status !== 'completed' ? '⏳' : r.conclusion === 'success' ? '✅' : r.conclusion === 'skipped' ? '⏭' : '❌';
+const RUN_ICON = r => r.status !== 'completed' ? '…' : r.conclusion === 'success' ? '✓' : r.conclusion === 'skipped' ? '–' : '✗';
 const RUN_TEXT = r => r.status === 'queued' ? '排队中' : r.status === 'in_progress' ? '进行中' : r.conclusion === 'success' ? '成功' : r.conclusion === 'cancelled' ? '已取消' : r.conclusion === 'skipped' ? '已跳过' : '失败';
 let pollTimer = null;
 const expecting = {}; // workflow -> 触发时间（ms），在新运行出现在列表里之前持续轮询
@@ -1428,8 +1515,8 @@ async function loadRuns() {
     if (seenCheckRunning && !checkRunning) {
       // 测速刚结束：配置可能被自动排序 / 移除，没有未保存修改时自动重新读取
       showSpeedBanner();
-      if (cfg && !isDirty()) { toast('⚡ 测速完成，结果已保存。手机约 1 分钟内自动同步新的顺序', 5000); purgeConfig(); reloadAll() }
-      else toast('⚡ 测速完成。你有未保存的修改，保存前请先点「⟳ 刷新」获取最新测速结果', 5000);
+      if (cfg && !isDirty()) { toast('测速完成，结果已保存。手机约 1 分钟内自动同步新的顺序', 5000); purgeConfig(); reloadAll() }
+      else toast('测速完成。你有未保存的修改，保存前请先点「⟳ 刷新」获取最新测速结果', 5000);
     }
     seenCheckRunning = checkRunning;
     const waiting = Object.keys(expecting).length > 0;
@@ -1458,7 +1545,7 @@ async function loadRelease(quiet) {
       const apk = apks.find(a => /universal/i.test(a.name)) || apks.find(a => !/(arm64-v8a|armeabi-v7a|x86_64|x86)\.apk$/i.test(a.name)) || apks[0];
       const abis = apks.filter(a => a !== apk);
       h += `<div style="margin-top:6px">最新 Release：<b>${esc(rel.name || rel.tag_name)}</b> · ${ago(Math.floor(new Date(rel.published_at) / 1000))}</div>`;
-      if (apk) h += `<div class="row" style="margin-top:10px"><a class="btn pri" href="${apk.browser_download_url}" target="_blank">⬇ 下载 APK（${(apk.size / 1048576).toFixed(1)} MB）</a><a class="btn" href="${rel.html_url}" target="_blank">Release 页面</a></div>`;
+      if (apk) h += `<div class="row" style="margin-top:10px"><a class="btn pri" href="${apk.browser_download_url}" target="_blank">下载 APK（${(apk.size / 1048576).toFixed(1)} MB）</a><a class="btn" href="${rel.html_url}" target="_blank">Release 页面</a></div>`;
       if (abis.length) h += `<div class="meta" style="margin-top:8px">按 CPU 分包（略小一点，不确定就用上面的通用包）：${abis.map(a => `<a href="${a.browser_download_url}" target="_blank">${esc((a.name.match(/(arm64-v8a|armeabi-v7a|x86_64|x86)\.apk$/i) || [, a.name])[1])}</a>`).join(' · ')}</div>`;
       // v1.3：小于 20MB 的包同时在 dist 分支，可以用 jsDelivr 加速（大陆网络）；有自有加速域名时优先用它
       const small = apks.filter(a => a.size < 20000000);
@@ -1487,7 +1574,7 @@ function apkRoutes(j) {
 function routeSummary(j) {
   const rs = apkRoutes(j);
   if (!rs.length) return '<span class="tag bad">没有安装包地址</span>';
-  const warn = rs.some(r => isGhRelease(r.primary)) ? '<div class="meta" style="color:var(--warn)">⚠ 有安装包的主地址是 GitHub：大陆的旧版 App（只认主地址）可能下载失败。配置自有加速域名，或重新「编译发布」让 jsDelivr 生效</div>' : '';
+  const warn = rs.some(r => isGhRelease(r.primary)) ? '<div class="meta" style="color:var(--warn)">注意：有安装包的主地址是 GitHub：大陆的旧版 App（只认主地址）可能下载失败。配置自有加速域名，或重新「编译发布」让 jsDelivr 生效</div>' : '';
   return '<div class="meta">下载路线：' + rs.map(r => `${esc(r.abi)} <b>${r.list.length}</b> 条（主：${esc(routeKind(r.primary))}）`).join(' · ') + '</div>' + warn;
 }
 /** 和 App 相同的读取顺序：自有域名 → jsDelivr fastly / cdn / gcore → raw → Pages → Release */
@@ -1534,15 +1621,15 @@ async function checkLiveUpdate() {
         const r = await timedFetch(u + (u.includes('?') ? '&' : '?') + 't=' + Math.floor(Date.now() / 60000));
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const j = JSON.parse(await r.text());
-        tried.push(`<div>✅ ${esc(routeKind(u) === '?' ? u : hostOf(u))}</div>`); got = j; from = u; break;
-      } catch (e) { tried.push(`<div>❌ ${esc(hostOf(u))}：${esc(e.name === 'AbortError' ? '超时' : e.name === 'TypeError' ? '连不上或浏览器跨域限制' : e.message)}</div>`) }
+        tried.push(`<div>✓ ${esc(routeKind(u) === '?' ? u : hostOf(u))}</div>`); got = j; from = u; break;
+      } catch (e) { tried.push(`<div>✗ ${esc(hostOf(u))}：${esc(e.name === 'AbortError' ? '超时' : e.name === 'TypeError' ? '连不上或浏览器跨域限制' : e.message)}</div>`) }
     }
     if (!got) { box.innerHTML = `<div class="res bad"><b>所有路线都读不到 update.json</b>${tried.join('')}<div style="margin-top:6px">还没发布过？点「编译发布」。已发布但读不到：检查仓库是否公开、自有域名 Worker 是否部署。</div></div>`; return }
     const probs = validateUpdate(got);
-    let h = `<div class="res ${probs.length ? 'bad' : 'ok'}"><b>${probs.length ? '❌ update.json 有问题' : '✅ update.json 字段完整'}</b>：v${esc(got.versionName)}（versionCode ${esc(got.versionCode)}），来自 ${esc(from)}`;
+    let h = `<div class="res ${probs.length ? 'bad' : 'ok'}"><b>${probs.length ? '✗ update.json 有问题' : '✓ update.json 字段完整'}</b>：v${esc(got.versionName)}（versionCode ${esc(got.versionCode)}），来自 ${esc(from)}`;
     if (probs.length) h += '<ul style="margin:6px 0 0 18px">' + probs.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
     if (repoUpdate && Number.isInteger(repoUpdate.versionCode) && repoUpdate.versionCode !== got.versionCode)
-      h += `<div style="margin-top:6px;color:var(--warn)">⚠ 这条路线上还是 v${esc(got.versionName)}，仓库里已是 v${esc(repoUpdate.versionName)}：CDN 缓存还没刷新（一般 10 分钟内，最多 12 小时）</div>`;
+      h += `<div style="margin-top:6px;color:var(--warn)">注意：这条路线上还是 v${esc(got.versionName)}，仓库里已是 v${esc(repoUpdate.versionName)}：CDN 缓存还没刷新（一般 10 分钟内，最多 12 小时）</div>`;
     h += `<details style="margin-top:6px"><summary>读取顺序（${tried.length} 条）</summary>${tried.join('')}</details></div>`;
     box.innerHTML = h + '<div class="res info" id="liveApk">检查安装包地址…</div>';
     // 安装包：能跨域的（jsDelivr / 自有域名）用 HEAD 检查，GitHub Release 浏览器不允许跨域，只列出来
@@ -1550,12 +1637,12 @@ async function checkLiveUpdate() {
     for (const r of apkRoutes(got)) {
       const lines = await Promise.all(r.list.map(async (u, i) => {
         const tag = i === 0 ? '<span class="tag ok">主</span> ' : '';
-        if (isGhRelease(u)) return `<div>${tag}➖ ${esc(u)} <span class="meta">（GitHub 不允许浏览器跨域检查，只列出）</span></div>`;
+        if (isGhRelease(u)) return `<div>${tag}– ${esc(u)} <span class="meta">（GitHub 不允许浏览器跨域检查，只列出）</span></div>`;
         try {
           const res = await timedFetch(u, { method: 'HEAD' }, 10000);
           const len = +res.headers.get('content-length') || 0;
-          return `<div>${tag}${res.ok ? '✅' : '❌'} ${esc(u)} <span class="meta">HTTP ${res.status}${len ? ' · ' + (len / 1048576).toFixed(1) + ' MB' : ''}</span></div>`;
-        } catch (e) { return `<div>${tag}➖ ${esc(u)} <span class="meta">（${e.name === 'AbortError' ? '超时' : '浏览器无法检查：跨域限制或连不上'}）</span></div>` }
+          return `<div>${tag}${res.ok ? '✓' : '✗'} ${esc(u)} <span class="meta">HTTP ${res.status}${len ? ' · ' + (len / 1048576).toFixed(1) + ' MB' : ''}</span></div>`;
+        } catch (e) { return `<div>${tag}– ${esc(u)} <span class="meta">（${e.name === 'AbortError' ? '超时' : '浏览器无法检查：跨域限制或连不上'}）</span></div>` }
       }));
       rows.push(`<div style="margin-top:6px"><b>${esc(r.abi)}</b>（${r.list.length} 条路线）${lines.join('')}</div>`);
     }
@@ -1593,7 +1680,7 @@ function newSource(name, api, type) {
 }
 function openAddSource() {
   modal(`<h3>添加播放源</h3>
-    <div class="meta">只需要粘贴接口地址：按地址自动识别 JSON / XML、自动用域名起名。添加后点「⚡ 一键测速」由 GitHub 服务器测速（不受浏览器跨域限制）。</div>
+    <div class="meta">只需要粘贴接口地址：按地址自动识别 JSON / XML、自动用域名起名。添加后点「一键测速」由 GitHub 服务器测速（不受浏览器跨域限制）。</div>
     <label class="f">接口地址</label><input type="url" id="a_url" placeholder="https://your-api.example/api.php/provide/vod">
     <label class="f">名称（可留空，自动用域名）</label><input type="text" id="a_name" placeholder="">
     <div class="err" id="a_err"></div><div id="a_res" class="meta"></div>
@@ -1626,7 +1713,7 @@ function openAddSource() {
 }
 function openBulkSources() {
   modal(`<h3>批量添加播放源</h3>
-    <div class="meta">每行一个，可以只写地址，也可以写「名称,地址」。按地址自动识别 JSON / XML 和名称；添加后点「⚡ 一键测速」由 GitHub 服务器测速。</div>
+    <div class="meta">每行一个，可以只写地址，也可以写「名称,地址」。按地址自动识别 JSON / XML 和名称；添加后点「一键测速」由 GitHub 服务器测速。</div>
     <textarea id="b_text" style="min-height:160px;margin-top:10px" placeholder="资源站A,https://your-api.example/api.php/provide/vod&#10;https://another.example/api.php/provide/vod/at/xml"></textarea>
     <div id="b_res"></div>
     <div class="foot"><button class="btn ghost" onclick="closeModal()">关闭</button><button class="btn pri" id="b_ok">添加</button></div>`);
@@ -1642,7 +1729,7 @@ function openBulkSources() {
       cfg.sources.push(newSource(name || d.name || hostOf(url), d.api, d.type)); add++;
     }
     renderList('sources'); refreshBar();
-    $('#b_res').innerHTML = `<div class="res ${add ? 'ok' : 'warn'}">新增 ${add} 个${skip ? `，跳过重复 ${skip} 个` : ''}${bad ? `，${bad} 行没有找到地址` : ''}${add ? '。记得点「⚡ 一键测速」和底部「仅保存」' : ''}</div>`;
+    $('#b_res').innerHTML = `<div class="res ${add ? 'ok' : 'warn'}">新增 ${add} 个${skip ? `，跳过重复 ${skip} 个` : ''}${bad ? `，${bad} 行没有找到地址` : ''}${add ? '。记得点「一键测速」和底部「仅保存」' : ''}</div>`;
   };
 }
 /** 排序键：和 App 一样，能用的按耗时，未测 / 未验证居中，失败的最后 */
@@ -1656,7 +1743,7 @@ function sortBySpeed(quiet) {
 /** 一键清理：测速失败的源移到「已移除」（可以恢复），它们的专属解析留着（恢复源后自动生效） */
 function cleanDead() {
   const dead = cfg.sources.filter(s => { const st = statusOf('sources', s.api); return st && st.ok === false });
-  if (!dead.length) return toast('没有测速失败的源（先点「⚡ 一键测速」）', 3500);
+  if (!dead.length) return toast('没有测速失败的源（先点「一键测速」）', 3500);
   if (!confirm(`把这 ${dead.length} 个测速失败的源移到「已移除」？\n\n${dead.map(s => '· ' + (s.name || hostOf(s.api))).join('\n')}\n\n可以随时恢复；保存后生效。`)) return;
   const now = Math.floor(Date.now() / 1000);
   dead.forEach(s => removed.push({ kind: 'sources', item: s, removedAt: now, reason: '后台一键清理（测速失败）' }));
@@ -1671,7 +1758,7 @@ function sameOriginApi() { try { return /^https?:$/.test(location.protocol) && n
 function adminLoginExpired() {
   const el = $('#netErr'); if (!el) return;
   el.classList.remove('hidden');
-  el.innerHTML = `🔒 加速域名的管理密码登录已过期（或还没登录）。<div class="row" style="margin-top:8px"><a class="btn sm pri" href="${location.origin}/admin/login?next=/admin/">重新登录</a></div>`;
+  el.innerHTML = `加速域名的管理密码登录已过期（或还没登录）。<div class="row" style="margin-top:8px"><a class="btn sm pri" href="${location.origin}/admin/login?next=/admin/">重新登录</a></div>`;
 }
 
 /* ================= v1.4 管理密码（浏览器层）：令牌用 AES-GCM 加密保存 ================= */
@@ -1709,7 +1796,7 @@ async function saveToken(token) {
   else LS.set('token', token);
 }
 function openUnlock(msg) {
-  modal(`<h3>🔒 输入管理密码</h3>
+  modal(`<h3>输入管理密码</h3>
     <div class="meta">这个浏览器里的 GitHub 令牌是用管理密码加密保存的，解锁后才能读写仓库。密码不会保存，也不会发到任何地方。</div>
     <label class="f">管理密码</label><input type="password" id="u_pw" autocomplete="current-password">
     <div class="err" id="u_err">${esc(msg || '')}</div>
@@ -1733,7 +1820,7 @@ function openUnlock(msg) {
 function passwordSection() {
   const on = !!tokenBlob();
   const worker = META('locked') ? `<div class="meta" style="margin-top:6px">加速域名也开了管理密码（ADMIN_PASSWORD）。<a href="${location.origin}/admin/logout">退出这个域名的登录</a></div>` : '';
-  return `<details class="adv box2" id="pwBox" ${on ? '' : ''}><summary>🔒 管理密码（${on ? '<b style="color:var(--ok)">已开启</b>' : '可选，未开启'}）</summary>
+  return `<details class="adv box2" id="pwBox" ${on ? '' : ''}><summary>管理密码（${on ? '<b style="color:var(--ok)">已开启</b>' : '可选，未开启'}）</summary>
     <div class="meta" style="margin-top:6px">开启后令牌在这个浏览器里<b>加密保存</b>（AES-GCM，密钥由密码经 PBKDF2-SHA256 ${PBKDF2_ITER / 10000} 万次派生，随机盐），每次打开后台先输密码解锁。密码本身不保存；忘了只能清除令牌重新填。</div>
     ${on ? `<label class="f">当前密码</label><input type="password" id="pw_cur" autocomplete="current-password">
       <label class="f">新密码（修改时填）</label><input type="password" id="pw_new" autocomplete="new-password"><input type="password" id="pw_new2" placeholder="再输一次" autocomplete="new-password" style="margin-top:6px">
@@ -1755,14 +1842,14 @@ async function setPassword() {
   const r = await encryptToken(conf.token, pw);
   LS.set('tokenEnc', JSON.stringify(r.blob)); LS.del('token'); // 明文令牌迁移成密文
   Object.assign(vault, { key: r.key, salt: r.salt, iter: r.iter });
-  closeModal(); toast('🔒 已开启管理密码：令牌已加密保存，下次打开后台要先输密码', 4500);
+  closeModal(); toast('已开启管理密码：令牌已加密保存，下次打开后台要先输密码', 4500);
 }
 async function changePassword() {
   const pw = newPw(); if (!pw) return;
   try { await decryptToken(tokenBlob(), $('#pw_cur').value) } catch (e) { return pwErr('当前密码不对') }
   const r = await encryptToken(conf.token, pw);
   LS.set('tokenEnc', JSON.stringify(r.blob)); Object.assign(vault, { key: r.key, salt: r.salt, iter: r.iter });
-  closeModal(); toast('🔒 管理密码已修改');
+  closeModal(); toast('管理密码已修改');
 }
 async function removePassword() {
   let r; try { r = await decryptToken(tokenBlob(), $('#pw_cur').value) } catch (e) { return pwErr('当前密码不对') }
@@ -1832,10 +1919,10 @@ async function pollBuild() {
     if (run.run_started_at) b.started = new Date(run.run_started_at).getTime();
     const s = buildSummary(run, jobs.jobs);
     $('#buildBar').style.width = s.pct + '%';
-    $('#buildState').innerHTML = s.phase === 'queued' ? '⏳ 排队中（等 GitHub 分配机器，通常几十秒）'
-      : s.phase === 'running' ? `🔨 进行中：<b>${esc(s.step || '准备中')}</b>（${s.done}/${s.total} 步）`
-      : s.phase === 'success' ? `✅ 编译成功（${s.total} 步全部完成）` : `❌ 编译失败${s.failed ? '：卡在「' + esc(s.failed) + '」' : ''}`;
-    $('#buildSteps').innerHTML = s.steps.map(x => `<div class="${x.status === 'in_progress' ? 'now' : ''}">${x.status === 'completed' ? (x.conclusion === 'success' ? '✓' : x.conclusion === 'skipped' ? '–' : '✗') : x.status === 'in_progress' ? '▶' : '·'} ${esc(x.name)}</div>`).join('');
+    $('#buildState').innerHTML = s.phase === 'queued' ? '排队中（等 GitHub 分配机器，通常几十秒）'
+      : s.phase === 'running' ? `进行中：<b>${esc(s.step || '准备中')}</b>（${s.done}/${s.total} 步）`
+      : s.phase === 'success' ? `✓ 编译成功（${s.total} 步全部完成）` : `✗ 编译失败${s.failed ? '：卡在「' + esc(s.failed) + '」' : ''}`;
+    $('#buildSteps').innerHTML = s.steps.map(x => `<div class="${x.status === 'in_progress' ? 'now' : ''}">${x.status === 'completed' ? (x.conclusion === 'success' ? '✓' : x.conclusion === 'skipped' ? '–' : '✗') : x.status === 'in_progress' ? '›' : '·'} ${esc(x.name)}</div>`).join('');
     if (run.status !== 'completed') return again(5000);
     clearInterval(b.tick);
     const total = ((new Date(run.updated_at).getTime() || Date.now()) - (b.started || b.t0)) / 1000;
@@ -1858,12 +1945,12 @@ async function showApkQr(b) {
     <div class="info"><b style="color:var(--txt)">手机扫码下载 / 安装</b><br>${esc(link.name)}（${(link.size / 1048576).toFixed(1)} MB）· ${via}<br>
     <span id="apkLink">${esc(link.url)}</span>
     <div class="row" style="margin-top:8px"><button class="btn sm pri" id="copyApk">复制链接</button><a class="btn sm" href="${esc(link.url)}" target="_blank">下载</a><a class="btn sm ghost" href="${b.url}" target="_blank">编译日志</a></div></div></div>`;
-  $('#copyApk').onclick = async () => toast(await copyText(link.url) ? '✅ 已复制下载链接' : '复制失败，请长按链接手动复制');
+  $('#copyApk').onclick = async () => toast(await copyText(link.url) ? '✓ 已复制下载链接' : '复制失败，请长按链接手动复制');
 }
 
 /* ================= 首次设置向导 ================= */
 function openSetup(first) {
-  modal(`<h3>${first ? '👋 欢迎，先连接你的 GitHub 仓库' : '仓库与令牌设置'}</h3>
+  modal(`<h3>${first ? '欢迎，先连接你的 GitHub 仓库' : '仓库与令牌设置'}</h3>
     <ol class="steps">
       <li>填写你的 GitHub 用户名和仓库名（就是存放 App 源码的那个仓库）。</li>
       <li>创建一个<b>细粒度令牌</b>：<a href="https://github.com/settings/personal-access-tokens/new" target="_blank">点这里创建</a>，
@@ -1876,7 +1963,7 @@ function openSetup(first) {
     <label class="f">令牌（github_pat_ 开头）</label><input type="password" id="s_token" value="${esc(conf.token)}" placeholder="github_pat_…" autocomplete="off">
     <label class="f">API 地址（默认 https://api.github.com；大陆网络可填自有加速域名 https://你的域名/api 或其它代理）</label>
     <div class="row"><input type="url" id="s_api" value="${esc(conf.api)}" placeholder="https://api.github.com" style="flex:1"><button class="btn sm" onclick="$('#s_api').value='https://api.github.com'">恢复默认</button></div>
-    <div class="meta" style="margin-top:6px">${OFFLINE ? '📄 当前是<b>离线后台</b>（本地文件），只需要能连上上面的 API 地址。' : '打不开这个网页时：点右上角「⬇ 下载离线后台」保存成本地文件，双击就能用。'}令牌只发给这个 API 地址；用第三方代理请确认可信。</div>
+    <div class="meta" style="margin-top:6px">${OFFLINE ? '当前是<b>离线后台</b>（本地文件），只需要能连上上面的 API 地址。' : '打不开这个网页时：点右上角「下载离线后台」保存成本地文件，双击就能用。'}令牌只发给这个 API 地址；用第三方代理请确认可信。</div>
     ${passwordSection()}
     <div id="s_res"></div>
     <div class="foot">${conf.token ? '<button class="btn danger" onclick="logout()">清除令牌</button>' : ''}<span class="sp"></span>
@@ -1900,7 +1987,7 @@ function openSetup(first) {
       await gh(`/repos/${c.owner}/${c.repo}/branches/${encodeURIComponent(c.branch)}`);
       Object.entries(c).forEach(([k, v]) => { if (k !== 'token') LS.set(k, v) });
       await saveToken(c.token);
-      closeModal(); toast('✅ 已连接 ' + esc(c.owner + '/' + c.repo)); cfg = null; reloadAll();
+      closeModal(); toast('✓ 已连接 ' + esc(c.owner + '/' + c.repo)); cfg = null; reloadAll();
     } catch (e) {
       conf = old;
       $('#s_res').innerHTML = `<div class="res bad">连接失败：${esc(e.network ? NET_HINT : e.status === 401 ? '令牌无效或已过期' : e.status === 404 ? '找不到仓库或分支（或令牌没有访问这个仓库的权限）' : e.message)}</div>`;
@@ -1908,6 +1995,338 @@ function openSetup(first) {
   };
 }
 function logout() { ['token', 'tokenEnc'].forEach(LS.del); conf.token = ''; vault.key = null; closeModal(); location.reload() }
+
+/* ================= v1.6.1 分区：影视 | 小说漫画 | 日志 ================= */
+const AREA_FIRST = { video: 'sources', books: 'booksubs', logs: 'logs' };
+let lastTab = { video: 'sources', books: 'booksubs', logs: 'logs' };
+function areaOf(t) { const b = document.querySelector(`#tabs button[data-t="${t}"]`); return (b && b.dataset.area) || 'video' }
+function switchArea(a) { switchTab(lastTab[a] || AREA_FIRST[a]) }
+document.querySelectorAll('#areas button').forEach(b => b.onclick = () => switchArea(b.dataset.a));
+
+/* ================= v1.6.1 书源格式检查（和 App 的 book/source/SourceLint.kt 同一张表） ================= */
+const LINT_FEATURES = { allinone: 'AllInOne 正则（: 开头）', webview: 'webView / 浏览器', login: '登录界面', audio: '音频书源', file: '文件类书源', pagelist: '复杂 <a,b> 分页' };
+const LINT_RULE_GROUPS = ['ruleSearch', 'ruleExplore', 'ruleBookInfo', 'ruleToc', 'ruleContent'];
+const LINT_WEBVIEW = /java\.webView|startBrowser|java\.startBrowserAwait/;
+const LINT_WEBVIEW_OPT = /"webView"\s*:\s*(true|"true"|1)/;
+const LINT_COMPLEX_PAGE = /<[^<>]*\{\{[^<>]*,[^<>]*>|<[^<>]*,[^<>]*\{\{[^<>]*>/;
+const LINT_COMIC = /漫画|漫畫|comic|manga|manhua/i;
+const KIND_LABEL = { novel: '小说', comic: '漫画', audio: '音频', file: '文件', rss: '订阅源' };
+/* v1.6.1 订阅源（阅读的 RssSource）：没有 bookSourceUrl、有 sourceUrl（再加 sourceName / ruleArticles / singleUrl / sortUrl 之一） */
+function isRssSource(o) { return !!o && typeof o === 'object' && !lintStr(o, 'bookSourceUrl').trim() && !!lintStr(o, 'sourceUrl').trim() && (o.singleUrl === true || ['ruleArticles', 'sourceName', 'sortUrl', 'ruleTitle'].some(k => k in o)) }
+const RSS_UNSUPPORTED = { injectJs: '网页注入 JS', style: '网页样式', preloadJs: 'preloadJs', startHtml: 'startHtml', startJs: 'startJs', shouldOverrideUrlLoading: 'shouldOverrideUrlLoading', loginUrl: '登录', loginUi: '登录界面', contentWhitelist: '正文黑白名单', contentBlacklist: '正文黑白名单' };
+function lintRss(o) { return [...new Set(Object.keys(RSS_UNSUPPORTED).filter(k => lintStr(o, k).trim()).map(k => RSS_UNSUPPORTED[k]))] }
+function rssMissing(o) { const m = []; if (!lintStr(o, 'sourceUrl').trim()) m.push('sourceUrl'); if (!lintStr(o, 'sourceName').trim()) m.push('sourceName'); if (lintStr(o, 'ruleArticles').trim() && !lintStr(o, 'ruleTitle').trim()) m.push('ruleTitle'); return m }
+/** 订阅源的第一个分类地址（sortUrl 的「名称::地址」或 JSON），带模板 / JS 的返回 '' */
+function rssFirstUrl(o) {
+  const s = lintStr(o, 'sortUrl').trim(), base = lintStr(o, 'sourceUrl').trim();
+  if (!s) return base;
+  if (/^@js:|<js>/i.test(s)) return '';
+  let u = '';
+  if (/^\s*\[/.test(s)) { try { const a = JSON.parse(s); u = (a[0] && a[0].url) || '' } catch (e) { return '' } }
+  else { const first = s.split(/\n|&&/).map(x => x.trim()).filter(Boolean)[0] || ''; u = first.includes('::') ? first.split('::').slice(1).join('::').trim() : first }
+  if (/\x7b\x7b/.test(u)) u = u.replace(/\x7b\x7b\s*page\s*\x7d\x7d/g, '1');
+  if (/\x7b\x7b|<js>|@js:/.test(u)) return '';
+  try { return new URL(u, base || undefined).toString() } catch (e) { return '' }
+}
+function lintStr(o, k) { const v = o[k]; return v == null ? '' : typeof v === 'object' ? '' : String(v) }
+function lintRules(o, k) { const v = o[k]; if (!v || typeof v !== 'object' || Array.isArray(v)) return {}; const r = {}; for (const [a, b] of Object.entries(v)) if (b != null && typeof b !== 'object') r[a] = String(b); return r }
+function lintSource(o) {
+  const out = [], seen = new Set();
+  const add = (code, where) => { const k = code + '|' + where; if (!seen.has(k)) { seen.add(k); out.push({ code, where }) } };
+  LINT_RULE_GROUPS.forEach(g => Object.entries(lintRules(o, g)).forEach(([k, v]) => {
+    const t = v.trim();
+    if (t.startsWith(':')) add('allinone', g + '.' + k);
+    if (LINT_WEBVIEW.test(v)) add('webview', g + '.' + k);
+    if (k === 'webJs' && t) add('webview', g + '.' + k);
+  }));
+  ['searchUrl', 'exploreUrl'].forEach(f => {
+    const v = lintStr(o, f);
+    if (LINT_WEBVIEW.test(v) || LINT_WEBVIEW_OPT.test(v)) add('webview', f);
+    if (LINT_COMPLEX_PAGE.test(v)) add('pagelist', f);
+  });
+  if (lintStr(o, 'loginUrl').trim() || lintStr(o, 'loginUi').trim()) add('login', 'loginUrl');
+  const ty = parseInt(o.bookSourceType);
+  if (ty === 1) add('audio', 'bookSourceType'); else if (ty === 3) add('file', 'bookSourceType');
+  return out;
+}
+function sourceKind(o) {
+  const ty = parseInt(o.bookSourceType);
+  if (ty === 1) return 'audio'; if (ty === 2) return 'comic'; if (ty === 3) return 'file';
+  if (LINT_COMIC.test(lintStr(o, 'bookSourceName') + ' ' + lintStr(o, 'bookSourceGroup'))) return 'comic';
+  const c = lintRules(o, 'ruleContent').content || '';
+  if (/(@src|img|data-original|imgList)/i.test(c) && !/@text|@html|textNodes/i.test(c)) return 'comic';
+  return 'novel';
+}
+function sourceMissing(o) {
+  const m = [];
+  if (!lintStr(o, 'bookSourceUrl').trim()) m.push('bookSourceUrl');
+  if (!lintStr(o, 'bookSourceName').trim()) m.push('bookSourceName');
+  if (!lintStr(o, 'searchUrl').trim()) m.push('searchUrl');
+  if (!(lintRules(o, 'ruleSearch').bookList || '').trim()) m.push('ruleSearch.bookList');
+  return m;
+}
+/** JSON.parse 失败时自己扫一遍，给出出错的行 / 列（各浏览器的报错格式不一样） */
+function jsonErrorAt(text) {
+  let i = 0; const n = text.length;
+  const fail = msg => { const before = text.slice(0, i); const line = before.split('\n').length; const col = i - before.lastIndexOf('\n'); const e = new Error(msg); e.line = line; e.col = col; e.pos = i; throw e };
+  const ws = () => { while (i < n && /[\s\uFEFF]/.test(text[i])) i++ };
+  const str = () => { i++; while (i < n) { const c = text[i]; if (c === '\\') { i += 2; continue } if (c === '"') { i++; return } if (c === '\n') fail('字符串没有结束'); i++ } fail('字符串没有结束') };
+  const val = () => {
+    ws(); const c = text[i];
+    if (c === '\u007b') { i++; ws(); if (text[i] === '\u007d') { i++; return } for (;;) { ws(); if (text[i] !== '"') fail('这里应该是用双引号括起来的字段名'); str(); ws(); if (text[i] !== ':') fail('字段名后面少了冒号'); i++; val(); ws(); if (text[i] === ',') { i++; ws(); if (text[i] === '\u007d') fail('最后一项后面多了逗号'); continue } if (text[i] === '\u007d') { i++; return } fail('这里少了逗号或右花括号') } }
+    if (c === '[') { i++; ws(); if (text[i] === ']') { i++; return } for (;;) { val(); ws(); if (text[i] === ',') { i++; ws(); if (text[i] === ']') fail('最后一项后面多了逗号'); continue } if (text[i] === ']') { i++; return } fail('这里少了逗号或右方括号') } }
+    if (c === '"') return str();
+    const m = /^(-?\d+(\.\d+)?([eE][+-]?\d+)?|true|false|null)/.exec(text.slice(i, i + 40));
+    if (m) { i += m[0].length; return }
+    if (i >= n) fail('内容不完整（可能被截断）');
+    fail(c === "'" ? '要用双引号，不能用单引号' : '这里有不认识的字符「' + c + '」');
+  };
+  try { val(); ws(); if (i < n) fail('JSON 结束后还有多余内容'); return null } catch (e) { return { line: e.line, col: e.col, msg: e.message } }
+}
+/** 格式检查：返回 { error } 或 { items, stats } */
+function checkSources(text) {
+  const t = String(text || '').replace(/^\uFEFF/, '').trim();
+  if (!t) return { error: '没有内容' };
+  let data;
+  try { data = JSON.parse(t) } catch (e) {
+    const at = jsonErrorAt(t);
+    return { error: at ? `JSON 写法有误：第 ${at.line} 行第 ${at.col} 列，${at.msg}` : 'JSON 写法有误', line: at && at.line, col: at && at.col };
+  }
+  const arr = Array.isArray(data) ? data : (data && typeof data === 'object' ? [data] : null);
+  if (!arr) return { error: '不是书源：要么是一个对象，要么是对象数组' };
+  const count = {};
+  arr.forEach(o => { if (o && typeof o === 'object') { const u = isRssSource(o) ? 'rss:' + lintStr(o, 'sourceUrl').trim() : lintStr(o, 'bookSourceUrl').trim(); if (u && u !== 'rss:') count[u] = (count[u] || 0) + 1 } });
+  const items = arr.map((o, i) => {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return { i, invalid: true, name: `第 ${i + 1} 项`, issues: [], missing: [], dup: false };
+    if (isRssSource(o)) {
+      const ru = lintStr(o, 'sourceUrl').trim();
+      return { i, src: o, rss: true, name: lintStr(o, 'sourceName').trim() || ru, url: ru, group: lintStr(o, 'sourceGroup').trim(), kind: 'rss', enabled: o.enabled !== false && o.enabled !== 'false',
+        issues: lintRss(o).map(x => ({ code: 'rss', label: x, where: x })), missing: rssMissing(o), dup: count['rss:' + ru] > 1, single: o.singleUrl === true };
+    }
+    const url = lintStr(o, 'bookSourceUrl').trim();
+    return { i, src: o, name: lintStr(o, 'bookSourceName').trim() || url || `第 ${i + 1} 项`, url, group: lintStr(o, 'bookSourceGroup').trim(), kind: sourceKind(o),
+      enabled: o.enabled !== false && o.enabled !== 'false', issues: lintSource(o), missing: sourceMissing(o), dup: !!url && count[url] > 1 };
+  });
+  const stats = { total: items.length, novel: items.filter(x => x.kind === 'novel').length, comic: items.filter(x => x.kind === 'comic').length, rss: items.filter(x => x.kind === 'rss').length,
+    disabled: items.filter(x => x.src && !x.enabled).length, unsupported: items.filter(x => x.issues.length).length,
+    dup: items.filter(x => x.dup).length, missing: items.filter(x => x.missing.length || x.invalid).length };
+  return { items, stats };
+}
+/** sha256(bookSourceUrl) 前 12 位，和 App 上传检测结果时用的一样 */
+async function srcHash(u) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(u || '').trim())));
+  return [...d].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+}
+
+/* ================= v1.6.1 你的 Worker（自有加速域名） ================= */
+/** Worker 地址：API 地址填的是 Worker（…/api）就用它；否则用「自有加速域名」；都没有返回 '' */
+function workerBaseOf(api, mirror) {
+  const a = String(api || '').trim().replace(/\/+$/, '');
+  if (a && !/^https:\/\/api\.github\.com$/i.test(a)) { try { const u = new URL(a); if (/^https?:$/.test(u.protocol)) return u.origin } catch (e) { /* 忽略 */ } }
+  const m = String(mirror || '').trim().replace(/\/+$/, '');
+  if (isMirror(m)) return m;
+  return '';
+}
+function workerBase() { return workerBaseOf(conf.api, cfg && cfg.mirror) }
+async function workerCall(path, opts = {}) {
+  const base = workerBase();
+  if (!base) { const e = new Error('没有配置 Worker：在「版本与发布 → 自有加速域名」填好并保存，或把「连接」里的 API 地址设成 Worker'); e.code = 'no_worker'; throw e }
+  let r;
+  try {
+    let same = false; try { same = /^https?:$/.test(location.protocol) && new URL(base).origin === location.origin } catch (e) { /* 忽略 */ }
+    r = await fetch(base + path, { ...opts, credentials: same ? 'include' : 'omit',
+      headers: { ...(conf.token ? { Authorization: 'Bearer ' + conf.token } : {}), ...(opts.body ? { 'Content-Type': 'application/json' } : {}) } });
+  } catch (e) { const err = new Error('连不上 Worker（' + base + '）：网络失败或被浏览器拦截'); err.code = 'network'; throw err }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const e = new Error(r.status === 404 ? 'Worker 版本太旧，没有这个接口：重新部署 cloudflare/worker.js' : (j.message || ('HTTP ' + r.status)));
+    e.status = r.status; e.code = j.code || (r.status === 404 ? 'old_worker' : ''); throw e;
+  }
+  return j;
+}
+
+/* ================= v1.6.1 书源测试 ================= */
+let bt = { items: [], phone: {}, results: {} };
+function btWorkerLine() {
+  const base = workerBase();
+  $('#btWorker').innerHTML = base ? `联网测试经过你的 Worker：${esc(base)}（只测搜索 + 第一本详情）` : '没有配置 Worker，只能做格式检查（联网测试需要自有加速域名，见 README「用自己的域名加速」）';
+  $('#btNetAll').disabled = !base || !bt.items.some(x => x.src);
+}
+function btRenderSubs() {
+  const subs = (cfg && cfg.bookSourceSubs || []).filter(b => b.url);
+  $('#btSubPick').innerHTML = subs.length ? '<span class="meta">书源订阅：</span>' + subs.map((b, i) => `<button class="btn sm" onclick="btPickSub(${i})">${esc(b.name || hostOf(b.url))}</button>`).join('') : '';
+}
+function btPickSub(i) { const b = (cfg.bookSourceSubs || []).filter(x => x.url)[i]; if (b) { $('#btUrl').value = b.url; btLoadUrl() } }
+$('#btFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 10 * 1024 * 1024) { toast('文件超过 10MB'); return }
+  $('#btText').value = await f.text(); e.target.value = ''; btCheck();
+};
+async function btLoadUrl() {
+  const u = $('#btUrl').value.trim();
+  if (!isUrl(u)) { toast('地址要以 http:// 或 https:// 开头'); return }
+  $('#btUrlBtn').disabled = true; $('#btWorker').textContent = '读取中…';
+  try {
+    // 先直接读（订阅站允许跨域时就够了），不行再经过 Worker
+    let text = null;
+    try { const r = await fetch(u, { credentials: 'omit', cache: 'no-store' }); if (r.ok) text = await r.text() } catch (e) { /* 跨域被拦：走 Worker */ }
+    if (text === null) {
+      const j = await workerCall('/api/book-test', { method: 'POST', body: JSON.stringify({ fetch: u }) });
+      if (j.error) throw new Error(j.error);
+      text = j.text || '';
+      if (j.truncated) toast('内容超过 10MB，只读了前 10MB');
+    }
+    $('#btText').value = text; btCheck();
+  } catch (e) { $('#btWorker').innerHTML = `<span style="color:var(--bad)">读取失败：${esc(e.message)}</span>` }
+  finally { $('#btUrlBtn').disabled = false; setTimeout(btWorkerLine, 2500) }
+}
+function btCheck() {
+  const res = checkSources($('#btText').value);
+  bt.results = {};
+  if (res.error) { bt.items = []; $('#btSummary').innerHTML = `<div class="res bad">${esc(res.error)}</div>`; $('#btList').innerHTML = ''; btWorkerLine(); return }
+  bt.items = res.items;
+  const s = res.stats;
+  $('#btSummary').innerHTML = `<div class="res ${s.unsupported || s.dup || s.missing ? 'warn' : 'ok'}">共 ${s.total} 个 · 小说 ${s.novel} · 漫画 ${s.comic} · 订阅源 ${s.rss} · 停用 ${s.disabled} · 有不支持的写法 ${s.unsupported} · 重复 ${s.dup} · 缺字段 ${s.missing}</div>`;
+  btRenderList(); btWorkerLine();
+  Promise.all(bt.items.filter(x => x.url).map(async x => { x.h = await srcHash(x.url) })).then(btRenderList);
+}
+function btRenderList() {
+  $('#btList').innerHTML = bt.items.map(x => {
+    if (x.invalid) return `<div class="bt-item"><div class="bt-h"><span class="tag bad">无效</span><span class="bt-name">${esc(x.name)}</span></div><div class="bt-err">不是书源对象</div></div>`;
+    const tags = [`<span class="tag acc">${KIND_LABEL[x.kind] || '小说'}</span>`, x.enabled ? '' : '<span class="tag">停用</span>', x.dup ? '<span class="tag bad">重复</span>' : '', x.group ? `<span class="tag">${esc(x.group)}</span>` : ''].join('');
+    const issues = x.issues.length ? (x.rss ? `<div class="bt-issue">App 不支持（会忽略）：${esc(x.issues.map(z => z.label).join('、'))}</div>` : `<div class="bt-issue">App 不支持：${esc([...new Set(x.issues.map(z => LINT_FEATURES[z.code]))].join('、'))}（${esc(x.issues.map(z => z.where).join('，'))}）</div>`) + '' : '';
+    const miss = x.missing.length ? `<div class="bt-err">缺字段：${esc(x.missing.join('、'))}</div>` : '';
+    const ph = x.h && bt.phone[x.h];
+    const phone = ph ? `<div class="bt-res"><span class="tag ${ph.ok ? 'ok' : 'bad'}">手机${ph.kind === 'debug' ? '调试' : '检测'}：${esc(ph.ok ? '可用' : (ph.step || ph.status))}</span> <span class="meta">${ph.ms ? (ph.ms / 1000).toFixed(1) + ' 秒 · ' : ''}${esc(ago(Math.floor((ph.time || 0) / 1000)))}${ph.ver ? ' · v' + esc(ph.ver) : ''}${ph.error ? ' · ' + esc(ph.error) : ''}</span></div>` : '';
+    const r = bt.results[x.i];
+    return `<div class="bt-item" data-i="${x.i}"><div class="bt-h">${tags}<span class="bt-name">${esc(x.name)}</span></div><div class="bt-url">${esc(x.url || '没有 bookSourceUrl')}</div>${issues}${miss}${phone}
+      <div class="row" style="margin-top:6px"><button class="btn sm" onclick="btNet(${x.i})" ${workerBase() && x.src && !x.missing.includes('searchUrl') && !x.missing.includes('sourceUrl') ? '' : 'disabled'}>联网测试</button>${x.single ? '<span class="meta">单页订阅源：App 里用网页打开</span>' : ''}</div>
+      <div class="bt-res" id="btr-${x.i}">${r ? btResultHtml(r) : ''}</div></div>`;
+  }).join('');
+}
+function btResultHtml(r) {
+  if (r.running) return '<span class="meta">测试中…</span>';
+  if (r.fail) return `<div class="bt-err">${esc(r.fail)}</div>`;
+  const steps = (r.steps || []).map(s => `<div class="bt-step"><b>${s.name === 'search' ? '搜索' : s.name === 'list' ? '列表' : '详情'}</b> ${s.error ? `<span style="color:var(--bad)">${esc(s.error)}</span>` : `<span class="tag ${s.ok ? 'ok' : 'bad'}">HTTP ${s.status}</span> ${s.ms} ms · ${fmtBytes(s.size)}${s.truncated ? '（只读了前 10MB）' : ''} · ${esc(s.type || '未知类型')}${s.simple ? ' · 简易提取' : ''}`}
+    <div class="meta" style="overflow-wrap:anywhere">${esc(s.method || 'GET')} ${esc(s.url || '')}</div>${s.jsonKeys ? `<div class="meta">JSON 键：${esc(s.jsonKeys.join(', '))}</div>` : ''}${s.head ? `<pre class="code">${esc(s.head)}</pre>` : ''}</div>`).join('');
+  const note = r.needsApp && r.needsApp.length ? `<div class="bt-issue">${esc(r.needsApp.join('；'))}。${esc(r.note || '需要在 App 内「书源调试」测试')}</div>` : '';
+  return (r.error ? `<div class="bt-err">${esc(r.error)}</div>` : '') + steps + note;
+}
+function fmtBytes(n) { n = +n || 0; return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB' }
+async function btNet(i) {
+  const x = bt.items.find(z => z.i === i); if (!x || !x.src) return;
+  bt.results[i] = { running: true }; $('#btr-' + i).innerHTML = btResultHtml(bt.results[i]);
+  try {
+    if (x.rss) {
+      // 订阅源：取第一个分类地址（列表页），返回状态 / 大小 / 前 2KB；列表规则和正文需要在 App 里调试
+      const u = rssFirstUrl(x.src);
+      if (!u) bt.results[i] = { steps: [], needsApp: ['分类地址带 JS 或模板'], note: '需要在 App 内「订阅源调试」测试' };
+      else {
+        const t0 = Date.now(), j = await workerCall('/api/book-test', { method: 'POST', body: JSON.stringify({ fetch: u }) });
+        bt.results[i] = j.error ? { steps: [{ name: 'list', url: u, error: j.error }] } : { steps: [{ name: 'list', ok: true, status: j.status, ms: Date.now() - t0, size: j.size, truncated: j.truncated, type: j.type, url: u, head: String(j.text || '').slice(0, 2048) }], needsApp: ['文章列表 / 正文规则'], note: '需要在 App 内「订阅源调试」测试' };
+      }
+    } else bt.results[i] = await workerCall('/api/book-test', { method: 'POST', body: JSON.stringify({ source: x.src, key: $('#btKey').value.trim() || '我的' }) });
+  }
+  catch (e) { bt.results[i] = { fail: (e.code === 'no_worker' || e.code === 'network' || e.code === 'old_worker' ? '' : '联网测试失败：') + e.message + (e.code === 'network' || e.code === 'no_worker' ? '。可以先用格式检查' : '') } }
+  const el = $('#btr-' + i); if (el) el.innerHTML = btResultHtml(bt.results[i]);
+}
+async function btNetAll() {
+  const list = bt.items.filter(x => x.src && !x.missing.includes('searchUrl') && !x.missing.includes('sourceUrl')).slice(0, 20);
+  $('#btNetAll').disabled = true;
+  for (const x of list) await btNet(x.i);
+  $('#btNetAll').disabled = false;
+  if (bt.items.filter(x => x.src).length > 20) toast('一次最多测 20 个（Worker 每分钟限 20 次）');
+}
+async function btLoadPhone() {
+  try {
+    const j = await workerCall('/api/logs');
+    bt.phone = {}; (j.checks || []).forEach(c => { if (!bt.phone[c.h] || bt.phone[c.h].time < c.time) bt.phone[c.h] = c });
+    toast(`手机结果 ${Object.keys(bt.phone).length} 条`); btRenderList();
+  } catch (e) { toast(e.code === 'no_kv' ? '未配置日志存储（Worker 没有绑定 LOGS）' : '读取手机结果失败：' + esc(e.message), 4000) }
+}
+
+/* ================= v1.6.1 报错日志 ================= */
+const LOG_CAT = { crash: '崩溃', coroutine: '后台任务', player: '播放', kernel: '内核', book: '书源', download: '下载', config: '配置同步', subscription: '书源订阅', update: '更新', other: '其它' };
+let lg = { entries: [], groups: [], loaded: false };
+/** 相同签名合并：次数相加，记下版本 / 设备，最近的在前 */
+function groupLogs(entries, f = {}, now = Date.now()) {
+  const m = new Map();
+  entries.filter(e => (!f.cat || e.cat === f.cat) && (!f.ver || e.ver === f.ver) && (!f.range || (e.last || e.recv || 0) >= now - f.range)).forEach(e => {
+    const g = m.get(e.sig) || { sig: e.sig, cat: e.cat, msg: e.msg, stack: e.stack, step: e.step, count: 0, first: Infinity, last: 0, vers: new Set(), devices: new Set() };
+    g.count += +e.count || 1; g.first = Math.min(g.first, e.first || e.last || 0); g.vers.add(e.ver || '?');
+    if (e.model) g.devices.add(`${e.model} / SDK ${e.sdk || '?'}`);
+    if ((e.last || 0) >= g.last) { g.last = e.last || 0; g.msg = e.msg; g.stack = e.stack; g.step = e.step }
+    m.set(e.sig, g);
+  });
+  return [...m.values()].map(g => ({ ...g, vers: [...g.vers], devices: [...g.devices] })).sort((a, b) => b.last - a.last);
+}
+function fmtTime(t) { if (!t) return '—'; const d = new Date(t); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` }
+function logText(g) {
+  return `[${LOG_CAT[g.cat] || g.cat}] ${g.msg}\n次数 ${g.count} · 第一次 ${fmtTime(g.first)} · 最近 ${fmtTime(g.last)}\n版本 ${g.vers.join(', ')} · 设备 ${g.devices.join(', ') || '—'}\n${g.step ? '步骤 ' + g.step + '\n' : ''}签名 ${g.sig}\n${(g.stack || '').trimEnd()}\n`;
+}
+/** 复制给开发者：版本、设备、按次数排前 10 的堆栈（每个只留前 14 行），总长不超过 12KB */
+function devBundle(groups, entries) {
+  const vers = [...new Set(entries.map(e => e.ver).filter(Boolean))].sort();
+  const devs = [...new Set(entries.map(e => e.model && `${e.model} SDK${e.sdk} ${e.abi || ''}`.trim()).filter(Boolean))];
+  let out = `# GH影视 报错摘要\n版本：${vers.join(', ') || '—'}\n设备：${devs.slice(0, 5).join('; ') || '—'}${devs.length > 5 ? ` 等 ${devs.length} 台` : ''}\n问题：${groups.length} 种，共 ${groups.reduce((n, g) => n + g.count, 0)} 次\n\n`;
+  for (const g of [...groups].sort((a, b) => b.count - a.count).slice(0, 10)) {
+    const block = `## [${g.cat}] x${g.count} ${g.vers.join('/')} ${g.sig}\n${g.msg}\n${g.step ? 'step: ' + g.step + '\n' : ''}${(g.stack || '').split('\n').slice(0, 14).join('\n').trimEnd()}\n\n`;
+    if (out.length + block.length > 12000) break;
+    out += block;
+  }
+  return out.trimEnd() + '\n';
+}
+async function lgLoad() {
+  $('#lgLoad').disabled = true; $('#lgState').textContent = '读取中…';
+  try {
+    const j = await workerCall('/api/logs');
+    lg.entries = j.entries || []; lg.loaded = true;
+    bt.phone = {}; (j.checks || []).forEach(c => { if (!bt.phone[c.h] || bt.phone[c.h].time < c.time) bt.phone[c.h] = c });
+    const fill = (sel, vals, all, label) => { const cur = $(sel).value; $(sel).innerHTML = `<option value="">${all}</option>` + vals.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(label ? label(v) : v)}</option>`).join('') };
+    fill('#lgCat', [...new Set(lg.entries.map(e => e.cat))], '全部分类', v => LOG_CAT[v] || v);
+    fill('#lgVer', [...new Set(lg.entries.map(e => e.ver))].sort().reverse(), '全部版本');
+    lgRender();
+  } catch (e) {
+    lg.loaded = false; lg.entries = []; lgRender();
+    $('#lgState').innerHTML = `<span style="color:var(--bad)">${esc(e.code === 'no_kv' ? '未配置日志存储：Worker 还没有绑定 LOGS（见 README「报错日志」），手机上的日志仍保存在手机里' : e.message)}</span>`;
+  } finally { $('#lgLoad').disabled = false }
+}
+function lgFilter() { return { cat: $('#lgCat').value, ver: $('#lgVer').value, range: +$('#lgTime').value || 0 } }
+function lgRender() {
+  lg.groups = groupLogs(lg.entries, lgFilter());
+  const has = lg.groups.length > 0;
+  ['#lgDev', '#lgCopyAll', '#lgExport'].forEach(s => $(s).disabled = !has);
+  $('#lgClear').disabled = !lg.loaded || !lg.entries.length;
+  if (lg.loaded) $('#lgState').textContent = `${lg.groups.length} 种问题 · 共 ${lg.groups.reduce((n, g) => n + g.count, 0)} 次（已读取 ${lg.entries.length} 条记录）`;
+  $('#lgList').innerHTML = lg.loaded && !has ? '<div class="empty">没有符合条件的日志</div>' : lg.groups.map((g, i) => `<div class="lg-item" onclick="lgOpen(${i})"><div class="lg-h"><span class="tag ${g.cat === 'crash' || g.cat === 'coroutine' ? 'bad' : 'acc'}">${esc(LOG_CAT[g.cat] || g.cat)}</span><span class="meta">${esc(fmtTime(g.last))} · v${esc(g.vers.join(', v'))}</span><span class="lg-count">${g.count} 次</span></div><div class="lg-msg">${esc(g.msg)}</div><div class="lg-sub">${esc(g.devices.slice(0, 2).join('，') || '')}${g.step ? ' · ' + esc(g.step) : ''}</div></div>`).join('');
+}
+function lgOpen(i) {
+  const g = lg.groups[i]; if (!g) return;
+  modal(`<div class="row"><h3 style="flex:1">${esc(LOG_CAT[g.cat] || g.cat)} · ${g.count} 次</h3><button class="btn sm ghost" onclick="closeModal()">关闭</button></div>
+    <div class="lg-msg" style="font-size:14px">${esc(g.msg)}</div>
+    <div class="meta" style="margin-top:6px">第一次 ${esc(fmtTime(g.first))} · 最近 ${esc(fmtTime(g.last))}<br>版本 ${esc(g.vers.join(', '))}<br>设备 ${esc(g.devices.join('，') || '—')}${g.step ? '<br>步骤 ' + esc(g.step) : ''}<br>签名 ${esc(g.sig)}</div>
+    <pre class="code" id="lgStack">${esc(g.stack || '（没有堆栈）')}</pre>
+    <div class="row" style="margin-top:10px"><button class="btn pri" onclick="lgCopyOne(${i})">复制这条</button></div>`);
+}
+async function copyTextOut(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg || '已复制') }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast(msg || '已复制') } catch (e2) { toast('复制失败，请手动选择') } ta.remove() }
+  window.__lastCopied = text;
+}
+function lgCopyOne(i) { copyTextOut(logText(lg.groups[i])) }
+function lgCopyAll() { copyTextOut(lg.groups.map(logText).join('\n'), `已复制 ${lg.groups.length} 种问题`) }
+function lgCopyDev() { copyTextOut(devBundle(lg.groups, lg.entries), '已复制摘要，发给开发者即可') }
+function lgExport() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([devBundle(lg.groups, lg.entries) + '\n\n# 全部\n\n' + lg.groups.map(logText).join('\n')], { type: 'text/plain;charset=utf-8' }));
+  a.download = 'error-logs-' + new Date().toISOString().slice(0, 10) + '.txt';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 1000);
+}
+async function lgClear() {
+  if (!confirm('清空 Worker 里保存的所有错误日志和手机检测结果？手机里的日志不受影响。')) return;
+  try { await workerCall('/api/logs', { method: 'DELETE' }); lg.entries = []; bt.phone = {}; lgRender(); toast('已清空') }
+  catch (e) { toast('清空失败：' + esc(e.message), 4000) }
+}
 
 /* ================= 启动 ================= */
 switchTab('sources');

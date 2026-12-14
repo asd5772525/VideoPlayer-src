@@ -303,6 +303,7 @@ class UpdateManager(
             throw e
         } catch (e: Exception) {
             AppLog.e("update", "更新下载失败", e)
+            com.vplayer.app.util.ErrorLog.record(com.vplayer.app.util.ErrorLog.Cat.UPDATE, "更新下载失败：${e.message ?: e.javaClass.simpleName}", e, "下载 v${info.versionName}")
             val msg = e.message ?: "下载失败"
             if (_background.value) notifier.failed(info.versionName, msg)
             _background.value = false

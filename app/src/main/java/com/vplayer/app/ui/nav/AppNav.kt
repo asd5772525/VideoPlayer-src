@@ -174,9 +174,15 @@ fun AppNav() {
                         onSources = { nav.navigate("book/sources") },
                         onSearch = { BookNav.searchSeg = 1; goTab("search") },
                         onDetail = { b -> BookNav.detail = b.toMerged(); nav.navigate("book/detail") },
+                        onRss = { nav.navigate("rss") },
                     )
                 }
             }
+            // ---- v1.6.1 订阅源（RSS） ----
+            composable("rss") { com.vplayer.app.ui.book.RssSourcesScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate("rss/articles") }, onDebug = { nav.navigate("rss/debug") }) }
+            composable("rss/articles") { com.vplayer.app.ui.book.RssArticlesScreen(onBack = { nav.popBackStack() }, onArticle = { nav.navigate("rss/article") }) }
+            composable("rss/article") { com.vplayer.app.ui.book.RssArticleScreen(onBack = { nav.popBackStack() }) }
+            composable("rss/debug") { com.vplayer.app.ui.book.RssDebugScreen(onBack = { nav.popBackStack() }) }
             composable("book/detail") { com.vplayer.app.ui.book.BookDetailScreen(onBack = { nav.popBackStack() }) }
             composable("book/explore") {
                 com.vplayer.app.ui.book.ExploreScreen(onBack = { nav.popBackStack() }, onDetail = { m -> BookNav.detail = m; nav.navigate("book/detail") },
@@ -209,9 +215,12 @@ fun AppNav() {
                         onAbout = { nav.navigate("about") },
                         onBookSources = { nav.navigate("book/sources") },
                         onBookSettings = { nav.navigate("book/settings") },
+                        onErrorLog = { nav.navigate("errorlog") },
+                        onRss = { nav.navigate("rss") },
                     )
                 }
             }
+            composable("errorlog") { com.vplayer.app.ui.me.ErrorLogScreen(onBack = { nav.popBackStack() }) }
             composable("history") { HistoryScreen(onBack = { nav.popBackStack() }) }
             composable("speedtest") { com.vplayer.app.ui.speed.SpeedTestScreen(onBack = { nav.popBackStack() }) }
             composable("about") { AboutScreen(onBack = { nav.popBackStack() }) }

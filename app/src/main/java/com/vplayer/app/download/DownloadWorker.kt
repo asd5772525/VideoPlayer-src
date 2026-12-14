@@ -144,6 +144,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             throw e
         } catch (e: Exception) {
             AppLog.e("download", "下载失败 ${t.name} ${t.epName}", e)
+            com.vplayer.app.util.ErrorLog.record(com.vplayer.app.util.ErrorLog.Cat.DOWNLOAD, "下载失败：${e.message ?: e.javaClass.simpleName}", e, "下载 ${t.epName}")
             dao.setStatus(t.id, DownloadEntity.STATUS_FAILED, e.message ?: "下载失败")
         } finally {
             live.remove(t.id)

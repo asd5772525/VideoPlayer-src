@@ -11,8 +11,8 @@ fun prop(name: String): String? = (project.findProperty(name) as String?)?.takeI
 
 // v1.3.1：基础版本号只写在 gradle.properties 的 appVersionName（CI 也读它）。
 // CI：versionCode = 10000 + 运行编号，versionName = appVersionName + "." + 运行编号（例如 1.4.0.57）。
-// 本地默认 versionCode 193（v1.6.0），永远小于 CI 的 10000+N，所以本地包能被正式版在线更新覆盖（签名相同时）。
-val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 193
+// 本地默认 versionCode 194（v1.6.1），永远小于 CI 的 10000+N，所以本地包能被正式版在线更新覆盖（签名相同时）。
+val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 194
 val appVersionName = prop("versionName") ?: prop("appVersionName") ?: error("gradle.properties 缺少 appVersionName")
 // update.json 地址，多个用英文逗号分隔，按顺序作为镜像兜底（CI 自动注入 raw.githubusercontent + jsDelivr）
 val updateUrls = prop("updateUrls") ?: ""
@@ -59,6 +59,8 @@ android {
         // v1.5 启动器 / 系统里显示的名称（编译时决定）
         resValue("string", "app_name", appLabel)
         vectorDrawables { useSupportLibrary = true }
+        // v1.6.1 只要 arm64-v8a（第三方 AAR 里的其它 ABI 的 .so 也一起去掉）
+        ndk { abiFilters.clear(); abiFilters += "arm64-v8a" }
     }
 
     signingConfigs {
@@ -85,17 +87,9 @@ android {
         }
     }
 
-    // 按 CPU 架构分包 + 通用包（universal）。v1.2 起带了 IJK 内核（FFmpeg），每个 ABI 约 5~6MB native 库，
-    // 分包（arm64 约 8.4MB）比通用包（约 19.5MB）小很多，在线更新时 App 会自动下载匹配自己 CPU 的分包。
-    // 本地调试想只出一个包：./gradlew assembleDebug -Pvp.abiSplit=false
-    splits {
-        abi {
-            isEnable = prop("vp.abiSplit") != "false"
-            reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
-            isUniversalApk = true
-        }
-    }
+    // v1.6.1：只出一个 APK，只带 arm64-v8a（64 位 ARM 手机）。不再按 ABI 分包、也没有多 ABI 的通用包：
+    // armeabi-v7a / x86 / x86_64 的 .so（IJK、FFmpeg 等）全部不打包，编译和打包更快、包更小。
+    // 只支持 32 位的老手机装不上这个包（README 里写了）。在线更新：CI 把 update.json 里所有 ABI 键都指向这一个包。
 
     // CI 正式包跳过 lintVital（-Pvp.skipLintVital=true），本地默认仍然检查
     lint {

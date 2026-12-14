@@ -259,6 +259,8 @@ class PlayerViewModel(
                 return
             }
             AppLog.e("player", "播放失败[${engine.kind.label}] ${error.errorCodeName} line=${st.line} ep=${st.ep} url=${url?.take(120)}", error)
+            com.vplayer.app.util.ErrorLog.record(com.vplayer.app.util.ErrorLog.Cat.PLAYER, "播放失败[${engine.kind.label}] ${error.errorCodeName} (${error.errorCode})", error,
+                "播放 line=${st.line} ep=${st.ep} url=${url?.take(160).orEmpty()}")
             // v1.5.2「自动」解码：硬解失败 → 同一内核、同一进度整体换软解（系统软件解码器 + FFmpeg 音频）重试一次
             if (engine.kind == Kernel.EXO && url != null &&
                 DecodePolicy.shouldSoftRetry(DecodeMode.of(c.settings.state.value.decodeMode), error.errorCode, c.player.softRetry)) {
@@ -278,6 +280,7 @@ class PlayerViewModel(
                 lineKernel[st.line] = fb
                 val pos = player.currentPosition.takeIf { it > 0 } ?: lastPos
                 AppLog.i("kernel", "${engine.kind.label} 不支持（${error.errorCodeName}）→ 换用 ${fb.label}")
+                com.vplayer.app.util.ErrorLog.record(com.vplayer.app.util.ErrorLog.Cat.KERNEL, "换内核 ${engine.kind.label} → ${fb.label}（${error.errorCodeName}）", null, "播放 line=${st.line} ep=${st.ep}")
                 toasts.tryEmit("${engine.kind.label} 播不了这个格式，已自动换用 ${fb.label} 内核")
                 viewModelScope.launch { reloadWith(fb, pos) }
                 return

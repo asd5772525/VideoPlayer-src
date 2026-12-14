@@ -231,7 +231,7 @@ fun SourcesScreen(onBack: () -> Unit, onEdit: (String) -> Unit, onDebug: (String
                             Text(e.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 color = if (e.enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(listOf(typeLabel(e), e.groups.replace(",", " · "), e.sub.takeIf { it.isNotBlank() }?.let { "订阅：$it" } ?: "",
-                                if (e.userEdited) "本机修改" else "", if (e.removedUpstream) "上游已删除" else "").filter { it.isNotBlank() }.joinToString(" · "),
+                                if (e.userEdited) "本机修改" else "", if (e.removedUpstream) "已从订阅移除" else "").filter { it.isNotBlank() }.joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (e.checkStatus.isNotBlank()) StatusBadge(e.checkStatus, e.respondTime)
                         }
@@ -452,8 +452,15 @@ class SourceDebugVM(val c: AppContainer) : ViewModel() {
                     log.add(DebugLog.Kind.INFO, "正文 ${content.text.length} 字，${content.pages} 页" + if (content.isImages) "，识别为图片章节（漫画）" else "")
                     log.add(DebugLog.Kind.STEP, "完成")
                 }
+            }.onSuccess {
+                com.vplayer.app.util.ErrorLog.recordCheck(e.url, e.name, "debug", "ok", true, "完成", log.entries.lastOrNull()?.t ?: 0, "")
             }.onFailure { t ->
-                if (t !is kotlinx.coroutines.CancellationException) log.add(DebugLog.Kind.ERR, "停止：${t.message ?: t.javaClass.simpleName}")
+                if (t !is kotlinx.coroutines.CancellationException) {
+                    log.add(DebugLog.Kind.ERR, "停止：${t.message ?: t.javaClass.simpleName}")
+                    val step = log.entries.lastOrNull { it.kind == DebugLog.Kind.STEP }?.text ?: "调试"
+                    com.vplayer.app.util.ErrorLog.recordCheck(e.url, e.name, "debug", "fail", false, step, log.entries.lastOrNull()?.t ?: 0, t.message ?: t.javaClass.simpleName)
+                    com.vplayer.app.util.ErrorLog.record(com.vplayer.app.util.ErrorLog.Cat.BOOK, "书源调试失败：${t.message ?: t.javaClass.simpleName}", t, "调试 $step")
+                }
             }
             entries.value = log.entries.toList()
             running.value = false
@@ -656,6 +663,9 @@ fun BookSettingsScreen(onBack: () -> Unit) {
             }
             OutlinedTextField(words, { words = it; c.books.prefs.update { p -> p.copy(adWords = it.lines().map { l -> l.trim() }.filter { l -> l.isNotEmpty() }) } },
                 label = { Text("自定义屏蔽词") }, modifier = Modifier.fillMaxWidth().padding(top = Space.s).heightIn(min = 120.dp))
+            Group("书源订阅", footer = "后台或订阅地址里删掉的书源 / 订阅源，手机同步时也会删掉（手动导入的不动）。打开后，你在手机上改过的会保留，标「已从订阅移除」") {
+                SwitchRow("保留本地修改过的源", cfg.keepEditedSubSources) { v -> c.books.prefs.update { it.copy(keepEditedSubSources = v) } }
+            }
             Group("书籍搜索", footer = "同时搜索的书源数和每个书源的等待时间") {
                 OptionRow("同时搜索") { Segmented(listOf(2, 4, 6), cfg.searchConcurrency, { "$it 个" }, { v -> c.books.prefs.update { it.copy(searchConcurrency = v) } }, scroll = true) }
                 OptionRow("单个书源超时") { Segmented(listOf(10, 20, 30), cfg.searchTimeoutSec, { "$it 秒" }, { v -> c.books.prefs.update { it.copy(searchTimeoutSec = v) } }, scroll = true) }

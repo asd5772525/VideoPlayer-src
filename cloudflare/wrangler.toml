@@ -20,3 +20,12 @@ BRANCH = "main"
 # 不要写在这里（这里是明文）！用加密的 Secret：
 #   npx wrangler secret put ADMIN_PASSWORD
 # 或 Cloudflare 控制台 → Worker →「设置」→「变量和机密」→「添加」→ 类型选「机密」，名称 ADMIN_PASSWORD
+
+# v1.6.1 可选：报错日志存储（App「上传错误日志到后台」+ 后台「日志」）。不绑定也能用，只是日志只留在手机里。
+# 一次性设置：
+#   npx wrangler kv namespace create LOGS        # 输出里有 id
+# 然后把下面三行前面的 # 去掉，id 换成上一步输出的 id，再 npx wrangler deploy
+# 网页控制台方式：Workers 和 Pages → KV → 创建命名空间（名称随意）→ 回到这个 Worker →「设置」→「绑定」→「添加」→ KV 命名空间，变量名填 LOGS
+# [[kv_namespaces]]
+# binding = "LOGS"
+# id = "把 id 填在这里"

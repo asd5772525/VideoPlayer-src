@@ -142,6 +142,8 @@ class SourceChecker(private val sources: BookSourceRepo, private val stepTimeout
                         send(CheckResult(e.url, e.name, CheckStatus.RUNNING, -1))
                         val r = checkOne(e, keyword)
                         runCatching { sources.setCheck(e.url, r.ms, r.status.code) }
+                        // v1.6.1 检测结果（开了上传时给后台「书源测试」看；只带书源地址的哈希）
+                        com.vplayer.app.util.ErrorLog.recordCheck(e.url, e.name, "check", r.status.code, r.status == CheckStatus.OK, r.status.label, r.ms, if (r.status == CheckStatus.OK) "" else r.detail)
                         send(r)
                     }
                 }
@@ -249,6 +251,13 @@ class BookModule(val context: Context, val scope: kotlinx.coroutines.CoroutineSc
     val db = com.vplayer.app.book.db.BookDatabase.create(context, dbName)
     val prefs = ReaderPrefs(context)
     val sources = BookSourceRepo(db)
+    /** v1.6.1 订阅源（RSS），存在 files/rss/sources.json */
+    val rss = com.vplayer.app.book.rss.RssRepo(if (dbName == null) null else java.io.File(context.filesDir, "rss/sources.json")).also { r ->
+        r.keepEdited = { prefs.value.keepEditedSubSources }
+        sources.keepEdited = { prefs.value.keepEditedSubSources }
+        sources.rssImporter = { text, sub -> r.importText(text, sub) }
+        sources.rssPrune = { sub, keep -> r.prune(sub, keep) }
+    }
     val repo = BookRepository(context, db, prefs, sources, scope)
     val search = BookSearchRunner(sources, prefs)
     val checker = SourceChecker(sources)

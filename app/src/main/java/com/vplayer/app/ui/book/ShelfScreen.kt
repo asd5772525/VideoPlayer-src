@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.RssFeed
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SortByAlpha
 import androidx.compose.material.icons.outlined.Schedule
@@ -84,6 +85,7 @@ fun ShelfScreen(
     onSources: () -> Unit,
     onSearch: () -> Unit,
     onDetail: (BookEntity) -> Unit = {},
+    onRss: () -> Unit = {},
 ) {
     val c = container()
     val m = c.books
@@ -128,6 +130,7 @@ fun ShelfScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = Space.page)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ScreenHeader("书架", Modifier.weight(1f))
+            IconButton(onClick = onRss) { Icon(Icons.Outlined.RssFeed, "订阅") }
             IconButton(onClick = onExplore) { Icon(Icons.Outlined.Explore, "发现") }
             IconButton(onClick = { picker.launch(BOOK_MIME) }) { Icon(Icons.Outlined.Add, "导入") }
             IconButton(onClick = {
@@ -164,8 +167,10 @@ fun ShelfScreen(
                             "${b.newChapters} 新", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).clip(RoundedCornerShape(6.dp)).background(Accent).padding(horizontal = 5.dp, vertical = 1.dp),
                         )
+                        // v1.6.1 书源被删掉（比如后台删了订阅）：书保留，标「源已删除」，长按 → 详情与换源
+                        val gone = b.isOnline && sources.isNotEmpty() && b.sourceUrl.isNotBlank() && sources.none { it.url == b.sourceUrl }
                         if (b.isOnline) Text(
-                            b.sourceName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            if (gone) "源已删除" else b.sourceName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.align(Alignment.BottomStart).padding(4.dp).widthIn(max = 96.dp).clip(RoundedCornerShape(6.dp))
                                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)).padding(horizontal = 5.dp, vertical = 1.dp),
                         )
@@ -195,7 +200,7 @@ fun ShelfScreen(
                 Text(listOf(b.author, if (b.isOnline) b.sourceName else b.kind.uppercase(), "${b.chapterCount} 章").filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Group {
-                    if (b.isOnline) OptionRow("详情与换源", onClick = { menu = null; onDetail(b) })
+                    if (b.isOnline) OptionRow("详情与换源", subtitle = if (sources.none { it.url == b.sourceUrl }) "源已删除，可以换个源继续看" else null, onClick = { menu = null; onDetail(b) })
                     OptionRow("重命名", onClick = { menu = null; rename = b })
                     if (b.isOnline) {
                         OptionRow("缓存后面 50 章", onClick = {

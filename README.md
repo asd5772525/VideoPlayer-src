@@ -96,18 +96,11 @@
 
 到本仓库的 [**Releases**](../../releases/latest) 页面下载最新的安装包，在手机上安装即可。系统提示「允许安装未知来源应用」时，选择允许。
 
-每个版本会有好几个 APK，区别只是适配的 CPU 不同：
+从 v1.6.1 起每个版本**只有一个 APK**：`VideoPlayer-v版本号-arm64-v8a.apk`（约 10 MB），适合 64 位 ARM 的安卓手机（2017 年以后的手机基本都是）。
 
-| 文件名结尾 | 适合 | 大小（v1.2） |
-|---|---|---|
-| `-arm64-v8a.apk` | 近几年的绝大多数安卓手机（2017 年以后的基本都是）**推荐** | 约 8.4 MB |
-| `-armeabi-v7a.apk` | 很老的 32 位手机、部分电视盒子 | 约 8.1 MB |
-| `-x86_64.apk` | 电脑上的安卓模拟器 | 约 9.1 MB |
-| `-universal.apk` | 所有手机都能装（不确定就下这个） | 约 19.5 MB |
-
-> v1.5.2 加了 FFmpeg 软解组件，安装包变大了一点：arm64-v8a 约 10.2 MB（比 v1.5.1 多约 0.7 MB）、armeabi-v7a 约 10.0 MB（多约 0.7 MB）、x86_64 约 11.0 MB（多约 0.7 MB）、universal 约 24.1 MB（多约 2.8 MB，因为它把 4 种 CPU 的 FFmpeg 库都带上了）。上面表格是 v1.2 时的大小。
+> **只支持 32 位的老手机（armeabi-v7a）、x86 模拟器从 v1.6.1 起不再支持**：安装包里只放了 arm64-v8a 的原生库（IJK、FFmpeg 等），这些设备装不上。还在用这类设备的话，请留在 v1.6.0（Releases 里的旧版本）。
 >
-> v1.2 加了 IJK 内核（自带 FFmpeg），每个 CPU 架构多了约 5~6 MB 的 native 库，所以现在分包比通用包小很多。**大多数手机下 arm64-v8a 就行**；装不上再换 universal。在线更新时 App 会自动挑适合自己 CPU 的那个包。
+> 旧版本 App（v1.5.x / v1.6.0）照样能在线升级：update.json 里 `universal`、`arm64-v8a`、`armeabi-v7a`、`x86_64` 和顶层 `apkUrl` 都指向这一个包。只支持 32 位的旧手机会收到更新提示但装不上（安装时报「不兼容」），忽略即可。
 
 装好以后，App 有新版本会自动提醒，也可以在「我的 → 检查更新」里手动检查。
 
@@ -293,7 +286,7 @@ Worker 的代码在 `cloudflare/worker.js`，只转发白名单里的地址，�
 
 ### 安装包镜像（`dist` 分支 + jsDelivr）
 
-每次发布时，Actions 会把**小于 20MB** 的分包（arm64-v8a / armeabi-v7a / x86_64）和一份离线后台推到孤儿分支 `dist`，只保留最新一版、强制推送（提交带 `[skip ci]`），仓库不会越来越大。jsDelivr 单文件上限 20MB，所以 universal 通用包（约 20MB 以上）不放进去，只走 Release / 自有域名。文件名带版本号，CDN 不会给旧文件；发布后会顺手请求 `purge.jsdelivr.net` 刷新缓存（失败不影响发布）。
+每次发布时，Actions 会把**小于 20MB** 的安装包（v1.6.1 起只有一个 arm64-v8a 包，约 10MB）和一份离线后台推到孤儿分支 `dist`，只保留最新一版、强制推送（提交带 `[skip ci]`），仓库不会越来越大。jsDelivr 单文件上限 20MB，所以 universal 通用包（约 20MB 以上）不放进去，只走 Release / 自有域名。文件名带版本号，CDN 不会给旧文件；发布后会顺手请求 `purge.jsdelivr.net` 刷新缓存（失败不影响发布）。
 
 **v1.3.1：主地址选「最容易下载到」的那条。**旧版 App（例如 1.0.0-r8）只认 `apkUrl` 和 `apks[abi].url`，不认 `mirrors`，而大陆连不上 github.com 的 Release 下载。所以发布时 Actions 会先推 `dist` 分支、purge jsDelivr、创建 Release，再在 GitHub 服务器上用 HEAD 逐条检查（jsDelivr 最多等约 2 分钟），按下面的顺序选主地址写进 `url`，**确认能下载之后**才提交 update.json：
 
@@ -373,15 +366,36 @@ v1.6 起底部导航多了「书架」，App 也能看小说和漫画。和视�
 
 ### 书源订阅（在网页后台统一管理）
 
-想让所有装了这个 App 的手机都自动拿到同一批书源，用网页后台的 **书源订阅** 卡片（在「播放源」页的源列表下面，默认折叠）：
+想让所有装了这个 App 的手机都自动拿到同一批书源，用网页后台的 **书源订阅** 卡片（v1.6.1 起在后台顶部「小说漫画」分区 →「书源订阅」）：
 
 1. 打开网页后台 → 展开「书源订阅（小说 / 漫画）」→「添加订阅」
 2. 填名称和地址（地址同样是返回书源 JSON 的地址，例如 `https://your-api.example/sources.json`），选类型「小说 / 漫画 / 混合」，可以随时停用
 3. 点「仅保存」就行，不用编译。订阅写在 `config.json` 的 `bookSourceSubs` 里，手机同步配置（大约 1 分钟）后就会拉取
 
-App 拉订阅时：带 ETag，没变化不重新下载；单个订阅最大 10MB；地址返回的不是 JSON 时会提示「不是书源 JSON」；你在手机上改过的书源，订阅更新时不会被覆盖；上游删掉的书源会标「上游已删除」，不会自动删。后台加的订阅在手机上是只读的；手机上也可以在「书源 → 订阅」里自己加订阅，只在这台手机上生效。
+App 拉订阅时：带 ETag，没变化不重新下载；单个订阅最大 10MB；地址返回的不是 JSON 时会提示「不是书源 JSON」；你在手机上改过的书源，订阅更新时不会被覆盖。
+
+**删减也会同步（v1.6.1 起）**：
+- 订阅地址里的 JSON 不再有某个书源 / 订阅源（按 `bookSourceUrl` / `sourceUrl` 对应）→ 手机同步后删掉它
+- 后台把整个订阅删了 → 手机删掉这个订阅带来的所有书源和订阅源
+- 你在 App 里**手动导入**的书源 / 订阅源永远不动
+- 你在手机上**改过的**订阅书源默认也删；在「我的 → 阅读设置 → 保留本地修改过的源」打开后会保留，标「已从订阅移除」
+- 书架上的书不会因为书源被删而消失：封面角上标「源已删除」，长按 →「详情与换源」换个源继续看
+- 保护：订阅下载失败、返回的不是 JSON、或者上次有内容这次却是空数组时，**什么都不删**，只记一条错误（见「我的 → 错误日志」）。下载坏了不会清空你的书源
+- 视频播放源本来就跟着 config.json 走：后台删掉的播放源，手机同步配置后也就没了；同样有保护——拿到网页 / 坏文件 / 没有 revision 的空模板都不会应用后台加的订阅在手机上是只读的；手机上也可以在「书源 → 订阅」里自己加订阅，只在这台手机上生效。
 
 后台和 App 都**没有任何预填的订阅地址**。
+
+### 订阅源（阅读格式的 RSS 源，v1.6.1）
+
+「阅读」(Legado) 的**订阅源**格式也能导入：一条订阅源的字段是平铺的（`sourceUrl`、`sourceName`、`sourceIcon`、`sourceGroup`、`sourceComment`、`enabled`、`sortUrl`、`singleUrl`、`articleStyle`、`ruleArticles`、`ruleNextPage`、`ruleTitle`、`rulePubDate`、`ruleDescription`、`ruleImage`、`ruleLink`、`ruleContent`、`header`、`enableJs`、`loadWithBaseUrl`、`style`、`injectJs`、`customOrder` 等），不认识的字段原样保留，导出时还给你。
+
+- **导入**：和书源同一个入口（文件 / 粘贴 / 地址 / 后台书源订阅），自动识别：有 `bookSourceUrl` 的是书源，没有 `bookSourceUrl`、有 `sourceUrl`（再加上 `ruleArticles` / `singleUrl` / `sortUrl` / `sourceName` 之一）的是订阅源；一个数组里混着两种也会自动分开
+- **后台**：订阅地址里可以同时放书源和订阅源；订阅类型多了一个「订阅源」选项，只是个标签（写进 `config.json` 的 `bookSourceSubs[].type`，没有单独的 `rssSourceSubs`），App 按每条内容自己判断。删减同步规则和书源一样
+- **App**：书架右上角的订阅图标，或「我的 → 阅读 → 订阅」：订阅源列表（分组筛选、启用 / 停用、检测、长按调试 / 复制 / 删除）→ 打开后是 `sortUrl` 的分类标签（`名称::地址` 一行一个、`&&` 分隔，或 JSON 数组）→ 文章列表（标题、时间、图片、摘要，`ruleNextPage` 翻页，`PAGE` 表示同一地址翻页，`ruleArticles` 前面带 `-` 倒序；`ruleArticles` 为空时按标准 RSS / Atom 解析）→ 文章正文（`ruleContent` 取出的 HTML，按阅读器的字号行距显示文字和图片）
+- **网页类**：`singleUrl` 的订阅源、或没有 `ruleContent` 的，会明确提示「需要打开网页」，可以在 App 内打开（WebView，`enableJs` 决定是否开 JS）或用浏览器打开
+- 规则和书源同一个引擎：CSS / JSONPath / XPath / 正则 / `@js:` / `<js>`（Rhino）
+- **暂不支持（会忽略，并在调试里写出来）**：`injectJs`、`style`、`preloadJs`、`startHtml` / `startJs`、`shouldOverrideUrlLoading`、登录（`loginUrl` / `loginUi`）、正文网址黑白名单、`articleStyle` 的不同样式（都按列表显示）、文章收藏
+- 订阅源列表存在 App 自己的文件里，不改 books.db 的结构
 
 ### 支持的书源规则
 
@@ -404,6 +418,45 @@ App 拉订阅时：带 ETag，没变化不重新下载；单个订阅最大 10MB
 - 没有列出的 `java.*` 函数，调用时会在「书源调试」里报「找不到函数」
 
 ---
+
+## 后台分区、书源测试、报错日志（v1.6.1）
+
+### 后台分成三块
+
+后台顶部现在有三个分区：**影视**（播放源、通用解析、播放器设置、公告、版本与发布，和以前一样）、**小说漫画**（书源订阅、书源测试）、**日志**（报错日志）。底部的「仅保存」「保存并编译发布」不变，三个分区共用。
+
+### 书源测试（小说漫画 → 书源测试）
+
+1. **检查格式**（只在浏览器里，不联网）：粘贴书源 / 订阅源 JSON、选文件，或填订阅地址点「读取」。会列出每个源的类型（小说 / 漫画 / 订阅源）、分组、是否启用，以及：JSON 写错的行和列、缺的字段、重复的地址、App 不支持的写法（和上面「暂不支持」同一张表）
+2. **联网测试**（经过你自己的 Worker，后台网页直接请求书源会被浏览器跨域拦下）：用关键字（默认「我的」）请求 `searchUrl`，再用简单规则取第一本的详情页，显示状态码、耗时、大小、类型、前 2KB 内容或 JSON 的键。需要 JS / 复杂规则的会提示「需要在 App 内「书源调试」测试」。没配置 Worker 或连不上时只做格式检查
+3. **手机结果**：App 里的「源检测」「书源调试」「订阅源检测 / 调试」结果，在开了「上传错误日志到后台」后会传上来，这里每个源显示最近一次的状态、耗时、失败在哪一步（只传书源地址的哈希，不传地址本身）
+
+Worker 的 `/api/book-test` 不是开放代理：要么已经登录了管理密码（ADMIN_PASSWORD），要么带着后台「连接」里那个对仓库有写权限的 GitHub 令牌（Worker 会向 GitHub 验证，缓存 5 分钟）；只允许 http / https，拒绝内网 / 本机地址和 Worker 自己的域名（跳转也检查），每个 IP 每分钟 20 次，单次最多读 10MB、15 秒超时，不转发 Cookie。
+
+### 报错日志（我的 → 错误日志 + 后台「日志」）
+
+- App 会把崩溃（含后台任务异常）和非致命错误（播放失败 / 换内核、书源规则、下载、配置同步、书源订阅、更新）记在手机里：时间、App 版本、机型、Android 版本、CPU、分类、消息、堆栈、出错时在做什么。网址的主机名会打码（和播放诊断一样），Cookie、令牌、请求头不会记
+- 「我的 → 错误日志」：按问题分组（相同堆栈合并计数），可以看详情、复制一条 / 复制全部、分享成 txt、清空
+- 「上传错误日志到后台」默认**关**。打开后，新的错误会分批（相同堆栈合并、每批 ≤ 64KB）上传到你的加速域名 `/api/logs`，失败按 30 秒起翻倍重试；没设置加速域名或 Worker 没配置日志存储时，日志只留在手机里
+- 后台「日志」分区：读取、按分类 / 版本 / 时间筛选、相同堆栈合并显示次数、详情、复制、导出 txt、清空
+
+**把日志发给开发者**：后台「日志」→「复制给开发者」，得到一段精简的文字（版本、设备、次数最多的 10 个堆栈，不超过 12KB），直接粘贴发过来就行。不方便用后台的话，在手机「我的 → 错误日志」右上角「复制全部」或「分享」也一样。
+
+**一次性设置：给 Worker 绑定日志存储（KV）**（不做也能用，只是日志只留在手机里）：
+1. 重新部署 `cloudflare/worker.js`（网页控制台：Workers 和 Pages → 你的 Worker →「编辑代码」→ 整个替换成新的 worker.js →「部署」）
+2. Cloudflare 控制台 → 存储和数据库 → **KV** →「创建命名空间」（名字随意，比如 vp-logs）
+3. 回到你的 Worker →「设置」→「绑定」→「添加」→「KV 命名空间」：**变量名填 `LOGS`**，选刚建的命名空间 → 保存（命令行方式见 `cloudflare/wrangler.toml` 末尾的注释）
+4. 打开 `https://你的域名/`，看到「日志存储：已绑定 LOGS」就好了
+
+日志保留最近 500 条 / 7 天；书源检测结果每个源只留最新一次（30 天）。`/api/logs` 的上传不用登录（App 没有令牌），但每个 IP 每分钟最多 30 次、每次 ≤ 128KB、字段会校验截断；读取和清空要管理员（同上）。
+
+### 编译提速（v1.6.1）
+
+查了最近几次 GitHub Actions：一次约 4.5–5.5 分钟，其中 Gradle 编译那一步占 73–81%（其余：准备环境 < 20 秒、发布约 20 秒、保存缓存约 20 秒）。这次的改动：
+- **只编一个 arm64-v8a 包**：以前每次要打 4 个 APK（含 24MB 的通用包），现在只打一个，原生库只合并、压缩一种 CPU 的
+- Kotlin 在 Gradle 进程里编译（不另起守护进程），Gradle 堆内存按 GitHub runner 的 16GB 给到 6GB（R8 吃内存），开 `--parallel`
+- 原来就有的：setup-gradle 缓存（只有 main 分支写缓存）、配置缓存 / 构建缓存、只跑 assembleRelease、不跑单元测试和 lintVital、同一分支新推送取消旧的编译
+- 实际能快多少要等下一次真实运行才知道（沙箱里的测量见 BUILD_NOTES）
 
 ## 应用外观：改名字、换图标（v1.5）
 
@@ -503,7 +556,7 @@ App 里也能测速了：首页菜单或「设置」里的「🚀 播放源测�
 
 ### 版本号规则（v1.3.1 起）
 
-基础版本号**只写在一个地方**：`gradle.properties` 里的 `appVersionName`（现在是 `1.5.2`）。Gradle（本地构建）和 Actions（`build.yml`）都读它。要发新功能版本时改这一行即可。
+基础版本号**只写在一个地方**：`gradle.properties` 里的 `appVersionName`（现在是 `1.6.1`）。Gradle（本地构建）和 Actions（`build.yml`）都读它。要发新功能版本时改这一行即可。
 
 | 在哪构建 | versionName | versionCode |
 |---|---|---|
@@ -590,7 +643,7 @@ App 按以下顺序查找 `update.json`（v1.3；地址在编译时自动写入�
     "x86_64":      { "url": "…/VideoPlayer-v1.1.0-x86_64.apk",      "md5": "…", "size": "3.1 MB" } } }
 ```
 
-顶层的 `apkUrl` / `md5` / `size` 永远指向 universal 包，老版本 App 只认这几个字段，所以照样能升级。新版本会按手机支持的 CPU（`Build.SUPPORTED_ABIS`）去 `apks` 里找对应的包，找不到就用 universal。这些都由 CI 自动生成，不用手改。
+顶层的 `apkUrl` / `md5` / `size` 是老版本 App 只认的字段，所以照样能升级。App 会按手机支持的 CPU（`Build.SUPPORTED_ABIS`）去 `apks` 里找对应的包，找不到就用 universal。**v1.6.1 起只发一个 arm64-v8a 包**，CI 把 `apks` 里的 `universal` / `arm64-v8a` / `armeabi-v7a` / `x86_64` 和顶层 `apkUrl` 全部指向它（同一个地址、同一个 md5），旧版本按哪个键找都能找到。这些都由 CI 自动生成，不用手改。
 </details>
 
 <details>
@@ -606,8 +659,8 @@ App 按以下顺序查找 `update.json`（v1.3；地址在编译时自动写入�
 需要 JDK 17 和 Android SDK 35：
 
 ```bash
-./gradlew assembleDebug          # 输出在 app/build/outputs/apk/debug/：universal + 各 ABI 分包
-./gradlew assembleDebug -Pvp.abiSplit=false   # 只要一个包
+./gradlew assembleDebug          # 输出 app/build/outputs/apk/debug/app-debug.apk（v1.6.1 起只有 arm64-v8a）
+./gradlew assembleRelease        # app/build/outputs/apk/release/app-release.apk
 ./gradlew testDebugUnitTest      # MockServerTest 需要设置 MOCK_BASE，否则自动跳过
 ```
 
@@ -667,8 +720,8 @@ scripts/               测速脚本；后台页面的纯函数测试（node scri
 **改了配置，用户多久能收到？**
 改完要点「编译发布」。编译需要 5–10 分钟。用户的 App 会在下次启动后约 2 秒（或回到前台时）自动检查更新（每天最多一次），也可以在「我的 → 检查更新」里手动检查。
 
-**Releases 里那么多 APK，下哪个？**
-下 `arm64-v8a`（现在的手机基本都是）；不确定就下 `universal`。它们功能完全一样，universal 只是把三种 CPU 的 IJK 库都带上了，所以大很多。
+**Releases 里下哪个 APK？**
+v1.6.1 起只有一个 `arm64-v8a` 包，下它就行。只支持 32 位的老手机装不上，请用 v1.6.0。
 
 **选哪个播放内核？**
 保持「自动」就好：先用 ExoPlayer（起播快、去广告最完整），遇到它播不了的格式（比如部分 HEVC / 特殊封装）自动换 IJK。想对比快慢，可以在播放页「播放器面板 → 播放内核」临时切换，设置页「起播速度对比」里有每个内核的实测平均耗时。

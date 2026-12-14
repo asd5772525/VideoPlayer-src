@@ -162,7 +162,7 @@ jobs:
           python3 scripts/branding.py ci --repo . --out app/branding-res
           echo "应用名称：$(grep '^app_name=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2-)"
 
-      - name: 构建 Release APK（按 CPU 分包 + 通用包）
+      - name: 构建 Release APK（v1.6.1：只出一个 arm64-v8a 包）
         shell: bash
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -179,7 +179,11 @@ jobs:
           BRAND_ARGS=()
           if [ -n "$BRAND_RES" ]; then BRAND_ARGS+=("-Pvp.brandingRes=$BRAND_RES"); fi
           # 只跑 assembleRelease：不编 debug、不跑单元测试，跳过 lintVital（本地默认仍检查）
-          ./gradlew --no-daemon --build-cache assembleRelease \
+          # v1.6.1 编译提速：只出一个 arm64-v8a 包（不再打 4 个包、不再压 24MB 的通用包）；
+          # Kotlin 在 Gradle 进程里编译（不另起 Kotlin 守护进程）；runner 有 16GB 内存，Gradle 堆给 6GB（R8 吃内存）
+          ./gradlew --no-daemon --build-cache --parallel assembleRelease \
+            "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
+            -Pkotlin.compiler.execution.strategy=in-process \
             -Pvp.skipLintVital=true \
             -PversionCode="$VCODE" \
             -PversionName="$VNAME" \
@@ -189,20 +193,13 @@ jobs:
           OUT=app/build/outputs/apk/release
           mkdir -p dist
           n=0
-          for abi in universal arm64-v8a armeabi-v7a x86_64; do
-            f="$OUT/app-$abi-release.apk"
-            if [ -f "$f" ]; then
-              cp "$f" "dist/VideoPlayer-v${VNAME}-${abi}.apk"
-              n=$((n + 1))
-            fi
-          done
-          # 兼容关闭分包（-Pvp.abiSplit=false）时只有 app-release.apk 的情况
+          # v1.6.1：不再分包，Gradle 只出 app-release.apk（只含 arm64-v8a 的 .so）
           if [ -f "$OUT/app-release.apk" ]; then
-            cp "$OUT/app-release.apk" "dist/VideoPlayer-v${VNAME}-universal.apk"
-            n=$((n + 1))
+            cp "$OUT/app-release.apk" "dist/VideoPlayer-v${VNAME}-arm64-v8a.apk"
+            n=1
           fi
-          if [ ! -f "dist/VideoPlayer-v${VNAME}-universal.apk" ]; then
-            echo "::error::没有找到 universal APK（$OUT 下的文件：$(find "$OUT" -maxdepth 1 -name '*.apk' -printf '%f ' 2>/dev/null || true)）"
+          if [ ! -f "dist/VideoPlayer-v${VNAME}-arm64-v8a.apk" ]; then
+            echo "::error::没有找到 release APK（$OUT 下的文件：$(find "$OUT" -maxdepth 1 -name '*.apk' -printf '%f ' 2>/dev/null || true)）"
             exit 1
           fi
           echo "共 $n 个 APK"
@@ -214,7 +211,7 @@ jobs:
           path: dist/*.apk
 
       # v1.3.1 顺序很重要（旧版 r8 App 只认 apkUrl / apks[abi].url，大陆连不上 github.com 的 Release 下载）：
-      #   1. 先把小于 20MB 的包推到 dist 分支并 purge jsDelivr
+      #   1. 先把小于 20MB 的包推到 dist 分支并 purge jsDelivr（v1.6.1 起只有一个 arm64 包，约 10MB）
       #   2. 创建 Release（只放 APK；自有域名的 /releases/download/ 路由要等 Release 存在才通）
       #   3. 在 runner 上 HEAD 检查各路线，选出每个包「最容易下载到」的地址写进 apkUrl / apks[abi].url，生成 update.json
       #   4. update.json 上传到 Release（releases/latest/download/update.json 这条路也能读到），最后才提交回 main
@@ -387,7 +384,11 @@ jobs:
               for k in [k for k in a if k.startswith("_")]:
                   del a[k]
           apks = {k: {"url": v["url"], "md5": v["md5"], "size": v["size"], "mirrors": v["mirrors"], "route": v["route"]} for k, v in apks.items()}
-          uni = apks["universal"]  # 构建步骤已保证存在
+          # v1.6.1 只有一个 arm64-v8a 包：旧版 App 按 apks[ABI] → 顶层 apkUrl → apks.universal 找包，所以所有键都指向它
+          main_apk = apks.get("arm64-v8a") or apks.get("universal") or next(iter(apks.values()))
+          for k in ("arm64-v8a", "armeabi-v7a", "x86_64", "universal"):
+              apks[k] = dict(main_apk)
+          uni = apks["universal"]
           data = {
               "versionCode": int(e["VCODE"]),
               "versionName": e["VNAME"],

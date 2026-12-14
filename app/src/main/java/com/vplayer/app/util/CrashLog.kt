@@ -23,6 +23,8 @@ object CrashLog {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching { write(dir, thread, error) }
+            // v1.6.1 结构化错误日志（我的 → 错误日志）
+            runCatching { ErrorLog.recordCrash(thread, error) }
             previous?.uncaughtException(thread, error)
         }
     }

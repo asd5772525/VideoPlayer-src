@@ -330,6 +330,7 @@ class RemoteConfigRepository(
             meta = meta.copy(lastFailAt = now, etags = etags)
             writeMeta()
             val reason = errors.firstOrNull() ?: "所有路线都失败"
+            com.vplayer.app.util.ErrorLog.record(com.vplayer.app.util.ErrorLog.Cat.CONFIG, "配置同步失败：$reason", null, "同步 " + errors.take(4).joinToString("；"))
             _info.value = infoOf(cur, running = true, err = reason)
             return SyncResult.Failed(reason)
         }

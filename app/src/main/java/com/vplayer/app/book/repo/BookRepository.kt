@@ -298,7 +298,11 @@ class BookRepository(
             val ch = dao.chapter(b.id, idx) ?: throw IllegalStateException("没有这一章")
             val next = dao.chapter(b.id, idx + 1)?.url
             val wb = webBookFor(b)
-            val c = wb.content(TocChapter(ch.title, ch.url, ch.isVolume), next)
+            val c = try { wb.content(TocChapter(ch.title, ch.url, ch.isVolume), next) } catch (e: Exception) {
+                if (e !is kotlinx.coroutines.CancellationException && e !is java.io.InterruptedIOException)
+                    com.vplayer.app.util.ErrorLog.record(com.vplayer.app.util.ErrorLog.Cat.BOOK, "正文获取失败：${e.message ?: e.javaClass.simpleName}", e, "正文 书源=${b.sourceName} 第 ${idx + 1} 章 ${ch.url}")
+                throw e
+            }
             if (c.isImages && !b.comic && idx == b.durChapter) dao.upsert((dao.get(b.id) ?: b).copy(comic = true))
             f.parentFile?.mkdirs()
             val tmp = File(f.path + ".tmp")

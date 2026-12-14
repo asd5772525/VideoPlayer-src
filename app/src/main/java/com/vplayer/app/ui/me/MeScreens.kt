@@ -68,6 +68,9 @@ import com.vplayer.app.ui.components.formatTime
 import com.vplayer.app.ui.player.PlayerActivity
 import com.vplayer.app.ui.theme.Accent
 import com.vplayer.app.util.CrashLog
+import com.vplayer.app.util.ErrorLog
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.RssFeed
 import com.vplayer.app.util.ContinueLabel
 import com.vplayer.app.ui.theme.Bad
 import androidx.compose.foundation.background
@@ -108,6 +111,8 @@ fun MeScreen(
     onHistory: () -> Unit, onFavorites: () -> Unit, onSettings: () -> Unit,
     onSpeedTest: () -> Unit = onSettings, onAbout: () -> Unit = {},
     onBookSources: () -> Unit = {}, onBookSettings: () -> Unit = {},
+    onErrorLog: () -> Unit = {},
+    onRss: () -> Unit = {},
 ) {
     val c = container()
     val s by c.settings.state.collectAsStateWithLifecycle()
@@ -138,6 +143,7 @@ fun MeScreen(
         // v1.6 阅读
         Group("阅读") {
             OptionRow("书源", subtitle = "导入、订阅、调试、检测", icon = Icons.Outlined.MenuBook, onClick = onBookSources)
+            OptionRow("订阅", subtitle = "阅读格式的订阅源（文章）", icon = Icons.Outlined.RssFeed, onClick = onRss)
             OptionRow("阅读设置", subtitle = "去广告、字体、翻页", icon = Icons.Outlined.TextFields, onClick = onBookSettings)
         }
         Group("外观与安全") {
@@ -161,6 +167,8 @@ fun MeScreen(
                 }
             })
             OptionRow("更新地址", icon = Icons.Outlined.Link, value = if (s.updateUrlOverride.isBlank()) "默认" else "自定义", onClick = { urlDialog = true })
+            OptionRow("错误日志", subtitle = "查看、复制、上传到后台", icon = Icons.Outlined.BugReport,
+                value = remember { ErrorLog.groups().size.takeIf { it > 0 }?.let { "$it 种" } }, onClick = onErrorLog)
             OptionRow("导出日志", icon = Icons.Outlined.Description, value = remember { "${CrashLog.crashFiles(ctx).size} 次崩溃" }, onClick = {
                 runCatching { ctx.startActivity(CrashLog.export(ctx)) }
                     .onFailure { Toast.makeText(ctx, "导出失败：${it.message}", Toast.LENGTH_SHORT).show() }

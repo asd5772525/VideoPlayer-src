@@ -30,7 +30,7 @@ import kotlinx.coroutines.SupervisorJob
 
 /** 简单的手动依赖注入容器 */
 class AppContainer(context: Context) {
-    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + com.vplayer.app.util.AppErrors.handler)
     /** 打包进 APK 的 config.json（离线兜底） */
     private val bakedText: String? = runCatching { context.assets.open("config.json").use { it.readBytes().decodeToString() } }.getOrNull()
     val bakedConfig: AppConfig = bakedText?.let { runCatching { ConfigLoader.parse(it) }.getOrNull() } ?: AppConfig()

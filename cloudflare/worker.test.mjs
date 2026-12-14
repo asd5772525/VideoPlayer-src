@@ -1,6 +1,6 @@
 // 用法：node cloudflare/worker.test.mjs   （Node 18+；全程用假的 fetch，不访问任何网络）
 import assert from 'node:assert/strict';
-import { handle, safeHandle, makeToken, checkToken, safeEqual, _resetFails } from './worker.js';
+import { handle, safeHandle, makeToken, checkToken, safeEqual, _resetFails, _resetV161, blockedHost, checkTarget, buildSearch, firstBookUrl, cleanLogPayload } from './worker.js';
 
 const env = { OWNER: 'demo', REPO: 'VideoPlayer', BRANCH: 'main' };
 const ORIGIN = 'https://gh.example.com';
@@ -402,4 +402,200 @@ await t('v1.6 /config.json：bookSourceSubs（书源订阅）原样透传，不�
   } finally { globalThis.fetch = realFetch }
 });
 
-console.log(`\n${passed}/23 worker checks passed`);
+
+/* ================= v1.6.1 书源测试 / 报错日志 ================= */
+const TOKEN = 'ghp_' + 'x'.repeat(36);
+const okRepo = () => routes['https://api.github.com/repos/demo/VideoPlayer'] = () => new Response(JSON.stringify({ permissions: { push: true } }), { headers: { 'Content-Type': 'application/json' } });
+const roRepo = () => routes['https://api.github.com/repos/demo/VideoPlayer'] = () => new Response(JSON.stringify({ permissions: { push: false, pull: true } }), { headers: { 'Content-Type': 'application/json' } });
+const SRC = { bookSourceUrl: 'https://your-api.example', bookSourceName: '测试源', searchUrl: '/search?q={{key}}&p={{page}}',
+  ruleSearch: { bookList: '$.data.list', bookUrl: '$.url', name: '$.name' } };
+const bt = (body, headers = { Authorization: 'Bearer ' + TOKEN }, ip = '1.1.1.1') => req('/api/book-test', { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip, ...headers } });
+class FakeKV {
+  constructor() { this.m = new Map() }
+  async put(k, v, o = {}) { this.m.set(k, { v, meta: o.metadata, ttl: o.expirationTtl }) }
+  async get(k, type) { const x = this.m.get(k); if (!x) return null; return type === 'json' ? JSON.parse(x.v) : x.v }
+  async delete(k) { this.m.delete(k) }
+  async list({ prefix = '', limit = 1000, cursor } = {}) {
+    const all = [...this.m.keys()].filter(k => k.startsWith(prefix)).sort();
+    const start = cursor ? +cursor : 0, page = all.slice(start, start + limit);
+    const done = start + limit >= all.length;
+    return { keys: page.map(name => ({ name, metadata: this.m.get(name).meta })), list_complete: done, cursor: done ? undefined : String(start + limit) };
+  }
+}
+const logBody = (n = 1, extra = {}) => JSON.stringify({ v: 1, app: { ver: '1.6.1', code: 194 }, device: { model: 'Pixel', sdk: 34, abi: 'arm64-v8a' },
+  entries: Array.from({ length: n }, (_, i) => ({ sig: 'abc' + i, cat: 'player', msg: 'boom ' + i, stack: 'java.lang.X\n\tat a.b(c)', step: 'line=1', count: 2, first: 1, last: 2, ver: '1.6.1', code: 194 })),
+  checks: [{ h: 'a1b2c3d4e5f6', name: '测试源', kind: 'check', status: 'search', ok: false, step: '搜索失败', ms: 1200, error: 'HTTP 500', time: 5 }], ...extra });
+const logReq = (body, ip = '2.2.2.2', method = 'POST') => req('/api/logs', { method, body, headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip } });
+
+await t('v1.6.1 book-test：没有令牌 401，令牌没有写权限 403，不发测试请求', async () => {
+  _resetV161();
+  let r = await handle(bt({ source: SRC }, {}), env);
+  assert.equal(r.status, 401);
+  assert.equal(calls.length, 0);
+  roRepo();
+  r = await handle(bt({ source: SRC }), env);
+  assert.equal(r.status, 403);
+  assert.ok(calls.every(c => !c.url.includes('your-api.example')), '没通过校验不能请求书源');
+  // 开了管理密码：没登录被统一拦下
+  r = await handle(bt({ source: SRC }), { ...env, ADMIN_PASSWORD: 'pw-12345678' });
+  assert.equal(r.status, 401);
+});
+
+await t('v1.6.1 book-test：搜索一步 + 用简单 JSON 规则取第一本的详情（状态 / 耗时 / 大小 / 类型 / 前 2KB / JSON 键）', async () => {
+  _resetV161(); okRepo();
+  routes['https://your-api.example/search?q=%E6%88%91%E7%9A%84&p=1'] = () => new Response(JSON.stringify({ code: 0, data: { list: [{ name: '书一', url: '/book/1' }] } }), { headers: { 'Content-Type': 'application/json' } });
+  routes['https://your-api.example/book/1'] = () => new Response('<html><h1>书一</h1>' + 'x'.repeat(5000) + '</html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  const r = await handle(bt({ source: SRC }), env);
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.key, '我的');
+  assert.equal(j.steps.length, 2);
+  const [s1, s2] = j.steps;
+  assert.equal(s1.status, 200); assert.ok(s1.ok); assert.match(s1.type, /json/); assert.deepEqual(s1.jsonKeys, ['code', 'data']);
+  assert.ok(s1.size > 10 && typeof s1.ms === 'number');
+  assert.equal(s2.name, 'detail'); assert.equal(s2.url, 'https://your-api.example/book/1'); assert.equal(s2.head.length, 2048); assert.equal(s2.size, new TextEncoder().encode('<html><h1>书一</h1>' + 'x'.repeat(5000) + '</html>').length);
+  // 不转发浏览器的 Cookie / Authorization 到书源
+  const call = calls.find(c => c.url.startsWith('https://your-api.example/search'));
+  assert.equal(call.init.headers.get('Cookie'), null);
+  assert.equal(call.init.headers.get('Authorization'), null);
+});
+
+await t('v1.6.1 book-test：SSRF —— 内网 / 本机 / 保留 IP / Worker 自己 / 非 http(s) 一律拒绝，跳转到内网也拒绝', async () => {
+  for (const h of ['localhost', '127.0.0.1', '10.1.2.3', '192.168.1.1', '172.20.0.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '[::1]', '[fd00::1]', '[fe80::1]', '[::ffff:127.0.0.1]', 'printer.local', 'db.internal', 'intranet', 'gh.example.com'])
+    assert.ok(checkTarget('http://' + h + '/x', 'gh.example.com').error, h + ' 应该被拒绝');
+  for (const u of ['http://2130706433/', 'http://0x7f000001/', 'http://0177.0.0.1/', 'ftp://your-api.example/', 'file:///etc/passwd', 'http://user:pw@your-api.example/'])
+    assert.ok(checkTarget(u, 'gh.example.com').error, u + ' 应该被拒绝');
+  assert.equal(checkTarget('https://your-api.example:8443/a', 'gh.example.com').error, undefined);
+  assert.equal(blockedHost('203.0.113.9'), '');
+  _resetV161(); okRepo();
+  const bad = await handle(bt({ source: { ...SRC, bookSourceUrl: 'http://127.0.0.1:8080', searchUrl: '/s?q={{key}}' } }), env);
+  const bj = await bad.json();
+  assert.match(bj.steps[0].error, /不允许/);
+  assert.ok(calls.every(c => !c.url.includes('127.0.0.1')), '不能请求内网');
+  // 跳转到内网
+  routes['https://your-api.example/search?q=%E6%88%91%E7%9A%84&p=1'] = () => new Response(null, { status: 302, headers: { Location: 'http://169.254.169.254/latest/meta-data' } });
+  const red = await (await handle(bt({ source: SRC }), env)).json();
+  assert.match(red.steps[0].error, /不允许/);
+  assert.ok(calls.every(c => !c.url.includes('169.254')), '跳转后的内网地址不能请求');
+  // Worker 自己
+  const self = await (await handle(bt({ source: { ...SRC, bookSourceUrl: 'https://gh.example.com', searchUrl: '/api/logs?x={{key}}' } }), env)).json();
+  assert.match(self.steps[0].error, /Worker 自己/);
+});
+
+await t('v1.6.1 book-test：响应最多读 10MB（截断并标记），超时报错', async () => {
+  _resetV161(); okRepo();
+  const chunk = new Uint8Array(1024 * 1024).fill(65);
+  let pulled = 0;
+  routes['https://your-api.example/search?q=%E6%88%91%E7%9A%84&p=1'] = () => new Response(new ReadableStream({ pull(c) { pulled++; if (pulled > 30) c.close(); else c.enqueue(chunk) } }), { headers: { 'Content-Type': 'text/html' } });
+  const j = await (await handle(bt({ source: SRC, second: false }), env)).json();
+  assert.equal(j.steps[0].size, 10 * 1024 * 1024);
+  assert.equal(j.steps[0].truncated, true);
+  assert.ok(pulled <= 12, '超过上限后不再继续读（读了 ' + pulled + ' 块）');
+});
+
+await t('v1.6.1 book-test：限流（每个 IP 每分钟 20 次），需要 JS 的写法只提示「在 App 内书源调试」', async () => {
+  _resetV161(); okRepo();
+  routes['https://your-api.example/search?q=%E6%88%91%E7%9A%84&p=1'] = () => new Response('[]', { headers: { 'Content-Type': 'application/json' } });
+  let last;
+  for (let i = 0; i < 21; i++) last = await handle(bt({ source: SRC, second: false }, undefined, '9.9.9.9'), env);
+  assert.equal(last.status, 429);
+  assert.ok(+last.headers.get('Retry-After') > 0);
+  assert.equal((await handle(bt({ source: SRC, second: false }, undefined, '8.8.8.8'), env)).status, 200, '别的 IP 不受影响');
+  const js = await (await handle(bt({ source: { ...SRC, searchUrl: '@js:java.ajax("x")' } }, undefined, '7.7.7.7'), env)).json();
+  assert.equal(js.steps.length, 0);
+  assert.match(js.note, /App 内「书源调试」/);
+  assert.equal(buildSearch({ ...SRC, searchUrl: '/s?q={{key}},{"charset":"gbk"}' }, '我的').needsApp, '关键字要按 gbk 编码');
+  const post = buildSearch({ ...SRC, searchUrl: '/s,{"method":"POST","body":"kw={{key}}&p={{page}}"}' }, '我的');
+  assert.equal(post.init.method, 'POST'); assert.equal(post.init.body, 'kw=%E6%88%91%E7%9A%84&p=1');
+  assert.equal(firstBookUrl({ ruleSearch: { bookList: 'class.item', bookUrl: 'tag.a@href' } }, '<div class="x item"><a href="/b/9">书</a></div>', false, 'https://your-api.example/s').url, 'https://your-api.example/b/9');
+  assert.ok(firstBookUrl({ ruleSearch: { bookList: '@js:x', bookUrl: 'a' } }, '', false, 'https://your-api.example/').why);
+});
+
+await t('v1.6.1 POST /api/logs：没绑定 KV → 503「未配置日志存储」', async () => {
+  _resetV161();
+  const r = await handle(logReq(logBody()), env);
+  assert.equal(r.status, 503);
+  const j = await r.json();
+  assert.equal(j.code, 'no_kv'); assert.match(j.message, /未配置日志存储/);
+  // GET 也一样（先要过管理员校验）
+  okRepo();
+  const g = await handle(req('/api/logs', { headers: { Authorization: 'Bearer ' + TOKEN } }), env);
+  assert.equal(g.status, 503);
+});
+
+await t('v1.6.1 POST /api/logs：有 KV 时存下（7 天过期），检测结果按书源哈希只留最新，字段截断 / 校验', async () => {
+  _resetV161();
+  const kv = new FakeKV();
+  const r = await handle(logReq(logBody(2)), { ...env, LOGS: kv });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true, entries: 2, checks: 1 });
+  const batch = [...kv.m.entries()].find(([k]) => k.startsWith('e:'));
+  assert.equal(batch[1].ttl, 7 * 24 * 3600);
+  assert.equal(batch[1].meta.n, 2);
+  assert.ok(kv.m.has('c:a1b2c3d4e5f6'));
+  assert.equal((await handle(logReq('not json'), { ...env, LOGS: kv })).status, 400);
+  assert.equal((await handle(logReq(JSON.stringify({ entries: 'x' })), { ...env, LOGS: kv })).status, 400);
+  assert.equal((await handle(logReq('x'.repeat(130 * 1024)), { ...env, LOGS: kv })).status, 413);
+  const c = cleanLogPayload({ entries: [{ sig: 'a<b>', cat: 'x;y', msg: 'm'.repeat(5000), count: -3 }], checks: [{ h: 'not-hex' }] });
+  assert.equal(c.entries[0].sig, 'ab'); assert.equal(c.entries[0].msg.length, 600); assert.equal(c.entries[0].count, 1); assert.equal(c.checks.length, 0);
+});
+
+await t('v1.6.1 /api/logs：限流（每个 IP 每分钟 30 次）、只保留最近 500 条', async () => {
+  _resetV161();
+  const kv = new FakeKV();
+  let last;
+  for (let i = 0; i < 31; i++) last = await handle(logReq(logBody(1), '3.3.3.3'), { ...env, LOGS: kv });
+  assert.equal(last.status, 429);
+  _resetV161();
+  for (let i = 0; i < 6; i++) await handle(logReq(logBody(100), '4.4.4.' + i), { ...env, LOGS: kv });
+  const total = [...kv.m.entries()].filter(([k]) => k.startsWith('e:')).reduce((n, [, v]) => n + v.meta.n, 0);
+  assert.ok(total <= 500 + 100 && total >= 500, '保留约 500 条，现在 ' + total);
+});
+
+await t('v1.6.1 GET / DELETE /api/logs：必须是管理员；返回打平的记录 + 检测结果；清空', async () => {
+  _resetV161();
+  const kv = new FakeKV();
+  await handle(logReq(logBody(3)), { ...env, LOGS: kv });
+  const e2 = { ...env, LOGS: kv };
+  assert.equal((await handle(req('/api/logs'), e2)).status, 401);
+  roRepo();
+  assert.equal((await handle(req('/api/logs', { headers: { Authorization: 'Bearer ' + TOKEN } }), e2)).status, 403);
+  _resetV161(); okRepo();
+  const g = await handle(req('/api/logs', { headers: { Authorization: 'Bearer ' + TOKEN } }), e2);
+  assert.equal(g.status, 200);
+  const j = await g.json();
+  assert.equal(j.entries.length, 3);
+  assert.equal(j.entries[0].model, 'Pixel');
+  assert.equal(j.checks.length, 1); assert.equal(j.checks[0].h, 'a1b2c3d4e5f6');
+  // 开了管理密码：Cookie 就够了
+  const pwEnv = { ...e2, ADMIN_PASSWORD: 'pw-12345678' };
+  const cookie = 'vp_admin=' + await makeToken(pwEnv);
+  assert.equal((await handle(req('/api/logs', { headers: { Cookie: cookie } }), pwEnv)).status, 200);
+  const d = await handle(req('/api/logs', { method: 'DELETE', headers: { Authorization: 'Bearer ' + TOKEN } }), e2);
+  assert.equal(d.status, 200);
+  assert.equal(kv.m.size, 0);
+  // App 上传不受管理密码影响（App 没有 Cookie）
+  assert.equal((await handle(logReq(logBody(1), '5.5.5.5'), pwEnv)).status, 200);
+});
+
+await t('v1.6.1 令牌校验结果缓存 5 分钟（不会每次都问 GitHub）', async () => {
+  _resetV161(); okRepo();
+  routes['https://your-api.example/search?q=%E6%88%91%E7%9A%84&p=1'] = () => new Response('[]');
+  await handle(bt({ source: SRC, second: false }), env);
+  await handle(bt({ source: SRC, second: false }), env);
+  assert.equal(calls.filter(c => c.url === 'https://api.github.com/repos/demo/VideoPlayer').length, 1);
+});
+
+await t('v1.6.1 book-test 读订阅地址：管理员才能用、内网拒绝、返回文本', async () => {
+  _resetV161();
+  assert.equal((await handle(bt({ fetch: 'https://your-api.example/sources.json' }, {}), env)).status, 401);
+  okRepo();
+  routes['https://your-api.example/sources.json'] = () => new Response('[{"bookSourceName":"a"}]', { headers: { 'Content-Type': 'application/json' } });
+  const j = await (await handle(bt({ fetch: 'https://your-api.example/sources.json' }), env)).json();
+  assert.equal(j.text, '[{"bookSourceName":"a"}]'); assert.equal(j.truncated, false);
+  const bad = await (await handle(bt({ fetch: 'http://10.0.0.1/sources.json' }), env)).json();
+  assert.match(bad.error, /不允许/);
+  assert.ok(calls.every(c => !c.url.includes('10.0.0.1')));
+});
+
+console.log(`\n${passed}/34 worker checks passed`);
