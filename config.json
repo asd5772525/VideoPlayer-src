@@ -1,0 +1,160 @@
+{
+  "configVersion": 12,
+  "sources": [
+    {
+      "key": "smx4okg5u95ll",
+      "name": "apilsbzy1",
+      "api": "https://apilsbzy1.com/api.php/provide/vod",
+      "type": "json",
+      "enabled": true,
+      "order": 1,
+      "default": false,
+      "parses": [
+        "pmx4okg5uj3ov"
+      ]
+    },
+    {
+      "key": "smx1aphohk9o8",
+      "name": "155",
+      "api": "https://155api.com/api.php/provide/vod",
+      "type": "json",
+      "enabled": true,
+      "order": 2,
+      "default": false,
+      "parses": [
+        "pmx1aryts1k2k"
+      ]
+    },
+    {
+      "key": "smwyqse75b5yz",
+      "name": "仓库",
+      "api": "https://hsckzy888.com/api.php/provide/vod/at/xml/",
+      "type": "xml",
+      "enabled": true,
+      "order": 3,
+      "default": false
+    },
+    {
+      "key": "smwyqrj2okg9o",
+      "name": "naixx",
+      "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
+      "type": "xml",
+      "enabled": true,
+      "order": 4,
+      "default": true
+    },
+    {
+      "key": "smx4oh8zfv4wn",
+      "name": "heiliao",
+      "api": "https://www.heiliaozyapi.com/api.php/provide/vod",
+      "type": "json",
+      "enabled": true,
+      "order": 5,
+      "default": false,
+      "parses": [
+        "pmx4oh8zf01nd"
+      ]
+    },
+    {
+      "key": "smwyqszvzv82g",
+      "name": "xye",
+      "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
+      "type": "xml",
+      "enabled": true,
+      "order": 6,
+      "default": false
+    },
+    {
+      "key": "smwyqruumrwa2",
+      "name": "大地",
+      "api": "https://dadiapi.com/api.php/provide/vod/",
+      "type": "json",
+      "enabled": true,
+      "order": 7,
+      "default": false
+    }
+  ],
+  "parses": [
+    {
+      "key": "pmx1aryts1k2k",
+      "name": "www.155jx.com",
+      "url": "https://www.155jx.com/?url=",
+      "type": "json",
+      "enabled": true,
+      "order": 1,
+      "owner": "smx1aphohk9o8"
+    },
+    {
+      "key": "pmx4okg5uj3ov",
+      "name": "playlaosebi.com",
+      "url": "https://playlaosebi.com/?url=",
+      "type": "json",
+      "enabled": true,
+      "order": 2,
+      "owner": "smx4okg5u95ll"
+    },
+    {
+      "key": "pmx4oh8zf01nd",
+      "name": "www.heiliaozyjx.com",
+      "url": "https://www.heiliaozyjx.com/?url=",
+      "type": "json",
+      "enabled": true,
+      "order": 3,
+      "owner": "smx4oh8zfv4wn"
+    }
+  ],
+  "player": {
+    "bufferSeconds": 30,
+    "hwDecode": true,
+    "preloadNext": true,
+    "autoNext": true,
+    "skipIntro": 0,
+    "skipOutro": 0,
+    "defaultSpeed": 1,
+    "longPressSpeed": 3,
+    "directFirst": true,
+    "autoSpeedTest": true,
+    "downloadConcurrency": 8,
+    "maxDownloadTasks": 2,
+    "kernel": "auto",
+    "preset": "balanced",
+    "minBufferSeconds": 15,
+    "startMs": 1000,
+    "rebufferMs": 2000,
+    "cacheMb": 512,
+    "connectTimeout": 8,
+    "readTimeout": 15,
+    "dnsPrefetch": true,
+    "parseRace": true
+  },
+  "notice": {
+    "enabled": false,
+    "id": "notice-1",
+    "title": "公告",
+    "text": "",
+    "link": ""
+  },
+  "mirror": "https://prot.qzz.io",
+  "revision": 26,
+  "updatedAt": "2026-12-14T12:44:45.754Z",
+  "bookSourceSubs": [
+    {
+      "name": "言情",
+      "url": "http://yuancang.cc/api/v1/export/10dab567-2145-4c21-a2a8-c0d1de1074b9.json",
+      "enabled": true,
+      "type": "mixed"
+    },
+    {
+      "name": "图库",
+      "url": "http://yuancang.cc/api/v1/export/8ae8aac8-1638-48a8-ba5d-c17e8769c661.json",
+      "enabled": true,
+      "type": "mixed"
+    },
+    {
+      "name": "图库",
+      "url": "http://yuancang.cc/api/v1/export/40b8b948-2119-41ab-8c15-e4aafde9aabb.json",
+      "enabled": true,
+      "type": "mixed"
+    }
+  ]
+}
