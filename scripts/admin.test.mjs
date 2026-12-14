@@ -35,10 +35,11 @@ const env = [
   /function cleanApi\(u\) \{[^\n]*\}/.exec(main)[0],
   /function isMirror\(u\) \{[^\n]*\}/.exec(main)[0],
   line(/const PBKDF2_ITER = \d+;/), line(/const b64e = [^\n]+/), line(/const b64d = [^\n]+/),
-  ...['autoName', 'apiVariants', 'detectFromUrl', 'stampRevision', 'purgeUrl', 'deriveKey', 'encryptWithKey', 'encryptToken', 'decryptToken', 'speedRank', 'buildSummary', 'fmtDur', 'pickApkLink', 'qrSvg', 'validateAppName'].map(fn),
+  ...['autoName', 'apiVariants', 'detectFromUrl', 'stampRevision', 'purgeUrl', 'deriveKey', 'encryptWithKey', 'encryptToken', 'decryptToken', 'speedRank', 'buildSummary', 'fmtDur', 'pickApkLink', 'qrSvg', 'validateAppName', 'normBookSubs', 'bookSubUrlOk', 'bookSubErrors'].map(fn),
+  line(/const BS_TYPES = [^\n]+/),
 ].join('\n');
 const qrcodegen = new Function(scripts[0] + '\nreturn qrcodegen;')();
-const api = new Function('qrcodegen', env + '\nreturn { autoName, apiVariants, detectFromUrl, stampRevision, purgeUrl, encryptToken, decryptToken, encryptWithKey, PBKDF2_ITER, b64d, speedRank, buildSummary, fmtDur, pickApkLink, qrSvg, validateAppName };')(qrcodegen);
+const api = new Function('qrcodegen', env + '\nreturn { autoName, apiVariants, detectFromUrl, stampRevision, purgeUrl, encryptToken, decryptToken, encryptWithKey, PBKDF2_ITER, b64d, speedRank, buildSummary, fmtDur, pickApkLink, qrSvg, validateAppName, normBookSubs, bookSubUrlOk, bookSubErrors };')(qrcodegen);
 
 let passed = 0;
 async function t(name, f) { try { await f(); passed++; console.log('PASS', name) } catch (e) { console.log('FAIL', name, '\n ', e.stack || e.message); process.exitCode = 1 } }
@@ -68,17 +69,17 @@ await t('管理密码：AES-GCM + PBKDF2-SHA256 往返、随机盐 / IV、密码
 
 await t('添加源：从域名自动起名、JSON / XML 两个地址', () => {
   const n = api.autoName;
-  assert.equal(n('https://api.ffzyapi.com/api.php/provide/vod'), 'ffzyapi');
-  assert.equal(n('https://cj.lziapi.com/api.php/provide/vod/at/xml'), 'lziapi');
+  assert.equal(n('https://api.demo-vod.example/api.php/provide/vod'), 'demo-vod');
+  assert.equal(n('https://cj.sample-cms.example/api.php/provide/vod/at/xml'), 'sample-cms');
   assert.equal(n('http://www.example.com.cn:8080/x'), 'example');
-  assert.equal(n('https://jszyapi.com/api.php/provide/vod'), 'jszyapi');
+  assert.equal(n('https://myzyapi.example/api.php/provide/vod'), 'myzyapi');
   assert.equal(n('http://127.0.0.1:8765/good/api.php/provide/vod'), '127.0.0.1');
   assert.equal(n('not a url'), '');
   assert.deepEqual(api.apiVariants('https://a.example/api.php/provide/vod/?ac=list&pg=2'), { json: 'https://a.example/api.php/provide/vod', xml: 'https://a.example/api.php/provide/vod/at/xml', preferXml: false });
   assert.deepEqual(api.apiVariants('https://a.example/api.php/provide/vod/at/xml/'), { json: 'https://a.example/api.php/provide/vod', xml: 'https://a.example/api.php/provide/vod/at/xml', preferXml: true });
   assert.deepEqual(api.apiVariants('https://a.example/api.php/provide/vod?key=1&ac=list'), { json: 'https://a.example/api.php/provide/vod?key=1', xml: 'https://a.example/api.php/provide/vod/at/xml?key=1', preferXml: false });
   // v1.4.1：不在浏览器里测，只按地址识别（不拦着添加）
-  assert.deepEqual(api.detectFromUrl('https://cj.lziapi.com/api.php/provide/vod/at/xml/?ac=list'), { api: 'https://cj.lziapi.com/api.php/provide/vod/at/xml', type: 'xml', name: 'lziapi' });
+  assert.deepEqual(api.detectFromUrl('https://cj.sample-cms.example/api.php/provide/vod/at/xml/?ac=list'), { api: 'https://cj.sample-cms.example/api.php/provide/vod/at/xml', type: 'xml', name: 'sample-cms' });
   assert.deepEqual(api.detectFromUrl('https://your-api.example/api.php/provide/vod/'), { api: 'https://your-api.example/api.php/provide/vod', type: 'json', name: 'your-api' });
   assert.ok(api.speedRank({ ok: true, latency: 300 }) < api.speedRank(undefined));
   assert.ok(api.speedRank(undefined) < api.speedRank({ ok: false }));
@@ -164,4 +165,21 @@ await t('应用外观：名称规则与 App / CI 一致（1–20 个字、禁止
   assert.ok(html.includes('id="brandBox"') && html.includes('恢复默认图标') && html.includes('编译发布'), '应用外观折叠区');
 });
 
-console.log(`\n${passed}/7 admin checks passed`);
+await t('v1.6 书源订阅：规范化、地址校验、重复检查；后台没有任何预填地址', () => {
+  const n = api.normBookSubs([{ name: ' A ', url: ' https://your-api.example/sources.json ', type: 'novel' }, { url: 'https://your-api.example/c.json', enabled: false, type: 'x' }, null, 'bad']);
+  assert.deepEqual(n, [{ name: ' A ', url: 'https://your-api.example/sources.json', enabled: true, type: 'novel' }, { name: '', url: 'https://your-api.example/c.json', enabled: false, type: 'mixed' }]);
+  assert.deepEqual(api.normBookSubs(undefined), []);
+  for (const ok of ['https://your-api.example/sources.json', 'http://your-api.example/a?b=1', 'http://127.0.0.1:8080/s.json']) assert.ok(api.bookSubUrlOk(ok), ok);
+  for (const bad of ['', 'your-api.example/s.json', 'ftp://your-api.example/s.json', 'https://', 'https:// x.com', 'javascript:alert(1)']) assert.ok(!api.bookSubUrlOk(bad), bad);
+  assert.deepEqual(api.bookSubErrors(n), []);
+  const e = api.bookSubErrors([{ url: 'https://your-api.example/a.json' }, { url: 'https://your-api.example/a.json' }, { url: 'nope' }]);
+  assert.equal(e.length, 2); assert.match(e[0], /重复/); assert.match(e[1], /第 3 个/);
+  assert.ok(html.includes('填返回书源 JSON 的地址（不是网页）'), '提示文字');
+  assert.ok(html.includes('placeholder="https://your-api.example/sources.json"'), '占位符只用示例域名');
+  assert.ok(/id="bookSubsBox"/.test(html) && /id="bsList"/.test(html), '书源订阅折叠区');
+  // 后台里不出现任何真实书源站点：订阅地址只能是用户填的
+  const urls = [...html.matchAll(/https?:\/\/[a-z0-9.-]+/gi)].map(m => m[0].toLowerCase()).filter(u => !/(your-api\.example|example\.com|gh\.example\.com|github\.com|githubusercontent|jsdelivr|api\.github|127\.0\.0\.1|localhost|www\.w3\.org|nayuki)/.test(u));
+  assert.deepEqual([...new Set(urls)].filter(u => /book|novel|comic|txt|read|shu/.test(u)), [], '没有书源站点地址');
+});
+
+console.log(`\n${passed}/8 admin checks passed`);

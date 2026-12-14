@@ -120,6 +120,19 @@ details.adv summary{cursor:pointer;color:var(--sub);font-size:13px}
 .presets label:has(input:checked){border-color:var(--acc);background:#e8b04b12}
 .presets input{accent-color:var(--acc)}
 /* v1.4.1 折叠区：有非默认值时自动展开 */
+/* v1.6 书源订阅：可折叠卡片，手机一列、宽屏两列；长地址截断 */
+.bs-grid{display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0;align-items:start}
+@media(min-width:900px){.bs-grid{grid-template-columns:1fr 1fr}}
+.bs-item{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:0;min-width:0}
+.bs-item.off{opacity:.6}
+.bs-item>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 12px;min-width:0}
+.bs-item>summary::-webkit-details-marker{display:none}
+.bs-item .bs-name{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0;max-width:45%}
+.bs-item .bs-url{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:0}
+.bs-item .bs-body{padding:0 12px 12px;display:grid;gap:8px}
+.bs-item .bs-err{color:var(--bad);font-size:12px}
+.bs-item .bs-ops{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bs-item .bs-ops select{width:auto}
 details.fold{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
 details.fold>summary{cursor:pointer;color:var(--sub);font-size:13px}
 details.fold[open]>summary{margin-bottom:6px}
@@ -195,6 +208,14 @@ details.fold[open]>summary{margin-bottom:6px}
     <div id="srcRemovedWrap" class="hidden">
       <div class="sec"><h2>已自动移除的源</h2><span class="meta">连续 3 次测速失败会被自动移除，可随时恢复</span></div>
       <div id="srcRemoved"></div>
+    </div>
+    <!-- v1.6 书源订阅（小说 / 漫画） -->
+    <div class="card" id="bookSubsCard" style="margin-top:18px">
+      <details class="fold" id="bookSubsBox" style="margin-top:0"><summary>书源订阅（小说 / 漫画） <span class="opt-tag">可选</span><span class="setmark hidden" id="bookSubsMark"></span></summary>
+        <div class="meta" style="margin-top:6px">填返回书源 JSON 的地址（不是网页）。App 不带任何书源。改完点「仅保存」，手机约 1 分钟同步，不用编译。</div>
+        <div class="bs-grid" id="bsList"></div>
+        <div class="row"><button class="btn" id="bsAddBtn" onclick="bsAdd()">＋ 添加订阅</button><span class="meta" id="bsCount"></span></div>
+      </details>
     </div>
   </section>
 
@@ -475,6 +496,7 @@ function normalize(c) {
     lineParses: (s.lineParses && typeof s.lineParses === 'object' && !Array.isArray(s.lineParses)) ? Object.fromEntries(Object.entries(s.lineParses).filter(([n, v]) => n && Array.isArray(v)).map(([n, v]) => [n, v.filter(k => typeof k === 'string' && k)])) : {},
     adFilter: s.adFilter && typeof s.adFilter === 'object' ? normAd(s.adFilter) : null,
     kernel: ['exo', 'ijk', 'system'].includes(String(s.kernel || '').toLowerCase()) ? String(s.kernel).toLowerCase() : '' }));
+  c.bookSourceSubs = normBookSubs(c.bookSourceSubs);
   c.parses = (c.parses || []).map(p => ({ key: p.key || uid('p'), name: p.name || '', url: p.url || '', type: p.type || 'json', enabled: p.enabled !== false, order: p.order || 0,
     headers: (p.headers && typeof p.headers === 'object') ? Object.fromEntries(Object.entries(p.headers).filter(([k, v]) => k && v != null).map(([k, v]) => [k, String(v)])) : {},
     timeout: Math.max(0, Math.min(60, parseInt(p.timeout) || 0)), jsonPath: String(p.jsonPath || ''), owner: String(p.owner || '') }));
@@ -508,6 +530,9 @@ function finalCfg() {
   // v1.5 应用外观：留空 = 默认（不写进 config.json）；编译时由 scripts/branding.py 读取
   c.appName = String(c.appName || '').trim(); if (!c.appName) delete c.appName;
   c.appIcon = String(c.appIcon || '').trim(); if (!c.appIcon) delete c.appIcon;
+  // v1.6 书源订阅：空的不写（旧配置保持不变）
+  if (!c.bookSourceSubs || !c.bookSourceSubs.length) delete c.bookSourceSubs;
+  else c.bookSourceSubs = c.bookSourceSubs.map(b => ({ name: String(b.name || '').trim() || hostOf(b.url), url: String(b.url || '').trim(), enabled: b.enabled !== false, type: BS_TYPES.includes(b.type) ? b.type : 'mixed' }));
   return c;
 }
 /* v1.4.1：每次保存把 revision +1、写 updatedAt（App 运行时同步靠它判断新旧）。内容没变就保留原来的值（纯函数） */
@@ -629,7 +654,7 @@ async function testMirror(u) {
   const level = lines.some(l => l.level === 'bad') ? 'bad' : lines.some(l => l.level === 'warn') ? 'warn' : 'ok';
   box.innerHTML = `<div class="res ${level === 'bad' ? 'warn' : level}">${lines.map(l => l.html).join('')}${level !== 'bad' ? `<div style="margin-top:6px">可以把「⚙ 连接」里的 API 地址设为 <code>${esc(u)}/api</code></div>` : '<div style="margin-top:6px">失败项请对照 README「用自己的域名加速」检查 Worker 的 OWNER / REPO 和域名绑定；更新过 App 源码后，Cloudflare 上的 worker.js 需要重新粘贴</div>'}</div>`;
 }
-function renderAll() { renderList('sources'); renderList('parses'); renderPlayer(); renderNotice(); renderMirror(); renderBrand(); refreshBar(); if (document.querySelector('main section:not(.hidden)') == null) switchTab('sources') }
+function renderAll() { renderList('sources'); renderList('parses'); renderPlayer(); renderNotice(); renderMirror(); renderBrand(); renderBookSubs(); refreshBar(); if (document.querySelector('main section:not(.hidden)') == null) switchTab('sources') }
 
 function statusOf(kind, url) { return (status[kind] || {})[url] }
 function statusHtml(kind, url) {
@@ -1090,8 +1115,57 @@ function validate() {
   if (cfg.mirror && !isMirror(cfg.mirror)) errs.push('自有加速域名格式不对：只填 https://域名，不要带路径，例如 https://gh.example.com');
   const ne = String(cfg.appName || '').trim() ? validateAppName(cfg.appName) : null;
   if (ne) errs.push('应用名称：' + ne);
+  bookSubErrors(cfg.bookSourceSubs || []).forEach(e => errs.push(e));
   return errs;
 }
+/* ================= v1.6 书源订阅 ================= */
+const BS_TYPES = ['novel', 'comic', 'mixed'];
+const BS_LABEL = { novel: '小说', comic: '漫画', mixed: '混合' };
+function normBookSubs(a) {
+  return (Array.isArray(a) ? a : []).filter(b => b && typeof b === 'object').map(b => ({ name: String(b.name || ''), url: String(b.url || '').trim(), enabled: b.enabled !== false, type: BS_TYPES.includes(b.type) ? b.type : 'mixed' }));
+}
+function bookSubUrlOk(u) { return /^https?:\/\/[^\s/?#]+\.[^\s/?#]+(\/[^\s]*)?$/i.test(String(u || '').trim()) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[^\s]*)?$/i.test(String(u || '').trim()) }
+function bookSubErrors(list) {
+  const errs = [], seen = new Set();
+  list.forEach((b, i) => {
+    const u = String(b.url || '').trim();
+    if (!bookSubUrlOk(u)) errs.push(`书源订阅第 ${i + 1} 个的地址无效：要以 http:// 或 https:// 开头的完整地址`);
+    else if (seen.has(u)) errs.push(`书源订阅第 ${i + 1} 个的地址重复`);
+    seen.add(u);
+  });
+  return errs;
+}
+let bsOpen = new Set();
+function renderBookSubs() {
+  const list = cfg.bookSourceSubs || (cfg.bookSourceSubs = []);
+  const mark = $('#bookSubsMark');
+  mark.textContent = list.length ? `${list.length} 个` : ''; mark.classList.toggle('hidden', !list.length);
+  if (list.length) $('#bookSubsBox').open = true;
+  $('#bsCount').textContent = list.length ? `启用 ${list.filter(b => b.enabled).length} / ${list.length}` : '还没有订阅';
+  $('#bsList').innerHTML = list.map((b, i) => {
+    const bad = b.url && !bookSubUrlOk(b.url);
+    return `<details class="bs-item ${b.enabled ? '' : 'off'}" data-i="${i}" ${bsOpen.has(i) || !b.url ? 'open' : ''} ontoggle="bsToggle(${i}, this.open)">
+      <summary><span class="tag acc">${BS_LABEL[b.type] || '混合'}</span><span class="bs-name">${esc(b.name || '未命名')}</span><span class="bs-url" title="${esc(b.url)}">${esc(b.url || '未填写地址')}</span>${b.enabled ? '' : '<span class="tag">停用</span>'}</summary>
+      <div class="bs-body">
+        <input type="text" placeholder="名称（比如：我的小说源）" value="${esc(b.name)}" oninput="bsSet(${i},'name',this.value)">
+        <input type="url" placeholder="https://your-api.example/sources.json" value="${esc(b.url)}" oninput="bsSet(${i},'url',this.value)" onchange="renderBookSubs()">
+        ${bad ? '<div class="bs-err">地址要以 http:// 或 https:// 开头，填返回书源 JSON 的地址</div>' : ''}
+        <div class="bs-ops">
+          <select onchange="bsSet(${i},'type',this.value);renderBookSubs()">${BS_TYPES.map(t => `<option value="${t}" ${b.type === t ? 'selected' : ''}>${BS_LABEL[t]}</option>`).join('')}</select>
+          <label class="sw"><input type="checkbox" ${b.enabled ? 'checked' : ''} onchange="bsSet(${i},'enabled',this.checked);renderBookSubs()"><span></span></label><span class="meta">启用</span>
+          <span class="sp"></span>
+          <button class="btn sm" ${i === 0 ? 'disabled' : ''} onclick="bsMove(${i},-1)" title="上移">↑</button>
+          <button class="btn sm" ${i === list.length - 1 ? 'disabled' : ''} onclick="bsMove(${i},1)" title="下移">↓</button>
+          <button class="btn sm danger" onclick="bsDel(${i})">删除</button>
+        </div>
+      </div></details>`;
+  }).join('');
+}
+function bsToggle(i, open) { if (open) bsOpen.add(i); else bsOpen.delete(i) }
+function bsSet(i, k, v) { cfg.bookSourceSubs[i][k] = typeof v === 'string' && k === 'url' ? v.trim() : v; if (k === 'name') { const el = document.querySelector(`.bs-item[data-i="${i}"] .bs-name`); if (el) el.textContent = v || '未命名' } if (k === 'url') { const el = document.querySelector(`.bs-item[data-i="${i}"] .bs-url`); if (el) { el.textContent = v || '未填写地址'; el.title = v } } refreshBar() }
+function bsAdd() { (cfg.bookSourceSubs = cfg.bookSourceSubs || []).push({ name: '', url: '', enabled: true, type: 'mixed' }); bsOpen.add(cfg.bookSourceSubs.length - 1); renderBookSubs(); refreshBar(); const inp = document.querySelector(`.bs-item[data-i="${cfg.bookSourceSubs.length - 1}"] input[type=text]`); if (inp) inp.focus() }
+function bsDel(i) { cfg.bookSourceSubs.splice(i, 1); bsOpen = new Set([...bsOpen].filter(x => x !== i).map(x => x > i ? x - 1 : x)); renderBookSubs(); refreshBar() }
+function bsMove(i, d) { const l = cfg.bookSourceSubs, j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; const oi = bsOpen.has(i), oj = bsOpen.has(j); bsOpen.delete(i); bsOpen.delete(j); if (oi) bsOpen.add(j); if (oj) bsOpen.add(i); renderBookSubs(); refreshBar() }
 function lineDiff(a, b) {
   const A = a.split('\n'), B = b.split('\n'), n = A.length, m = B.length;
   const dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
@@ -1490,7 +1564,7 @@ async function checkLiveUpdate() {
 }
 
 /* ================= v1.4.1 添加播放源：按地址识别 JSON / XML、自动命名（不在浏览器里测速，不拦着添加） ================= */
-/** 从域名起个名字：api.ffzyapi.com → ffzyapi；IP 原样 */
+/** 从域名起个名字：api.your-api.example → your-api；IP 原样 */
 function autoName(u) {
   const host = hostOf(u).replace(/:\d+$/, '').toLowerCase();
   if (!host) return '';

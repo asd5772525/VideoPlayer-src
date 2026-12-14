@@ -63,13 +63,13 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun DownloadsScreen() {
+fun DownloadsScreen(initialTab: Int = 0) {
     val c = container()
     val all by c.downloads.all.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(initialTab) }
     var editing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<DownloadEntity?>(null) }
     var storage by remember { mutableStateOf<StorageInfo?>(null) }
@@ -83,7 +83,8 @@ fun DownloadsScreen() {
         ScreenHeader("下载") {
             if (all.isNotEmpty()) TextAction(if (editing) "完成" else "编辑") { editing = !editing }
         }
-        Segmented(listOf(0, 1), tab, { if (it == 0) "下载中 ${active.size}" else "已完成 ${done.size}" }, { tab = it },
+        val bookTasks by c.books.downloads.collectAsStateWithLifecycle(initialValue = emptyList())
+        Segmented(listOf(0, 1, 2), tab, { when (it) { 0 -> "下载中 ${active.size}"; 1 -> "已完成 ${done.size}"; else -> "书籍 ${bookTasks.size}" } }, { tab = it },
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
         storage?.let { s ->
             Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
@@ -102,6 +103,8 @@ fun DownloadsScreen() {
             DownloadSpeedText.total(runningNow.map { it.speedBps }), style = MaterialTheme.typography.labelMedium,
             color = Accent, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
         )
+        // v1.6 书籍缓存（在线书的章节）
+        if (tab == 2) { com.vplayer.app.ui.book.BookDownloadsList(); return@Column }
         val list = if (tab == 0) active else done
         if (list.isEmpty()) EmptyBox(if (tab == 0) "没有下载任务" else "暂无已完成的下载", icon = Icons.Outlined.Download)
         LazyColumn(Modifier.fillMaxSize()) {

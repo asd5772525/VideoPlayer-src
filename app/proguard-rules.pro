@@ -34,3 +34,18 @@
 -keep class androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer { <init>(...); }
 -keep class androidx.media3.decoder.ffmpeg.FfmpegLibrary { *; }
 -dontwarn androidx.media3.decoder.ffmpeg.**
+
+# ---- v1.6 书源 JS（Rhino 通过反射调用 java.* 辅助对象的公开方法；Rhino 自身也大量用反射） ----
+-keep class org.mozilla.javascript.** { *; }
+-keep class org.mozilla.classfile.** { *; }
+-dontwarn org.mozilla.javascript.**
+-dontwarn org.mozilla.classfile.**
+-dontwarn javax.script.**
+-dontwarn java.beans.**
+-dontwarn javax.lang.model.**
+-keep class com.vplayer.app.book.rule.JsHelper { public *; }
+-keep class com.vplayer.app.book.rule.JsSource { public *; }
+-keep class com.vplayer.app.book.rule.JsBook { public *; }
+# jsoup 可选依赖（re2j）
+-dontwarn com.google.re2j.**
+-dontwarn org.jspecify.**

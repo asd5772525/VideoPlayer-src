@@ -1,6 +1,8 @@
 package com.vplayer.app.ui.me
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,6 +107,7 @@ import kotlinx.coroutines.launch
 fun MeScreen(
     onHistory: () -> Unit, onFavorites: () -> Unit, onSettings: () -> Unit,
     onSpeedTest: () -> Unit = onSettings, onAbout: () -> Unit = {},
+    onBookSources: () -> Unit = {}, onBookSettings: () -> Unit = {},
 ) {
     val c = container()
     val s by c.settings.state.collectAsStateWithLifecycle()
@@ -131,6 +134,11 @@ fun MeScreen(
         Group("资料库") {
             OptionRow("观看历史", icon = Icons.Outlined.History, onClick = onHistory)
             OptionRow("我的收藏", icon = Icons.Outlined.FavoriteBorder, onClick = onFavorites)
+        }
+        // v1.6 阅读
+        Group("阅读") {
+            OptionRow("书源", subtitle = "导入、订阅、调试、检测", icon = Icons.Outlined.MenuBook, onClick = onBookSources)
+            OptionRow("阅读设置", subtitle = "去广告、字体、翻页", icon = Icons.Outlined.TextFields, onClick = onBookSettings)
         }
         Group("外观与安全") {
             OptionRow("主题", icon = Icons.Outlined.Palette) {

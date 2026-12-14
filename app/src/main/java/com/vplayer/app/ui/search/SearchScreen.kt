@@ -158,7 +158,7 @@ class SearchViewModel(val c: AppContainer) : ViewModel() {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SearchScreen(onBack: (() -> Unit)?, onOpen: (Source, Vod) -> Unit, initialQuery: String = "") {
+fun SearchScreen(onBack: (() -> Unit)?, onOpen: (Source, Vod) -> Unit, initialQuery: String = "", headerExtra: (@Composable () -> Unit)? = null) {
     val vm = appViewModel { SearchViewModel(it) }
     val history by vm.history.collectAsStateWithLifecycle()
     val st by vm.state.collectAsStateWithLifecycle()
@@ -177,6 +177,8 @@ fun SearchScreen(onBack: (() -> Unit)?, onOpen: (Source, Vod) -> Unit, initialQu
             if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.padding(end = 4.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
             ScreenHeader("搜索", Modifier.weight(1f))
         }
+        // v1.6 视频 / 小说 / 漫画 / 书架 分段（视频搜索本身不变）
+        headerExtra?.invoke()
         // 大输入框：灰底、无描边
         Row(
             Modifier.fillMaxWidth().padding(top = Space.xs).height(52.dp).clip(ControlShape)

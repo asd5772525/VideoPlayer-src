@@ -390,4 +390,16 @@ await t('v1.4.1 /config.json：上游错误 / 不是 JSON → 不缓存的错误
   assert.equal((await handle(req('/config.json', { method: 'POST', body: '{}' }), env)).status, 405);
 });
 
-console.log(`\n${passed}/22 worker checks passed`);
+await t('v1.6 /config.json：bookSourceSubs（书源订阅）原样透传，不过滤 / 不改写字段', async () => {
+  const body = JSON.stringify({ revision: 9, sources: [], bookSourceSubs: [{ name: '我的订阅', url: 'https://your-api.example/sources.json', enabled: true, type: 'novel' }, { name: '漫画', url: 'https://your-api.example/comic.json', enabled: false, type: 'comic' }] });
+  cfgUpstream(() => new Response(body, { headers: { ETag: '"bs1"' } }));
+  try {
+    const r = await handle(req('/config.json'), env);
+    assert.equal(r.status, 200);
+    const j = JSON.parse(await r.text());
+    assert.deepEqual(j.bookSourceSubs, JSON.parse(body).bookSourceSubs);
+    assert.equal(j.bookSourceSubs[1].enabled, false);
+  } finally { globalThis.fetch = realFetch }
+});
+
+console.log(`\n${passed}/23 worker checks passed`);

@@ -11,8 +11,8 @@ fun prop(name: String): String? = (project.findProperty(name) as String?)?.takeI
 
 // v1.3.1：基础版本号只写在 gradle.properties 的 appVersionName（CI 也读它）。
 // CI：versionCode = 10000 + 运行编号，versionName = appVersionName + "." + 运行编号（例如 1.4.0.57）。
-// 本地默认 versionCode 192（v1.5.2），永远小于 CI 的 10000+N，所以本地包能被正式版在线更新覆盖（签名相同时）。
-val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 192
+// 本地默认 versionCode 193（v1.6.0），永远小于 CI 的 10000+N，所以本地包能被正式版在线更新覆盖（签名相同时）。
+val appVersionCode = prop("versionCode")?.toIntOrNull() ?: 193
 val appVersionName = prop("versionName") ?: prop("appVersionName") ?: error("gradle.properties 缺少 appVersionName")
 // update.json 地址，多个用英文逗号分隔，按顺序作为镜像兜底（CI 自动注入 raw.githubusercontent + jsDelivr）
 val updateUrls = prop("updateUrls") ?: ""
@@ -116,6 +116,8 @@ android {
             // v1.5 界面截图（Robolectric）：-Pvp.shots=true 时才跑，输出到 vp.shotsDir
             it.systemProperty("vp.shots", prop("vp.shots") ?: "false")
             it.systemProperty("vp.shotsDir", prop("vp.shotsDir") ?: "")
+            // v1.6 联网集成测试（只连公有领域图书馆）：-Pvp.live=true 时才跑，默认跳过
+            it.systemProperty("vp.live", prop("vp.live") ?: "false")
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
             it.maxHeapSize = "2g"
             // 模拟服务器地址（scripts/ 外部的 mock_maccms.py），未启动时相关测试自动跳过
@@ -216,6 +218,9 @@ dependencies {
 
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    // v1.6 书架 / 「阅读」书源：jsoup（MIT，HTML 解析 + CSS 选择器）、Mozilla Rhino（MPL-2.0，书源里的 JS，和 Legado 一样用解释模式）
+    implementation("org.jsoup:jsoup:1.18.3")
+    implementation("org.mozilla:rhino:1.7.15")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
     testImplementation("junit:junit:4.13.2")
@@ -225,6 +230,8 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.18.1")
     // v1.5.2 换线计时测试（虚拟时钟）
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    // v1.6 书源测试的本地模拟站（只在测试里用，Apache-2.0，不进 APK）
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     // v1.5.2 截图：Robolectric 里的假解码器（让 ExoPlayer 真的起播，播放诊断里有「起播」和解码器）
     testImplementation("androidx.media3:media3-test-utils-robolectric:$media3")
 }

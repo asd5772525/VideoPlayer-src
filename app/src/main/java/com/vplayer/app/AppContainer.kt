@@ -72,6 +72,8 @@ class AppContainer(context: Context) {
     // ---- v1.4 ----
     val launcher = com.vplayer.app.player.PlayLauncher(this, context)
     val snapshots = com.vplayer.app.data.cms.SnapshotStore(java.io.File(context.filesDir, "snapshots"))
+    // ---- v1.6 书架 / 「阅读」书源（单独的 books.db）；下载并发数、仅 Wi-Fi 和视频下载共用 ----
+    val books = com.vplayer.app.book.repo.BookModule(context, appScope) { settings.state.value.downloadConc to settings.state.value.wifiOnly }
     // ---- v1.4.1 App 内播放源测速 ----
     val speedTest = SpeedTestRunner(
         tester = SourceSpeedTester(

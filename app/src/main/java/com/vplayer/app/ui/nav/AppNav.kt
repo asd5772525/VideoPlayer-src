@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
@@ -27,10 +29,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -49,12 +53,15 @@ import com.vplayer.app.ui.me.MeScreen
 import com.vplayer.app.ui.player.PlayerActivity
 import com.vplayer.app.ui.search.SearchScreen
 import com.vplayer.app.ui.settings.SettingsScreen
+import com.vplayer.app.ui.book.BookNav
+import com.vplayer.app.ui.book.toMerged
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
-/** v1.5 底部导航：首页 / 搜索 / 下载 / 我的（线框 / 实心两种状态） */
+/** v1.5 底部导航：首页 / 书架（v1.6）/ 搜索 / 下载 / 我的（线框 / 实心两种状态） */
 private val TABS = listOf(
     Tab("home", "首页", Icons.Outlined.Home, Icons.Filled.Home),
+    Tab("shelf", "书架", Icons.Outlined.AutoStories, Icons.Filled.AutoStories),
     Tab("search", "搜索", Icons.Outlined.Search, Icons.Filled.Search),
     Tab("downloads", "下载", Icons.Outlined.Download, Icons.Filled.Download),
     Tab("me", "我的", Icons.Outlined.Person, Icons.Filled.Person),
@@ -74,7 +81,9 @@ fun AppBottomBar(route: String?, onTab: (String) -> Unit) {
                 selected = on,
                 onClick = { onTab(t.route) },
                 icon = { Icon(if (on) t.selectedIcon else t.icon, t.label) },
-                label = { Text(t.label, style = MaterialTheme.typography.labelSmall) },
+                // v1.6 五个页签：标签单行、不换行（360dp 宽也放得下两个字）
+                label = { Text(t.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
+                alwaysShowLabel = true,
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.onSurface,
                     selectedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -141,8 +150,54 @@ fun AppNav() {
                 }
             }
             composable("search") {
-                Box(Modifier.fillMaxSize().statusBarsPadding()) { SearchScreen(onBack = null, onOpen = play) }
+                // v1.6 视频 / 小说 / 漫画 / 书架
+                var seg by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(BookNav.searchSeg) }
+                val segBar: @Composable () -> Unit = { SearchSegments(seg) { seg = it; BookNav.searchSeg = it } }
+                Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                    if (seg == 0) SearchScreen(onBack = null, onOpen = play, headerExtra = segBar)
+                    else androidx.compose.runtime.key(seg) {
+                        com.vplayer.app.ui.book.BookSearchPane(
+                            kind = seg - 1,
+                            header = { com.vplayer.app.ui.components.ScreenHeader("搜索"); segBar() },
+                            onDetail = { m -> BookNav.detail = m; nav.navigate("book/detail") },
+                            onSources = { nav.navigate("book/sources") },
+                        )
+                    }
+                }
             }
+            // ---- v1.6 书架 / 书源 ----
+            composable("shelf") {
+                Box(Modifier.fillMaxSize().statusBarsPadding()) {
+                    com.vplayer.app.ui.book.ShelfScreen(
+                        onOpen = { b -> com.vplayer.app.ui.book.ReaderActivity.start(ctx, b.id) },
+                        onExplore = { nav.navigate("book/explore") },
+                        onSources = { nav.navigate("book/sources") },
+                        onSearch = { BookNav.searchSeg = 1; goTab("search") },
+                        onDetail = { b -> BookNav.detail = b.toMerged(); nav.navigate("book/detail") },
+                    )
+                }
+            }
+            composable("book/detail") { com.vplayer.app.ui.book.BookDetailScreen(onBack = { nav.popBackStack() }) }
+            composable("book/explore") {
+                com.vplayer.app.ui.book.ExploreScreen(onBack = { nav.popBackStack() }, onDetail = { m -> BookNav.detail = m; nav.navigate("book/detail") },
+                    onSources = { nav.navigate("book/sources") })
+            }
+            composable("book/sources") {
+                com.vplayer.app.ui.book.SourcesScreen(
+                    onBack = { nav.popBackStack() },
+                    onEdit = { nav.navigate("book/edit") },
+                    onDebug = { nav.navigate("book/debug") },
+                    onCheck = { urls -> BookNav.checkUrls = urls; nav.navigate("book/check") },
+                    onExplore = { u -> BookNav.exploreSource = u; nav.navigate("book/explore") },
+                )
+            }
+            composable("book/edit") { com.vplayer.app.ui.book.SourceEditScreen(onBack = { nav.popBackStack() }, onDebug = { nav.navigate("book/debug") }) }
+            composable("book/debug") { com.vplayer.app.ui.book.SourceDebugScreen(onBack = { nav.popBackStack() }) }
+            composable("book/check") {
+                com.vplayer.app.ui.book.SourceCheckScreen(onBack = { nav.popBackStack() }, scopeUrls = androidx.compose.runtime.remember { BookNav.checkUrls },
+                    onDebug = { nav.navigate("book/debug") })
+            }
+            composable("book/settings") { com.vplayer.app.ui.book.BookSettingsScreen(onBack = { nav.popBackStack() }) }
             composable("downloads") { Box(Modifier.fillMaxSize().statusBarsPadding()) { DownloadsScreen() } }
             composable("me") {
                 Box(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -152,6 +207,8 @@ fun AppNav() {
                         onSettings = { nav.navigate("settings") },
                         onSpeedTest = { nav.navigate("speedtest") },
                         onAbout = { nav.navigate("about") },
+                        onBookSources = { nav.navigate("book/sources") },
+                        onBookSettings = { nav.navigate("book/settings") },
                     )
                 }
             }
@@ -179,4 +236,11 @@ fun AppNav() {
             }
         }
     }
+}
+
+/** v1.6 搜索页顶部的 视频 / 小说 / 漫画 / 书架 分段 */
+@Composable
+fun SearchSegments(seg: Int, onSeg: (Int) -> Unit) {
+    com.vplayer.app.ui.components.Segmented(listOf(0, 1, 2, 3), seg, { listOf("视频", "小说", "漫画", "书架")[it] }, onSeg,
+        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
 }
