@@ -1,5 +1,5 @@
 {
-  "configVersion": 15,
+  "configVersion": 16,
   "sources": [
     {
       "key": "smx4okg5u95ll",
@@ -135,14 +135,26 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 29,
-  "updatedAt": "2026-12-14T14:36:16.748Z",
+  "revision": 30,
+  "updatedAt": "2026-12-14T14:37:44.922Z",
   "bookSourceSubs": [
     {
       "name": "极速",
       "url": "http://yuancang.cc/api/v1/export/482accb0-c744-467e-a56b-09a9f503175f.json",
       "enabled": true,
       "type": "mixed"
+    },
+    {
+      "name": "天堂",
+      "url": "http://yuancang.cc/api/v1/export/40b8b948-2119-41ab-8c15-e4aafde9aabb.json",
+      "enabled": true,
+      "type": "comic"
+    },
+    {
+      "name": "绿果",
+      "url": "http://yuancang.cc/api/v1/export/f1a51319-71de-4448-9cfe-c2e6386b5467.json",
+      "enabled": true,
+      "type": "rss"
     }
   ]
 }
