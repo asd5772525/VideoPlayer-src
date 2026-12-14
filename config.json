@@ -1,5 +1,5 @@
 {
-  "configVersion": 8,
+  "configVersion": 9,
   "sources": [
     {
       "key": "smx4okg5u95ll",
@@ -72,15 +72,6 @@
       "enabled": true,
       "order": 7,
       "default": false
-    },
-    {
-      "key": "smx1asnnfldhh",
-      "name": "滴滴",
-      "api": "https://api.ddapi.cc/api.php/provide/vod",
-      "type": "json",
-      "enabled": true,
-      "order": 8,
-      "default": false
     }
   ],
   "parses": [
@@ -144,6 +135,44 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 22,
-  "updatedAt": "2026-12-13T04:22:54Z"
+  "revision": 23,
+  "updatedAt": "2026-12-14T12:32:39.541Z",
+  "bookSourceSubs": [
+    {
+      "name": "18进",
+      "url": "http://yuancang.cc/api/v1/export/ee0267bf-abf6-4fc0-83d4-68bd2e401f4f.json",
+      "enabled": true,
+      "type": "novel"
+    },
+    {
+      "name": "榨汁",
+      "url": "http://yuancang.cc/api/v1/export/a1f64470-4fe5-4ffd-9547-0a9487d4f752.json",
+      "enabled": true,
+      "type": "novel"
+    },
+    {
+      "name": "女子",
+      "url": "http://yuancang.cc/api/v1/export/3ca59bc1-5c49-45c4-b991-6dab847e63a0.json",
+      "enabled": true,
+      "type": "novel"
+    },
+    {
+      "name": "51图库",
+      "url": "http://yuancang.cc/api/v1/export/34f93052-1b60-4de1-ad62-c94b586e6abe.json",
+      "enabled": true,
+      "type": "comic"
+    },
+    {
+      "name": "杨柳",
+      "url": "http://yuancang.cc/api/v1/export/1808c824-995f-4db2-a3d9-5b60d89bc9dc.json",
+      "enabled": true,
+      "type": "comic"
+    },
+    {
+      "name": "秘密",
+      "url": "http://yuancang.cc/api/v1/export/61bc3b23-df7c-4e4e-a105-e1c52fb66744.json",
+      "enabled": true,
+      "type": "mixed"
+    }
+  ]
 }
