@@ -1,5 +1,5 @@
 {
-  "configVersion": 13,
+  "configVersion": 14,
   "sources": [
     {
       "key": "smx4okg5u95ll",
@@ -135,6 +135,14 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 27,
-  "updatedAt": "2026-12-14T13:48:25.687Z"
+  "revision": 28,
+  "updatedAt": "2026-12-14T14:36:06.938Z",
+  "bookSourceSubs": [
+    {
+      "name": "1",
+      "url": "http://yuancang.cc/api/v1/export/482accb0-c744-467e-a56b-09a9f503175f.json",
+      "enabled": true,
+      "type": "mixed"
+    }
+  ]
 }
