@@ -1,5 +1,5 @@
 {
-  "configVersion": 10,
+  "configVersion": 11,
   "sources": [
     {
       "key": "smx4okg5u95ll",
@@ -135,42 +135,18 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 24,
-  "updatedAt": "2026-12-14T12:33:23.563Z",
+  "revision": 25,
+  "updatedAt": "2026-12-14T12:44:23.854Z",
   "bookSourceSubs": [
     {
-      "name": "18进",
-      "url": "http://yuancang.cc/api/v1/export/ee0267bf-abf6-4fc0-83d4-68bd2e401f4f.json",
+      "name": "言情",
+      "url": "http://yuancang.cc/api/v1/export/10dab567-2145-4c21-a2a8-c0d1de1074b9.json",
       "enabled": true,
       "type": "novel"
     },
     {
-      "name": "榨汁",
-      "url": "http://yuancang.cc/api/v1/export/a1f64470-4fe5-4ffd-9547-0a9487d4f752.json",
-      "enabled": true,
-      "type": "novel"
-    },
-    {
-      "name": "女子",
-      "url": "http://yuancang.cc/api/v1/export/3ca59bc1-5c49-45c4-b991-6dab847e63a0.json",
-      "enabled": true,
-      "type": "novel"
-    },
-    {
-      "name": "51图库",
-      "url": "http://yuancang.cc/api/v1/export/34f93052-1b60-4de1-ad62-c94b586e6abe.json",
-      "enabled": true,
-      "type": "comic"
-    },
-    {
-      "name": "杨柳",
-      "url": "http://yuancang.cc/api/v1/export/1808c824-995f-4db2-a3d9-5b60d89bc9dc.json",
-      "enabled": true,
-      "type": "comic"
-    },
-    {
-      "name": "秘密",
-      "url": "http://yuancang.cc/api/v1/export/61bc3b23-df7c-4e4e-a105-e1c52fb66744.json",
+      "name": "图库",
+      "url": "http://yuancang.cc/api/v1/export/8ae8aac8-1638-48a8-ba5d-c17e8769c661.json",
       "enabled": true,
       "type": "comic"
     }
