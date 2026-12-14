@@ -1,5 +1,5 @@
 {
-  "configVersion": 12,
+  "configVersion": 13,
   "sources": [
     {
       "key": "smx4okg5u95ll",
@@ -135,26 +135,6 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 26,
-  "updatedAt": "2026-12-14T12:44:45.754Z",
-  "bookSourceSubs": [
-    {
-      "name": "言情",
-      "url": "http://yuancang.cc/api/v1/export/10dab567-2145-4c21-a2a8-c0d1de1074b9.json",
-      "enabled": true,
-      "type": "mixed"
-    },
-    {
-      "name": "图库",
-      "url": "http://yuancang.cc/api/v1/export/8ae8aac8-1638-48a8-ba5d-c17e8769c661.json",
-      "enabled": true,
-      "type": "mixed"
-    },
-    {
-      "name": "图库",
-      "url": "http://yuancang.cc/api/v1/export/40b8b948-2119-41ab-8c15-e4aafde9aabb.json",
-      "enabled": true,
-      "type": "mixed"
-    }
-  ]
+  "revision": 27,
+  "updatedAt": "2026-12-14T13:48:25.687Z"
 }
