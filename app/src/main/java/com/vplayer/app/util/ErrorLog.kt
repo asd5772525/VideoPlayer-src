@@ -40,7 +40,7 @@ object ErrorLog {
         const val OTHER = "other"
         val ALL = listOf(CRASH, COROUTINE, PLAYER, KERNEL, BOOK, DOWNLOAD, CONFIG, SUBSCRIPTION, UPDATE, OTHER)
         fun label(c: String) = when (c) {
-            CRASH -> "崩溃"; COROUTINE -> "后台任务"; PLAYER -> "播放"; KERNEL -> "内核"; BOOK -> "书源"; DOWNLOAD -> "下载"
+            CRASH -> "崩溃"; COROUTINE -> "后台任务"; PLAYER -> "播放"; KERNEL -> "内核"; BOOK -> "书斋"; DOWNLOAD -> "下载"
             CONFIG -> "配置同步"; SUBSCRIPTION -> "书源订阅"; UPDATE -> "更新"; else -> "其它"
         }
     }

@@ -212,9 +212,6 @@ dependencies {
 
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
-    // v1.6 书架 / 「阅读」书源：jsoup（MIT，HTML 解析 + CSS 选择器）、Mozilla Rhino（MPL-2.0，书源里的 JS，和 Legado 一样用解释模式）
-    implementation("org.jsoup:jsoup:1.18.3")
-    implementation("org.mozilla:rhino:1.7.15")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
     testImplementation("junit:junit:4.13.2")

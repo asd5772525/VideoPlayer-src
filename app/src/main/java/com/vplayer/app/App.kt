@@ -55,10 +55,10 @@ class App : Application(), ImageLoaderFactory {
             kotlinx.coroutines.delay(800)
             runCatching { container.remoteConfig.sync(force = false) }
         }
-        // v1.6 书源订阅：配置（后台 bookSourceSubs）变化时同步订阅列表并拉一遍（ETag，没变化很便宜）
+        // v1.7 书斋：恢复未完成的下载任务、按设置排定自动追更
         container.appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            kotlinx.coroutines.delay(1500)
-            container.remoteConfig.config.collect { cfg -> runCatching { container.books.syncSubsFromConfig(cfg.bookSourceSubs) } }
+            kotlinx.coroutines.delay(1200)
+            runCatching { container.shuzhai.start() }
         }
         container.appScope.launch {
             runCatching { container.downloads.resumePending() }

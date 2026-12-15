@@ -83,8 +83,8 @@ fun DownloadsScreen(initialTab: Int = 0) {
         ScreenHeader("下载") {
             if (all.isNotEmpty()) TextAction(if (editing) "完成" else "编辑") { editing = !editing }
         }
-        val bookTasks by c.books.downloads.collectAsStateWithLifecycle(initialValue = emptyList())
-        Segmented(listOf(0, 1, 2), tab, { when (it) { 0 -> "下载中 ${active.size}"; 1 -> "已完成 ${done.size}"; else -> "书籍 ${bookTasks.size}" } }, { tab = it },
+        val bookTasks by c.shuzhai.engine.tasks.collectAsStateWithLifecycle()
+        Segmented(listOf(0, 1, 2), tab, { when (it) { 0 -> "下载中 ${active.size}"; 1 -> "已完成 ${done.size}"; else -> "书斋 ${bookTasks.size}" } }, { tab = it },
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
         storage?.let { s ->
             Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
@@ -103,8 +103,8 @@ fun DownloadsScreen(initialTab: Int = 0) {
             DownloadSpeedText.total(runningNow.map { it.speedBps }), style = MaterialTheme.typography.labelMedium,
             color = Accent, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
         )
-        // v1.6 书籍缓存（在线书的章节）
-        if (tab == 2) { com.vplayer.app.ui.book.BookDownloadsList(); return@Column }
+        // v1.7 书斋下载任务
+        if (tab == 2) { com.vplayer.app.ui.shuzhai.SzTaskList(Modifier.fillMaxSize()); return@Column }
         val list = if (tab == 0) active else done
         if (list.isEmpty()) EmptyBox(if (tab == 0) "没有下载任务" else "暂无已完成的下载", icon = Icons.Outlined.Download)
         LazyColumn(Modifier.fillMaxSize()) {

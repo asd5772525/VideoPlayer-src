@@ -43,18 +43,18 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
             android:theme="@style/Theme.VPlayer.Player" />
 
-        <!-- v1.6 阅读页（小说 / 漫画） -->
+        <!-- v1.7 书斋阅读页（小说 / 漫画） -->
         <activity
-            android:name=".ui.book.ReaderActivity"
+            android:name=".ui.shuzhai.SzReaderActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:theme="@style/Theme.VPlayer.Player" />
 
-        <!-- v1.6 用其它应用打开 / 分享 TXT、EPUB、漫画压缩包 → 导入书架 -->
+        <!-- v1.7 用其它应用打开 / 分享 TXT、EPUB → 导入书斋 -->
         <activity
-            android:name=".ui.book.BookImportActivity"
+            android:name=".ui.shuzhai.SzImportActivity"
             android:exported="true"
-            android:label="导入书架"
+            android:label="导入书斋"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -64,8 +64,6 @@
                 <data android:scheme="file" />
                 <data android:mimeType="text/plain" />
                 <data android:mimeType="application/epub+zip" />
-                <data android:mimeType="application/x-cbz" />
-                <data android:mimeType="application/vnd.comicbook+zip" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -73,9 +71,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
                 <data android:mimeType="application/epub+zip" />
-                <data android:mimeType="application/zip" />
-                <data android:mimeType="application/x-cbz" />
-                <data android:mimeType="application/vnd.comicbook+zip" />
             </intent-filter>
         </activity>
 

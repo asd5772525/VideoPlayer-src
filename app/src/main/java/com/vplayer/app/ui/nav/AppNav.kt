@@ -53,15 +53,13 @@ import com.vplayer.app.ui.me.MeScreen
 import com.vplayer.app.ui.player.PlayerActivity
 import com.vplayer.app.ui.search.SearchScreen
 import com.vplayer.app.ui.settings.SettingsScreen
-import com.vplayer.app.ui.book.BookNav
-import com.vplayer.app.ui.book.toMerged
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
-/** v1.5 底部导航：首页 / 书架（v1.6）/ 搜索 / 下载 / 我的（线框 / 实心两种状态） */
+/** v1.5 底部导航：首页 / 书斋（v1.7）/ 搜索 / 下载 / 我的（线框 / 实心两种状态） */
 private val TABS = listOf(
     Tab("home", "首页", Icons.Outlined.Home, Icons.Filled.Home),
-    Tab("shelf", "书架", Icons.Outlined.AutoStories, Icons.Filled.AutoStories),
+    Tab("shelf", "书斋", Icons.Outlined.AutoStories, Icons.Filled.AutoStories),
     Tab("search", "搜索", Icons.Outlined.Search, Icons.Filled.Search),
     Tab("downloads", "下载", Icons.Outlined.Download, Icons.Filled.Download),
     Tab("me", "我的", Icons.Outlined.Person, Icons.Filled.Person),
@@ -150,60 +148,18 @@ fun AppNav() {
                 }
             }
             composable("search") {
-                // v1.6 视频 / 小说 / 漫画 / 书架
-                var seg by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(BookNav.searchSeg) }
-                val segBar: @Composable () -> Unit = { SearchSegments(seg) { seg = it; BookNav.searchSeg = it } }
-                Box(Modifier.fillMaxSize().statusBarsPadding()) {
-                    if (seg == 0) SearchScreen(onBack = null, onOpen = play, headerExtra = segBar)
-                    else androidx.compose.runtime.key(seg) {
-                        com.vplayer.app.ui.book.BookSearchPane(
-                            kind = seg - 1,
-                            header = { com.vplayer.app.ui.components.ScreenHeader("搜索"); segBar() },
-                            onDetail = { m -> BookNav.detail = m; nav.navigate("book/detail") },
-                            onSources = { nav.navigate("book/sources") },
-                        )
-                    }
-                }
+                Box(Modifier.fillMaxSize().statusBarsPadding()) { SearchScreen(onBack = null, onOpen = play) }
             }
-            // ---- v1.6 书架 / 书源 ----
+            // ---- v1.7 书斋：书架 / 发现 / 任务 ----
             composable("shelf") {
                 Box(Modifier.fillMaxSize().statusBarsPadding()) {
-                    com.vplayer.app.ui.book.ShelfScreen(
-                        onOpen = { b -> com.vplayer.app.ui.book.ReaderActivity.start(ctx, b.id) },
-                        onExplore = { nav.navigate("book/explore") },
-                        onSources = { nav.navigate("book/sources") },
-                        onSearch = { BookNav.searchSeg = 1; goTab("search") },
-                        onDetail = { b -> BookNav.detail = b.toMerged(); nav.navigate("book/detail") },
-                        onRss = { nav.navigate("rss") },
+                    com.vplayer.app.ui.shuzhai.ShuzhaiScreen(
+                        onOpen = { id -> com.vplayer.app.ui.shuzhai.SzReaderActivity.start(ctx, id) },
+                        onSettings = { nav.navigate("shuzhai/settings") },
                     )
                 }
             }
-            // ---- v1.6.1 订阅源（RSS） ----
-            composable("rss") { com.vplayer.app.ui.book.RssSourcesScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate("rss/articles") }, onDebug = { nav.navigate("rss/debug") }) }
-            composable("rss/articles") { com.vplayer.app.ui.book.RssArticlesScreen(onBack = { nav.popBackStack() }, onArticle = { nav.navigate("rss/article") }) }
-            composable("rss/article") { com.vplayer.app.ui.book.RssArticleScreen(onBack = { nav.popBackStack() }) }
-            composable("rss/debug") { com.vplayer.app.ui.book.RssDebugScreen(onBack = { nav.popBackStack() }) }
-            composable("book/detail") { com.vplayer.app.ui.book.BookDetailScreen(onBack = { nav.popBackStack() }) }
-            composable("book/explore") {
-                com.vplayer.app.ui.book.ExploreScreen(onBack = { nav.popBackStack() }, onDetail = { m -> BookNav.detail = m; nav.navigate("book/detail") },
-                    onSources = { nav.navigate("book/sources") })
-            }
-            composable("book/sources") {
-                com.vplayer.app.ui.book.SourcesScreen(
-                    onBack = { nav.popBackStack() },
-                    onEdit = { nav.navigate("book/edit") },
-                    onDebug = { nav.navigate("book/debug") },
-                    onCheck = { urls -> BookNav.checkUrls = urls; nav.navigate("book/check") },
-                    onExplore = { u -> BookNav.exploreSource = u; nav.navigate("book/explore") },
-                )
-            }
-            composable("book/edit") { com.vplayer.app.ui.book.SourceEditScreen(onBack = { nav.popBackStack() }, onDebug = { nav.navigate("book/debug") }) }
-            composable("book/debug") { com.vplayer.app.ui.book.SourceDebugScreen(onBack = { nav.popBackStack() }) }
-            composable("book/check") {
-                com.vplayer.app.ui.book.SourceCheckScreen(onBack = { nav.popBackStack() }, scopeUrls = androidx.compose.runtime.remember { BookNav.checkUrls },
-                    onDebug = { nav.navigate("book/debug") })
-            }
-            composable("book/settings") { com.vplayer.app.ui.book.BookSettingsScreen(onBack = { nav.popBackStack() }) }
+            composable("shuzhai/settings") { com.vplayer.app.ui.shuzhai.SzSettingsScreen(onBack = { nav.popBackStack() }) }
             composable("downloads") { Box(Modifier.fillMaxSize().statusBarsPadding()) { DownloadsScreen() } }
             composable("me") {
                 Box(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -213,10 +169,8 @@ fun AppNav() {
                         onSettings = { nav.navigate("settings") },
                         onSpeedTest = { nav.navigate("speedtest") },
                         onAbout = { nav.navigate("about") },
-                        onBookSources = { nav.navigate("book/sources") },
-                        onBookSettings = { nav.navigate("book/settings") },
+                        onShuzhaiSettings = { nav.navigate("shuzhai/settings") },
                         onErrorLog = { nav.navigate("errorlog") },
-                        onRss = { nav.navigate("rss") },
                     )
                 }
             }
@@ -245,11 +199,4 @@ fun AppNav() {
             }
         }
     }
-}
-
-/** v1.6 搜索页顶部的 视频 / 小说 / 漫画 / 书架 分段 */
-@Composable
-fun SearchSegments(seg: Int, onSeg: (Int) -> Unit) {
-    com.vplayer.app.ui.components.Segmented(listOf(0, 1, 2, 3), seg, { listOf("视频", "小说", "漫画", "书架")[it] }, onSeg,
-        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
 }

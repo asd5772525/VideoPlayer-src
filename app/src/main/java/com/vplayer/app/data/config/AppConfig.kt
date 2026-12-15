@@ -29,8 +29,6 @@ data class AppConfig(
     val revision: Long = 0,
     /** v1.4.1：后台保存时间（ISO 8601，UTC），只用于显示 */
     val updatedAt: String = "",
-    /** v1.6：书源订阅（后台「书源订阅」里填写；不写 / 空 = 没有）。App 同步配置时拉取每个启用的地址 */
-    val bookSourceSubs: List<BookSubCfg> = emptyList(),
 ) {
     /** 用来比较新旧的版本号：有 revision 用 revision，否则用旧后台每次修改都 +1 的 configVersion */
     val effectiveRevision: Long get() = if (revision > 0) revision else configVersion.toLong().coerceAtLeast(0)
@@ -53,15 +51,6 @@ data class SourceCfg(
     val adFilter: AdFilterCfg? = null,
     /** v1.2：首选播放内核（exo / ijk / system），空 = 跟随 App 设置。只在 App 里选「自动」时生效 */
     val kernel: String = "",
-)
-
-/** v1.6 书源订阅：返回「阅读」书源 JSON（单个或数组）的地址；type = novel / comic / mixed */
-@Serializable
-data class BookSubCfg(
-    val name: String = "",
-    val url: String = "",
-    val enabled: Boolean = true,
-    val type: String = "mixed",
 )
 
 @Serializable

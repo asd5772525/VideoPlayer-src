@@ -1,7 +1,5 @@
 package com.vplayer.app
 
-import com.vplayer.app.book.rule.JsonPath
-import com.vplayer.app.book.source.SourceLint
 import com.vplayer.app.data.config.PlayerDefaults
 import com.vplayer.app.data.prefs.settingsFrom
 import com.vplayer.app.update.UpdateLogic
@@ -30,7 +28,7 @@ import org.junit.Test
 import java.io.File
 import java.nio.file.Files
 
-/** v1.6.1 报错日志（打码、合并、分批上传、崩溃记录、默认关）、书源格式检查、单 arm64 包的在线更新兼容 */
+/** v1.6.1 报错日志（打码、合并、分批上传、崩溃记录、默认关）、单 arm64 包的在线更新兼容 */
 class V161Test {
     private lateinit var dir: File
     private var now = 1_700_000_000_000L
@@ -155,20 +153,6 @@ class V161Test {
         val s = settingsFrom(androidx.datastore.preferences.core.emptyPreferences(), PlayerDefaults())
         assertFalse(s.uploadErrorLogs)
         assertFalse(com.vplayer.app.data.prefs.AppSettings().uploadErrorLogs)
-    }
-
-    @Test fun sourceLintMatchesSharedFixture() {
-        val text = javaClass.classLoader!!.getResource("v161/lint-sources.json")!!.readText()
-        val cases = (JsonPath.parse(text) as JsonObject)["cases"]!!.jsonArray
-        assertEquals(listOf("allinone", "webview", "login", "audio", "file", "pagelist"), SourceLint.FEATURES.keys.toList())
-        cases.forEach { c ->
-            val src = c.jsonObject["source"]!!.jsonObject
-            val ex = c.jsonObject["expect"]!!.jsonObject
-            val name = src["bookSourceName"]?.jsonPrimitive?.content ?: "?"
-            assertEquals(name, ex["issues"]!!.jsonArray.map { it.jsonPrimitive.content }.sorted(), SourceLint.lint(src).map { it.code }.distinct().sorted())
-            assertEquals(name, ex["kind"]!!.jsonPrimitive.content, SourceLint.kind(src))
-            assertEquals(name, ex["missing"]!!.jsonArray.map { it.jsonPrimitive.content }, SourceLint.missing(src))
-        }
     }
 
     /** v1.6.1 只发一个 arm64-v8a 包：CI 把所有 ABI 键和 universal 都指向它，旧版（v1.3.1 起 pickApk 没变过）和新版都能找到 */

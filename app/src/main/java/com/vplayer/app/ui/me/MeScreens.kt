@@ -1,7 +1,6 @@
 package com.vplayer.app.ui.me
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +69,6 @@ import com.vplayer.app.ui.theme.Accent
 import com.vplayer.app.util.CrashLog
 import com.vplayer.app.util.ErrorLog
 import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.RssFeed
 import com.vplayer.app.util.ContinueLabel
 import com.vplayer.app.ui.theme.Bad
 import androidx.compose.foundation.background
@@ -110,9 +108,8 @@ import kotlinx.coroutines.launch
 fun MeScreen(
     onHistory: () -> Unit, onFavorites: () -> Unit, onSettings: () -> Unit,
     onSpeedTest: () -> Unit = onSettings, onAbout: () -> Unit = {},
-    onBookSources: () -> Unit = {}, onBookSettings: () -> Unit = {},
+    onShuzhaiSettings: () -> Unit = {},
     onErrorLog: () -> Unit = {},
-    onRss: () -> Unit = {},
 ) {
     val c = container()
     val s by c.settings.state.collectAsStateWithLifecycle()
@@ -140,11 +137,9 @@ fun MeScreen(
             OptionRow("观看历史", icon = Icons.Outlined.History, onClick = onHistory)
             OptionRow("我的收藏", icon = Icons.Outlined.FavoriteBorder, onClick = onFavorites)
         }
-        // v1.6 阅读
-        Group("阅读") {
-            OptionRow("书源", subtitle = "导入、订阅、调试、检测", icon = Icons.Outlined.MenuBook, onClick = onBookSources)
-            OptionRow("订阅", subtitle = "阅读格式的订阅源（文章）", icon = Icons.Outlined.RssFeed, onClick = onRss)
-            OptionRow("阅读设置", subtitle = "去广告、字体、翻页", icon = Icons.Outlined.TextFields, onClick = onBookSettings)
+        // v1.7 书斋
+        Group("书斋") {
+            OptionRow("书斋设置", subtitle = "下载线程、追更、保存位置、站点账号、去广告", icon = Icons.Outlined.TextFields, onClick = onShuzhaiSettings)
         }
         Group("外观与安全") {
             OptionRow("主题", icon = Icons.Outlined.Palette) {

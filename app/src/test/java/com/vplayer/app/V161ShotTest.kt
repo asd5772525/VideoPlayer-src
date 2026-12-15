@@ -11,9 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.vplayer.app.ui.book.RssArticlesScreen
-import com.vplayer.app.ui.book.RssNav
-import com.vplayer.app.ui.book.RssSourcesScreen
 import com.vplayer.app.ui.me.ErrorLogScreen
 import com.vplayer.app.ui.theme.AppTheme
 import com.vplayer.app.util.ErrorLog
@@ -39,7 +36,7 @@ import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
 
 /**
- * v1.6.1 截图：我的 → 错误日志、订阅源列表、订阅文章列表。内容全是现编的占位文字，订阅源指向本地 MockWebServer。
+ * v1.6.1 截图：我的 → 错误日志。内容全是现编的占位文字，订阅源指向本地 MockWebServer。
  *   ./gradlew testDebugUnitTest --tests '*V161ShotTest.<名字>' -Pvp.shots=true -Pvp.shotsDir=<目录>（每张一次 Gradle）
  */
 @RunWith(RobolectricTestRunner::class)
@@ -102,7 +99,7 @@ class V161ShotTest {
         ErrorLog.clock = { now }
         try {
             repeat(4) { i -> now += 60_000; ErrorLog.record(ErrorLog.Cat.PLAYER, "播放失败 code 4001", boom("decoder init failed"), "播放 line=1 url=https://your-api.example/v/$i.m3u8") }
-            now += 60_000; ErrorLog.record(ErrorLog.Cat.BOOK, "书源目录失败：HTTP 500", boom("HTTP 500"), "目录 https://your-api.example/book/1")
+            now += 60_000; ErrorLog.record(ErrorLog.Cat.BOOK, "书斋下载失败：HTTP 500", boom("HTTP 500"), "章节 https://your-api.example/book/1")
             now += 60_000; ErrorLog.record(ErrorLog.Cat.DOWNLOAD, "下载失败：存储空间不足", boom("No space left on device"))
             repeat(2) { now += 60_000; ErrorLog.record(ErrorLog.Cat.CONFIG, "配置同步失败：连接超时", java.net.SocketTimeoutException("timeout")) }
             now += 60_000; ErrorLog.recordCrash(Thread.currentThread(), RuntimeException("示例崩溃"))
@@ -110,22 +107,5 @@ class V161ShotTest {
         } finally {
             ErrorLog.clock = { System.currentTimeMillis() }
         }
-    }
-
-    private fun seedRss() = runBlocking {
-        app.container.books.rss.importText("[" + rss("a", "示例订阅 · 生活", "生活") + "," + rss("b", "示例订阅 · 读书", "读书") + "," +
-            rss("c", "示例订阅 · 单页", "生活", ""","singleUrl":true""") + "," + rss("d", "示例订阅 · 已失效", "其它") + "]")
-        val rssRepo = app.container.books.rss
-        rssRepo.setCheck("$base/feed/a", "ok", 412)
-        rssRepo.setCheck("$base/feed/b", "ok", 980)
-        rssRepo.setCheck("$base/feed/d", "list", 0)
-    }
-
-    @Test fun rssList() { seedRss(); shoot("rss-list") { RssSourcesScreen(onBack = {}, onOpen = {}, onDebug = {}) } }
-
-    @Test fun rssArticles() {
-        seedRss()
-        RssNav.source = "$base/feed/a"
-        shoot("rss-articles", frames = 400) { RssArticlesScreen(onBack = {}, onArticle = {}) }
     }
 }

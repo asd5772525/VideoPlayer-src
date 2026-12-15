@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.vplayer.app.ui.book.copyText
+import com.vplayer.app.ui.shuzhai.copyText
 import com.vplayer.app.ui.category.Chip
 import com.vplayer.app.ui.components.EmptyBox
 import com.vplayer.app.ui.components.Group
