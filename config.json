@@ -56,22 +56,22 @@
       "default": false
     },
     {
-      "key": "smwyqrj2okg9o",
-      "name": "naixx",
-      "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
-      "type": "xml",
-      "enabled": true,
-      "order": 6,
-      "default": true
-    },
-    {
       "key": "smwyqszvzv82g",
       "name": "xye",
       "api": "https://xyezy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
-      "order": 7,
+      "order": 6,
       "default": false
+    },
+    {
+      "key": "smwyqrj2okg9o",
+      "name": "naixx",
+      "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
+      "type": "xml",
+      "enabled": true,
+      "order": 7,
+      "default": true
     }
   ],
   "parses": [
@@ -85,22 +85,22 @@
       "owner": "smx1aphohk9o8"
     },
     {
-      "key": "pmx4okg5uj3ov",
-      "name": "playlaosebi.com",
-      "url": "https://playlaosebi.com/?url=",
-      "type": "json",
-      "enabled": true,
-      "order": 2,
-      "owner": "smx4okg5u95ll"
-    },
-    {
       "key": "pmx4oh8zf01nd",
       "name": "www.heiliaozyjx.com",
       "url": "https://www.heiliaozyjx.com/?url=",
       "type": "json",
       "enabled": true,
-      "order": 3,
+      "order": 2,
       "owner": "smx4oh8zfv4wn"
+    },
+    {
+      "key": "pmx4okg5uj3ov",
+      "name": "playlaosebi.com",
+      "url": "https://playlaosebi.com/?url=",
+      "type": "json",
+      "enabled": true,
+      "order": 3,
+      "owner": "smx4okg5u95ll"
     }
   ],
   "player": {
@@ -135,8 +135,8 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 33,
-  "updatedAt": "2026-12-17T05:48:40Z",
+  "revision": 34,
+  "updatedAt": "2026-12-17T22:01:53Z",
   "bookSourceSubs": [
     {
       "name": "极速",
