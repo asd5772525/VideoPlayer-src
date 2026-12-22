@@ -1,77 +1,77 @@
 {
   "sources": {
     "https://apilsbzy1.com/api.php/provide/vod": {
-      "latency": 369,
+      "latency": 258,
       "ok": true,
-      "lastCheck": 1797865920,
+      "lastCheck": 1797899518,
       "failCount": 0,
       "error": ""
     },
     "https://hsckzy888.com/api.php/provide/vod/at/xml/": {
-      "latency": 491,
+      "latency": 487,
       "ok": true,
-      "lastCheck": 1797865920,
+      "lastCheck": 1797899518,
       "failCount": 0,
       "error": ""
     },
     "https://155api.com/api.php/provide/vod": {
-      "latency": 460,
+      "latency": 391,
       "ok": true,
-      "lastCheck": 1797865920,
+      "lastCheck": 1797899518,
       "failCount": 0,
       "error": ""
     },
     "https://www.heiliaozyapi.com/api.php/provide/vod": {
-      "latency": 1035,
+      "latency": 898,
       "ok": true,
-      "lastCheck": 1797865920,
+      "lastCheck": 1797899518,
       "failCount": 0,
       "error": ""
     },
     "https://naixxzy.com/api.php/provide/vod/at/xml/": {
-      "latency": 1540,
+      "latency": 1390,
       "ok": true,
-      "lastCheck": 1797865920,
+      "lastCheck": 1797899518,
       "failCount": 0,
       "error": ""
     },
     "https://xyezy.com/api.php/provide/vod/at/xml/": {
-      "latency": 983,
+      "latency": 774,
       "ok": true,
-      "lastCheck": 1797865920,
+      "lastCheck": 1797899518,
       "failCount": 0,
       "error": ""
     },
     "https://dadiapi.com/api.php/provide/vod/": {
-      "latency": 1166,
+      "latency": 942,
       "ok": true,
-      "lastCheck": 1797865920,
+      "lastCheck": 1797899518,
       "failCount": 0,
       "error": ""
     }
   },
   "parses": {
     "https://www.155jx.com/?url=": {
-      "latency": 310,
+      "latency": 215,
       "ok": true,
-      "lastCheck": 1797865920,
+      "lastCheck": 1797899518,
       "failCount": 0,
       "error": ""
     },
     "https://playlaosebi.com/?url=": {
-      "latency": 1097,
+      "latency": 636,
       "ok": true,
-      "lastCheck": 1797865920,
+      "lastCheck": 1797899518,
       "failCount": 0,
       "error": ""
     },
     "https://www.heiliaozyjx.com/?url=": {
-      "latency": 1484,
+      "latency": 4073,
       "ok": true,
-      "lastCheck": 1797865920,
+      "lastCheck": 1797899518,
       "failCount": 0,
       "error": ""
     }
   },
-  "updatedAt": 1797865920
+  "updatedAt": 1797899518
 }
