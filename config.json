@@ -23,15 +23,15 @@
       "default": false
     },
     {
-      "key": "smx4oh8zfv4wn",
-      "name": "heiliao",
-      "api": "https://www.heiliaozyapi.com/api.php/provide/vod",
+      "key": "smx4okg5u95ll",
+      "name": "apilsbzy1",
+      "api": "https://apilsbzy1.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
       "order": 3,
       "default": false,
       "parses": [
-        "pmx4oh8zf01nd"
+        "pmx4okg5uj3ov"
       ]
     },
     {
@@ -44,15 +44,15 @@
       "default": false
     },
     {
-      "key": "smx4okg5u95ll",
-      "name": "apilsbzy1",
-      "api": "https://apilsbzy1.com/api.php/provide/vod",
+      "key": "smx4oh8zfv4wn",
+      "name": "heiliao",
+      "api": "https://www.heiliaozyapi.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
       "order": 5,
       "default": false,
       "parses": [
-        "pmx4okg5uj3ov"
+        "pmx4oh8zf01nd"
       ]
     },
     {
@@ -135,8 +135,8 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 42,
-  "updatedAt": "2026-12-23T05:57:44Z",
+  "revision": 43,
+  "updatedAt": "2026-12-23T13:44:30Z",
   "bookSourceSubs": [
     {
       "name": "极速",
