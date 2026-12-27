@@ -92,15 +92,6 @@
       "enabled": true,
       "order": 2,
       "owner": "smx4okg5u95ll"
-    },
-    {
-      "key": "pmx4oh8zf01nd",
-      "name": "www.heiliaozyjx.com",
-      "url": "https://www.heiliaozyjx.com/?url=",
-      "type": "json",
-      "enabled": true,
-      "order": 3,
-      "owner": "smx4oh8zfv4wn"
     }
   ],
   "player": {
@@ -135,8 +126,8 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 47,
-  "updatedAt": "2026-12-27T05:41:13Z",
+  "revision": 48,
+  "updatedAt": "2026-12-27T22:14:30Z",
   "bookSourceSubs": [
     {
       "name": "极速",
