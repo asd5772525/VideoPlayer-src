@@ -35,16 +35,13 @@
       ]
     },
     {
-      "key": "smx4oh8zfv4wn",
-      "name": "heiliao",
-      "api": "https://www.heiliaozyapi.com/api.php/provide/vod",
+      "key": "smwyqruumrwa2",
+      "name": "大地",
+      "api": "https://dadiapi.com/api.php/provide/vod/",
       "type": "json",
       "enabled": true,
       "order": 4,
-      "default": false,
-      "parses": [
-        "pmx4oh8zf01nd"
-      ]
+      "default": false
     },
     {
       "key": "smwyqszvzv82g",
@@ -56,22 +53,25 @@
       "default": false
     },
     {
-      "key": "smwyqruumrwa2",
-      "name": "大地",
-      "api": "https://dadiapi.com/api.php/provide/vod/",
-      "type": "json",
-      "enabled": true,
-      "order": 6,
-      "default": false
-    },
-    {
       "key": "smwyqrj2okg9o",
       "name": "naixx",
       "api": "https://naixxzy.com/api.php/provide/vod/at/xml/",
       "type": "xml",
       "enabled": true,
-      "order": 7,
+      "order": 6,
       "default": true
+    },
+    {
+      "key": "smx4oh8zfv4wn",
+      "name": "heiliao",
+      "api": "https://www.heiliaozyapi.com/api.php/provide/vod",
+      "type": "json",
+      "enabled": true,
+      "order": 7,
+      "default": false,
+      "parses": [
+        "pmx4oh8zf01nd"
+      ]
     }
   ],
   "parses": [
@@ -126,8 +126,8 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 52,
-  "updatedAt": "2026-12-30T06:19:05Z",
+  "revision": 53,
+  "updatedAt": "2026-12-31T14:38:13Z",
   "bookSourceSubs": [
     {
       "name": "极速",
