@@ -44,25 +44,25 @@
       "default": false
     },
     {
-      "key": "smwyqruumrwa2",
-      "name": "大地",
-      "api": "https://dadiapi.com/api.php/provide/vod/",
-      "type": "json",
-      "enabled": true,
-      "order": 5,
-      "default": false
-    },
-    {
       "key": "smx4oh8zfv4wn",
       "name": "heiliao",
       "api": "https://www.heiliaozyapi.com/api.php/provide/vod",
       "type": "json",
       "enabled": true,
-      "order": 6,
+      "order": 5,
       "default": false,
       "parses": [
         "pmx4oh8zf01nd"
       ]
+    },
+    {
+      "key": "smwyqruumrwa2",
+      "name": "大地",
+      "api": "https://dadiapi.com/api.php/provide/vod/",
+      "type": "json",
+      "enabled": true,
+      "order": 6,
+      "default": false
     },
     {
       "key": "smwyqrj2okg9o",
@@ -126,8 +126,8 @@
     "link": ""
   },
   "mirror": "https://prot.qzz.io",
-  "revision": 54,
-  "updatedAt": "2026-12-31T23:34:06Z",
+  "revision": 55,
+  "updatedAt": "2027-01-01T06:49:47Z",
   "bookSourceSubs": [
     {
       "name": "极速",
