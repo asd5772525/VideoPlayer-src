@@ -1,70 +1,70 @@
 {
   "sources": {
     "https://apilsbzy1.com/api.php/provide/vod": {
-      "latency": 188,
+      "latency": 241,
       "ok": true,
-      "lastCheck": 1798869961,
+      "lastCheck": 1798897154,
       "failCount": 0,
       "error": ""
     },
     "https://hsckzy888.com/api.php/provide/vod/at/xml/": {
-      "latency": 447,
+      "latency": 284,
       "ok": true,
-      "lastCheck": 1798869961,
+      "lastCheck": 1798897154,
       "failCount": 0,
       "error": ""
     },
     "https://155api.com/api.php/provide/vod": {
-      "latency": 126,
+      "latency": 89,
       "ok": true,
-      "lastCheck": 1798869961,
+      "lastCheck": 1798897154,
       "failCount": 0,
       "error": ""
     },
     "https://www.heiliaozyapi.com/api.php/provide/vod": {
-      "latency": 899,
+      "latency": 712,
       "ok": true,
-      "lastCheck": 1798869961,
+      "lastCheck": 1798897154,
       "failCount": 0,
       "error": ""
     },
     "https://naixxzy.com/api.php/provide/vod/at/xml/": {
-      "latency": 1358,
+      "latency": 1109,
       "ok": true,
-      "lastCheck": 1798869961,
+      "lastCheck": 1798897154,
       "failCount": 0,
       "error": ""
     },
     "https://xyezy.com/api.php/provide/vod/at/xml/": {
-      "latency": 1181,
+      "latency": 708,
       "ok": true,
-      "lastCheck": 1798869961,
+      "lastCheck": 1798897154,
       "failCount": 0,
       "error": ""
     },
     "https://dadiapi.com/api.php/provide/vod/": {
-      "latency": 1001,
+      "latency": 881,
       "ok": true,
-      "lastCheck": 1798869961,
+      "lastCheck": 1798897154,
       "failCount": 0,
       "error": ""
     }
   },
   "parses": {
     "https://www.155jx.com/?url=": {
-      "latency": 167,
+      "latency": 142,
       "ok": true,
-      "lastCheck": 1798869961,
+      "lastCheck": 1798897154,
       "failCount": 0,
       "error": ""
     },
     "https://playlaosebi.com/?url=": {
-      "latency": 622,
+      "latency": 537,
       "ok": true,
-      "lastCheck": 1798869961,
+      "lastCheck": 1798897154,
       "failCount": 0,
       "error": ""
     }
   },
-  "updatedAt": 1798869961
+  "updatedAt": 1798897154
 }
